@@ -1,0 +1,141 @@
+
+import { WorldNode } from '../types';
+
+export const INITIAL_WORLD_NODES: Record<string, WorldNode> = {
+  'crossroads': {
+    id: 'crossroads',
+    name: 'The Crossroads',
+    type: 'LANDMARK',
+    description: 'The central hub of the realm.',
+    x: 50, y: 50,
+    neighbors: ['ironhold', 'alerion', 'whispering_woods', 'highpass', 'silverlake'],
+    backgroundImage: '/assets/images/bg/kingsroad1.jpeg',
+    presentAgentIds: ['npc_eldric_traveler'],
+    stability: 80,
+    blightLevel: 0,
+    resources: [],
+    controllingFaction: 'neutral'
+  },
+  'ironhold': {
+    id: 'ironhold',
+    name: 'Ironhold',
+    type: 'CITY',
+    description: 'Industrial dwarven fortress.',
+    x: 20, y: 25,
+    neighbors: ['crossroads', 'miners_path'],
+    backgroundImage: '/assets/images/bg/sandbg1.jpeg',
+    associatedAgentId: 'agent_city_ironhold',
+    presentAgentIds: ['npc_gorim_smith'],
+    stability: 95,
+    blightLevel: 0,
+    resources: ['iron_ingot', 'dwarven_ale'],
+    producedItemTypes: ['WEAPON', 'ARMOR'],
+    consumedItemTypes: ['RESOURCE', 'CONSUMABLE'], // Eats food/resources to make weapons
+    controllingFaction: 'dwarves'
+  },
+  'miners_path': {
+     id: 'miners_path',
+     name: "Miner's Path",
+     type: 'LANDMARK',
+     description: 'A rocky trail leading to the deep mines.',
+     x: 10, y: 15,
+     neighbors: ['ironhold'],
+     backgroundImage: '/assets/images/bg/dfbg1.jpeg',
+     presentAgentIds: ['agent_mine_deep'],
+     stability: 70,
+     blightLevel: 10,
+     resources: ['obsidian_shard', 'crystalline_dust'],
+     controllingFaction: 'dwarves'
+  },
+  'alerion': {
+    id: 'alerion',
+    name: 'Alerion',
+    type: 'CITY',
+    description: 'Human capital, rich in trade.',
+    x: 80, y: 30,
+    neighbors: ['crossroads', 'highpass', 'farm_fields'],
+    backgroundImage: '/assets/images/bg/kingroard2.jpeg',
+    associatedAgentId: 'agent_city_alerion',
+    presentAgentIds: ['agent_temple_light', 'npc_king_alaric', 'npc_warlord_grok'], // Added Grok
+    stability: 20, // Lower stability due to siege
+    blightLevel: 5,
+    resources: ['grain', 'potion_heal'],
+    producedItemTypes: ['CONSUMABLE', 'RESOURCE'],
+    consumedItemTypes: ['WEAPON', 'ARMOR', 'LUXURY'], 
+    controllingFaction: 'kingdom',
+    isUnderSiege: true // SIEGE ACTIVE
+  },
+  'farm_fields': {
+    id: 'farm_fields',
+    name: 'Golden Fields',
+    type: 'VILLAGE',
+    description: 'Endless fields of wheat.',
+    x: 90, y: 40,
+    neighbors: ['alerion'],
+    backgroundImage: '/assets/images/bg/ccbg.jpeg',
+    presentAgentIds: ['agent_farm_sunny'],
+    stability: 95,
+    blightLevel: 0,
+    resources: ['grain', 'red_herb'],
+    controllingFaction: 'kingdom'
+  },
+  'eldoria': {
+    id: 'eldoria',
+    name: 'Eldoria',
+    type: 'CITY',
+    description: 'Hidden elven sanctuary in the deep woods.',
+    x: 20, y: 80,
+    neighbors: ['whispering_woods', 'silverlake'],
+    backgroundImage: '/assets/images/bg/ccbg2.jpeg',
+    associatedAgentId: 'agent_city_eldoria',
+    presentAgentIds: ['npc_silas_trader', 'agent_tower_arcane'],
+    stability: 85,
+    blightLevel: 0,
+    resources: ['elven_silk', 'mana_crystal', 'moon_petal'],
+    producedItemTypes: ['ACCESSORY', 'LUXURY'],
+    consumedItemTypes: ['RESOURCE', 'WEAPON'],
+    controllingFaction: 'elves'
+  },
+  'whispering_woods': {
+    id: 'whispering_woods',
+    name: 'Whispering Woods',
+    type: 'DUNGEON',
+    description: 'Dangerous forest path.',
+    x: 25, y: 65,
+    neighbors: ['crossroads', 'eldoria'],
+    backgroundImage: '/assets/images/bg/dfbg1.jpeg',
+    presentAgentIds: [],
+    stability: 20,
+    blightLevel: 40,
+    resources: ['red_herb', 'monster_viscera', 'viper_gland'],
+    controllingFaction: 'bandits'
+  },
+  'silverlake': {
+    id: 'silverlake',
+    name: 'Silverlake',
+    type: 'VILLAGE',
+    description: 'A peaceful fishing village.',
+    x: 40, y: 85,
+    neighbors: ['crossroads', 'eldoria'],
+    backgroundImage: '/assets/images/bg/dfbg2.jpeg',
+    presentAgentIds: ['npc_elara_alchemist'],
+    stability: 75,
+    blightLevel: 5,
+    resources: ['blue_herb', 'red_herb'],
+    controllingFaction: 'neutral'
+  },
+  'highpass': {
+    id: 'highpass',
+    name: 'Highpass',
+    type: 'VILLAGE',
+    description: 'Strategic pass between mountains.',
+    x: 75, y: 70,
+    neighbors: ['crossroads', 'alerion'],
+    backgroundImage: '/assets/images/bg/kingroad3.jpeg',
+    presentAgentIds: [],
+    stability: 50,
+    blightLevel: 10,
+    resources: [],
+    controllingFaction: 'neutral'
+  }
+};

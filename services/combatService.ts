@@ -1,0 +1,651 @@
+
+import { Agent, AgentAction, DamageType, VFXType, Ability, InventoryItem, Spell, CharacterStats, StatusEffectType, ItemDefinition, FloatingText } from '../types';
+import { ITEM_DEFINITIONS } from '../static/itemData';
+import { SPELLS } from '../static/spellData';
+import { ABILITIES } from '../static/abilityData';
+import { spellService } from './spellService';
+
+interface CombatResult {
+  hit: boolean;
+  damage: number;
+  isCritical: boolean;
+  logs: string[];
+  vfx: VFXType;
+  floatingTexts: Record<string, FloatingText[]>;
+}
+
+interface CombatTurnResult {
+  updatedPlayer?: Agent;
+  updatedOpponents: Record<string, Agent>;
+  updatedAllies: Record<string, Agent>;
+  logs: string[];
+  vfx: VFXType;
+  combatStatus: 'CONTINUE' | 'VICTORY' | 'DEFEAT' | 'CITY_FALLEN';
+  floatingTexts: Record<string, FloatingText[]>;
+  triggerShake: boolean;
+}
+
+class CombatService {
+  
+  // --- INITIATIVE (DND 5E inspired tweak to 1d4 for less variance in multi-agent) ---
+  public rollInitiative(agent: Agent): number {
+      const dexMod = Math.floor((agent.stats.dex - 10) / 2);
+      // Change to 1d4 + DEX Mod as requested
+      const roll = Math.floor(Math.random() * 4) + 1;
+      return roll + dexMod + (agent.stats.dex * 0.01);
+  }
+
+  // --- REQUIREMENT CHECKING ---
+  private checkRequirement(agent: Agent, ability: Ability): { allowed: boolean, reason?: string } {
+      if (!ability.reqTags || ability.reqTags.length === 0) return { allowed: true };
+
+      const slot = ability.reqSlot || 'mainHand';
+      const equippedId = agent.equipment[slot];
+      const equippedItem = equippedId ? ITEM_DEFINITIONS[equippedId] : null;
+
+      if (ability.reqTags.includes('none')) {
+          if (equippedItem) return { allowed: false, reason: `Requires free ${slot}` };
+          return { allowed: true };
+      }
+
+      if (!equippedItem) {
+          return { allowed: false, reason: `Requires ${ability.reqTags.join(' or ')}` };
+      }
+
+      const hasTag = ability.reqTags.some(tag => equippedItem.tags?.includes(tag));
+      if (!hasTag) {
+          return { allowed: false, reason: `Requires ${ability.reqTags.join(' or ')}` };
+      }
+
+      return { allowed: true };
+  }
+
+  public getAvailableCombatActions(agent: Agent): AgentAction[] {
+    const actions: AgentAction[] = [];
+
+    if (agent.knownAbilities) {
+        agent.knownAbilities.forEach(abId => {
+            const ability = ABILITIES[abId];
+            if (ability) {
+                const reqCheck = this.checkRequirement(agent, ability);
+                
+                actions.push({
+                    id: ability.id,
+                    name: ability.name,
+                    type: 'ability',
+                    damage: ability.damage || '',
+                    damageType: ability.damageType || 'physical',
+                    description: ability.description,
+                    costs: { ...ability.costs, concentration: 1 },
+                    effects: ability.effects,
+                    status: ability.status,
+                    disabled: !reqCheck.allowed,
+                    disabledReason: reqCheck.reason
+                });
+            }
+        });
+    }
+
+    if (agent.equipment.mainHand) {
+      const weaponDef = ITEM_DEFINITIONS[agent.equipment.mainHand];
+      if (weaponDef && weaponDef.type === 'WEAPON') {
+        actions.push({
+          id: `atk_main_${weaponDef.id}`,
+          name: `Attack (${weaponDef.name})`,
+          type: 'attack',
+          damage: weaponDef.damageDice || '1d4',
+          damageType: weaponDef.damageType || 'physical',
+          description: `Strike with ${weaponDef.name}.`,
+          sourceItemId: weaponDef.id,
+          costs: { concentration: 1 }
+        });
+      }
+    }
+
+    if (agent.knownSpells) {
+      agent.knownSpells.forEach(spell => {
+        actions.push({
+          id: spell.id,
+          name: `Cast ${spell.name}`,
+          type: 'spell',
+          damage: spell.damage || '',
+          damageType: spell.damageType || 'force',
+          description: spell.description,
+          costs: { ...spell.costs, concentration: 1 },
+          effects: spell.effects,
+          status: spell.status
+        });
+      });
+    }
+
+    agent.inventory.forEach(inv => {
+        const def = ITEM_DEFINITIONS[inv.itemId];
+        if (def && (def.type === 'CONSUMABLE' || def.consumeOnUse)) {
+            actions.push({
+                id: `use_${inv.itemId}`,
+                name: `Use ${def.name}`,
+                type: 'item',
+                damage: def.damageDice || '0',
+                damageType: def.damageType || 'physical',
+                description: def.description,
+                sourceItemId: inv.itemId,
+                costs: { concentration: 1 }
+            });
+        }
+    });
+
+    if (!agent.equipment.mainHand) {
+      actions.unshift({
+        id: 'unarmed_strike',
+        name: 'Unarmed Strike',
+        type: 'attack',
+        damage: '1d4',
+        damageType: 'bludgeoning',
+        description: 'Punch or kick.',
+        costs: { concentration: 1 }
+      });
+    }
+
+    return actions;
+  }
+
+  public getCombatInventory(agent: Agent): { consumables: any[], gear: any[] } {
+      const consumables: any[] = [];
+      const gear: any[] = [];
+      const processedIds = new Set<string>();
+
+      agent.inventory.forEach(item => {
+          const def = ITEM_DEFINITIONS[item.itemId];
+          if (!def) return;
+          processedIds.add(item.itemId);
+
+          if (def.type === 'CONSUMABLE' || def.consumeOnUse) {
+              consumables.push({ item, def, isEquipped: false });
+          } else if (def.equipSlot) {
+              const isEquipped = Object.values(agent.equipment).includes(item.itemId);
+              gear.push({ item, def, isEquipped });
+          }
+      });
+
+      Object.entries(agent.equipment).forEach(([slot, itemId]) => {
+          if (!itemId) return;
+          if (processedIds.has(itemId)) {
+              const existing = gear.find(g => g.item.itemId === itemId);
+              if (existing) existing.isEquipped = true;
+          } else {
+              const def = ITEM_DEFINITIONS[itemId];
+              if (def) {
+                  gear.push({ 
+                      item: { itemId, quantity: 1 }, 
+                      def, 
+                      isEquipped: true 
+                  });
+              }
+          }
+      });
+
+      return { consumables, gear };
+  }
+
+  public createActionFromSelection(
+      type: 'SPELL' | 'ABILITY' | 'ATTACK', 
+      data: Spell | Ability | AgentAction, 
+      targetIds: string[]
+  ): AgentAction {
+      if (type === 'ATTACK') {
+          return { ...(data as AgentAction), targetIds };
+      }
+      
+      const def = data as Spell | Ability;
+      return {
+          id: def.id,
+          name: type === 'SPELL' ? `Cast ${def.name}` : def.name,
+          type: type === 'SPELL' ? 'spell' : 'ability',
+          damage: def.damage || '0',
+          damageType: def.damageType || 'force',
+          costs: { ...def.costs, concentration: 1 },
+          description: def.description,
+          effects: def.effects,
+          status: def.status,
+          targetIds: targetIds
+      };
+  }
+
+  public canAfford(agent: Agent, costs?: Partial<CharacterStats>): boolean {
+      if (!costs) return true;
+      return Object.entries(costs).every(([key, val]) => {
+          // @ts-ignore
+          return (agent.stats[key] || 0) >= val;
+      });
+  }
+
+  public determineActionIntent(data: Spell | Ability | AgentAction): 'harm' | 'help' {
+      if ((data as AgentAction).type === 'attack') return 'harm';
+      if ((data as any).damage && (data as any).damage !== '0') return 'harm';
+      const hostileStatus: StatusEffectType[] = ['stun', 'root', 'blind', 'silence', 'charm', 'poison', 'burn', 'knockback', 'bleed'];
+      const statusList = (data as AgentAction).status; 
+      if (statusList && statusList.length > 0) {
+          if (statusList.some((s: StatusEffectType) => hostileStatus.includes(s))) return 'harm';
+      }
+      const effects = (data as AgentAction).effects;
+      if (effects) {
+          const hasNegative = Object.values(effects).some((val: any) => (typeof val === 'number' && val < 0));
+          if (hasNegative) return 'harm';
+          const hasPositive = Object.values(effects).some((val: any) => (typeof val === 'number' && val > 0));
+          if (hasPositive) return 'help';
+      }
+      return 'help'; 
+  }
+
+  private rollDice(diceString: string): { total: number, rolls: number[] } {
+    if (!diceString || diceString === '0') return { total: 0, rolls: [] };
+    const parts = diceString.toLowerCase().split('+').map(p => p.trim());
+    let grandTotal = 0;
+    const allRolls: number[] = [];
+    parts.forEach(part => {
+        if (part.includes('d')) {
+            const [countStr, dieStr] = part.split('d');
+            const count = parseInt(countStr) || 1;
+            const die = parseInt(dieStr) || 6;
+            for (let i=0; i<count; i++) {
+                const r = Math.floor(Math.random() * die) + 1;
+                allRolls.push(r);
+                grandTotal += r;
+            }
+        } else {
+            const mod = parseInt(part);
+            if (!isNaN(mod)) grandTotal += mod;
+        }
+    });
+    return { total: grandTotal, rolls: allRolls };
+  }
+
+  private estimateAverageDamage(diceString: string): number {
+      if (!diceString || diceString === '0') return 0;
+      try {
+          const parts = diceString.toLowerCase().split('+').map(p => p.trim());
+          let total = 0;
+          for (const part of parts) {
+              if (part.includes('d')) {
+                  const [countStr, faceStr] = part.split('d');
+                  const count = parseInt(countStr) || 1;
+                  const face = parseInt(faceStr) || 6;
+                  total += count * ((face + 1) / 2);
+              } else {
+                  total += parseInt(part) || 0;
+              }
+          }
+          return total;
+      } catch (e) {
+          return 0;
+      }
+  }
+
+  public getDefinition(id: string): Spell | Ability | undefined {
+      let spell = Object.values(SPELLS).find(s => s.id === id);
+      if (spell) return spell;
+      return Object.values(ABILITIES).find(a => a.id === id);
+  }
+
+  public getAiDecision(ai: Agent, hostiles: Agent[], friendlies: Agent[]): AgentAction {
+      const livingEnemies = hostiles.filter(h => h.stats.hp > 0);
+      const livingFriends = friendlies.filter(f => f.stats.hp > 0);
+      if (livingEnemies.length === 0) return { id: 'wait', name: 'Wait', type: 'wait', damage: '0', damageType: 'force', costs: { concentration: 1 } };
+
+      const allActions = this.getAvailableCombatActions(ai);
+      const scoredActions: { action: AgentAction, score: number }[] = [];
+
+      for (const action of allActions) {
+          if (action.disabled) continue; 
+          if (!this.canAfford(ai, action.costs)) continue;
+          if (action.type === 'item') continue; 
+
+          const intent = this.determineActionIntent(action);
+          let score = 0;
+          let targetIds: string[] = [];
+
+          if (intent === 'help') {
+              let criticalTarget: Agent | null = null;
+              let highestUrgency = 0;
+              const potentialTargets = [ai, ...livingFriends];
+              for (const ally of potentialTargets) {
+                  const hpPct = ally.stats.hp / ally.stats.maxHp;
+                  let urgency = 0;
+                  if (hpPct < 0.3) urgency = 100 + (100 - (hpPct * 100));
+                  else if (hpPct < 0.6) urgency = 50 + (60 - (hpPct * 100));
+                  if (ally.type === 'PLAYER') urgency *= 1.5;
+                  if (urgency > highestUrgency) {
+                      highestUrgency = urgency;
+                      criticalTarget = ally;
+                  }
+              }
+              const isHeal = action.effects && action.effects.hp && action.effects.hp > 0;
+              if (isHeal && criticalTarget) {
+                  score = highestUrgency; 
+                  targetIds = [criticalTarget.id];
+              } else if (!isHeal) {
+                  score = 45; 
+                  const randAlly = potentialTargets[Math.floor(Math.random() * potentialTargets.length)];
+                  targetIds = [randAlly.id];
+              }
+          } else {
+              let bestTarget = livingEnemies[0];
+              let bestTargetScore = -1;
+              for (const enemy of livingEnemies) {
+                  let tScore = 0;
+                  if (enemy.stats.hp < enemy.stats.maxHp * 0.2) tScore += 50;
+                  if (enemy.type === 'PLAYER') tScore += 10;
+                  if (tScore > bestTargetScore) {
+                      bestTargetScore = tScore;
+                      bestTarget = enemy;
+                  }
+              }
+              targetIds = [bestTarget.id];
+              score = 40; 
+              const def = this.getDefinition(action.id);
+              if (def) {
+                  if (def.targetType === 'aoe') score += 30; 
+                  score += 10; 
+              }
+              if (action.damage && action.damage !== '0') {
+                  const avgDmg = this.estimateAverageDamage(action.damage);
+                  score += avgDmg * 2;
+              }
+              if (action.status && action.status.length > 0) score += 20;
+              if (action.effects && Object.values(action.effects).some((val: any) => typeof val === 'number' && val < 0)) {
+                  score += 20; 
+              }
+              score += Math.random() * 20;
+          }
+          if (targetIds.length > 0) {
+              action.targetIds = targetIds;
+              scoredActions.push({ action, score });
+          }
+      }
+
+      scoredActions.sort((a, b) => b.score - a.score);
+      if (scoredActions.length > 0) {
+          const topScore = scoredActions[0].score;
+          if (topScore > 80) return scoredActions[0].action;
+          const candidates = scoredActions.slice(0, 3);
+          return candidates[Math.floor(Math.random() * candidates.length)].action;
+      }
+      return { id: 'wait', name: 'Wait', type: 'wait', damage: '0', damageType: 'force', costs: { concentration: 1 } };
+  }
+
+  private resolveAction(attacker: Agent, target: Agent, action: AgentAction): CombatResult {
+    const logs: string[] = [];
+    const floatingTexts: Record<string, FloatingText[]> = {};
+    let actionVfx: VFXType = null;
+    
+    let hitMod = 0;
+    if (action.type === 'spell') {
+      hitMod = Math.floor((attacker.stats.int - 10) / 2);
+      const spellDef = Object.values(SPELLS).find(s => s.id === action.id);
+      if (spellDef && spellDef.vfx) actionVfx = spellDef.vfx;
+      else actionVfx = action.damageType === 'fire' ? 'fire' : 'force';
+    } else {
+        hitMod = Math.floor((attacker.stats.str - 10) / 2);
+        if (action.type === 'ability') {
+            const ability = ABILITIES[action.id];
+            if (ability && ability.vfx) actionVfx = ability.vfx;
+        }
+    }
+
+    hitMod += Math.floor(attacker.level / 4) + 2;
+    const isBlind = attacker.activeBuffs && attacker.activeBuffs.some(b => b.status?.includes('blind'));
+    if (isBlind) {
+        hitMod -= 5;
+        logs.push(`${attacker.name} attacks wildly (Blind)!`);
+    }
+
+    const d20 = Math.floor(Math.random() * 20) + 1;
+    let hitRoll = d20 + hitMod;
+    const targetInvisible = target.activeBuffs && target.activeBuffs.some(b => b.status?.includes('invisible'));
+    if (targetInvisible) {
+        if (Math.random() < 0.5) {
+            logs.push(`${attacker.name} attacks blindly and misses the invisible target!`);
+            if (!floatingTexts[target.id]) floatingTexts[target.id] = [];
+            floatingTexts[target.id].push({ id: Math.random().toString(), text: 'MISS', color: 'text-stone-500' });
+            return { hit: false, damage: 0, isCritical: false, logs, vfx: 'miss', floatingTexts };
+        }
+    }
+
+    const isSelfTarget = attacker.id === target.id;
+    const isCritical = d20 === 20;
+    const isMiss = d20 === 1;
+
+    if (!isSelfTarget && !isCritical && (isMiss || hitRoll < target.stats.ac)) {
+      logs.push(`${attacker.name} used ${action.name} on ${target.name} but missed!`);
+      if (!floatingTexts[target.id]) floatingTexts[target.id] = [];
+      floatingTexts[target.id].push({ id: Math.random().toString(), text: 'MISS', color: 'text-stone-500' });
+      return { hit: false, damage: 0, isCritical: false, logs, vfx: 'miss', floatingTexts }; 
+    }
+
+    let damage = 0;
+    let finalDiceString = action.damage;
+    
+    if (action.type === 'ability') {
+        const abilityDef = ABILITIES[action.id];
+        if (abilityDef && abilityDef.weaponDamageMult && abilityDef.weaponDamageMult > 0) {
+            const weaponId = attacker.equipment.mainHand;
+            const weapon = weaponId ? ITEM_DEFINITIONS[weaponId] : null;
+            if (weapon && weapon.damageDice) {
+                if (abilityDef.weaponDamageMult === 1) {
+                    finalDiceString = `${action.damage}+${weapon.damageDice}`;
+                } else {
+                    const wRoll = this.rollDice(weapon.damageDice);
+                    const scaledDmg = Math.floor(wRoll.total * abilityDef.weaponDamageMult);
+                    finalDiceString = `${action.damage}+${scaledDmg}`;
+                }
+            }
+        }
+    }
+
+    if (finalDiceString && finalDiceString !== '0') {
+      const roll = this.rollDice(finalDiceString);
+      damage = roll.total;
+      if (action.type === 'spell') {
+          const intMod = Math.floor((attacker.stats.int - 10) / 2);
+          damage += intMod;
+      } else {
+          const strMod = Math.floor((attacker.stats.str - 10) / 2);
+          damage += strMod;
+      }
+      if (attacker.stats.damage) {
+          damage += attacker.stats.damage;
+      }
+      if (isCritical) {
+        damage = damage * 2; 
+        logs.push("Critical Hit!");
+      }
+    }
+
+    if (action.damageType) {
+      if (target.resistances.includes(action.damageType)) {
+        damage = Math.floor(damage / 2);
+        logs.push(`Resisted (${action.damageType})`);
+        if (!floatingTexts[target.id]) floatingTexts[target.id] = [];
+        floatingTexts[target.id].push({ id: Math.random().toString(), text: 'Resist', color: 'text-blue-300' });
+      }
+      if (target.weaknesses.includes(action.damageType)) {
+        damage = damage * 2;
+        logs.push(`Weakness (${action.damageType})`);
+        if (!floatingTexts[target.id]) floatingTexts[target.id] = [];
+        floatingTexts[target.id].push({ id: Math.random().toString(), text: 'Weak!', color: 'text-red-300', isCrit: true });
+      }
+    }
+
+    damage = Math.max(0, damage);
+    if (damage > 0) {
+        logs.push(`${attacker.name} hit ${target.name} for ${damage} dmg.`);
+        if (!floatingTexts[target.id]) floatingTexts[target.id] = [];
+        floatingTexts[target.id].push({ 
+            id: Math.random().toString(), 
+            text: damage.toString(), 
+            color: isCritical ? 'text-orange-400' : 'text-white',
+            isCrit: isCritical
+        });
+    } else {
+        if (!action.type.includes('wait')) {
+            logs.push(`${attacker.name} used ${action.name} on ${target.name}.`);
+        }
+    }
+    if (action.type !== 'spell' && !actionVfx && action.type !== 'item') {
+        actionVfx = 'slash';
+    }
+    return { hit: true, damage, isCritical, logs, vfx: actionVfx, floatingTexts };
+  }
+
+  public processTurn(
+      actor: Agent, 
+      action: AgentAction, 
+      opponents: Record<string, Agent>,
+      allies: Record<string, Agent>, 
+      isPlayerTurn: boolean
+  ): CombatTurnResult {
+      const logs: string[] = [];
+      let updatedActor = JSON.parse(JSON.stringify(actor)) as Agent;
+      const updatedOpponents = { ...opponents };
+      const updatedAllies = { ...allies };
+      let vfx: VFXType = null;
+      let floatingTexts: Record<string, FloatingText[]> = {};
+      let triggerShake = false;
+
+      if (updatedActor.stats.hp <= 0) {
+          return { updatedPlayer: isPlayerTurn ? updatedActor : undefined, updatedOpponents, updatedAllies, logs: [], vfx: null, combatStatus: 'CONTINUE', floatingTexts: {}, triggerShake: false };
+      }
+
+      const allParticipants: Record<string, Agent> = { 
+          [actor.id]: updatedActor,
+          ...updatedOpponents, 
+          ...updatedAllies 
+      };
+
+      if (!this.canAfford(updatedActor, action.costs)) {
+          if (isPlayerTurn) logs.push("Not enough resources!");
+          return { updatedPlayer: isPlayerTurn ? updatedActor : undefined, updatedOpponents, updatedAllies, logs, vfx: null, combatStatus: 'CONTINUE', floatingTexts: {}, triggerShake: false };
+      }
+
+      const isStunned = updatedActor.activeBuffs && updatedActor.activeBuffs.some(b => b.status?.includes('stun'));
+      if (isStunned) {
+          logs.push(`${actor.name} is stunned! Turn skipped.`);
+          updatedActor.stats.concentration = 0; 
+          floatingTexts[actor.id] = [{ id: Math.random().toString(), text: 'STUNNED', color: 'text-yellow-400' }];
+          return { updatedPlayer: isPlayerTurn ? updatedActor : undefined, updatedOpponents, updatedAllies, logs, vfx: null, combatStatus: 'CONTINUE', floatingTexts, triggerShake: false };
+      }
+
+      const targetList: Agent[] = [];
+      if (action.targetIds) {
+          action.targetIds.forEach(tid => {
+              if (allParticipants[tid]) targetList.push(allParticipants[tid]);
+          });
+      } else {
+          const firstOp = Object.values(updatedOpponents).find(a => a.stats.hp > 0);
+          if (firstOp) targetList.push(firstOp);
+      }
+
+      const isAttack = (action.damage && action.damage !== '0') || action.type === 'attack';
+      if (isAttack) {
+          let atLeastOneHit = false;
+          let tempVfx: VFXType = null;
+          targetList.forEach(t => {
+              const result = this.resolveAction(updatedActor, t, action);
+              logs.push(...result.logs);
+              Object.entries(result.floatingTexts).forEach(([id, texts]) => {
+                  if (!floatingTexts[id]) floatingTexts[id] = [];
+                  floatingTexts[id].push(...texts);
+              });
+              if (result.hit) {
+                  atLeastOneHit = true;
+                  t.stats.hp = Math.max(0, t.stats.hp - result.damage);
+                  if (result.vfx) tempVfx = result.vfx;
+                  if (result.damage > 10 || result.isCritical) triggerShake = true;
+              } else {
+                  tempVfx = 'miss';
+              }
+          });
+          if (atLeastOneHit && (action.type === 'spell' || action.type === 'ability')) {
+              const def = this.getDefinition(action.id);
+              if (def) {
+                  if (def.effects || (def.status && def.status.length > 0)) {
+                      const castRes = spellService.castSpell(updatedActor, def as Spell, targetList);
+                      castRes.updatedTargets.forEach(modT => {
+                          if (modT.id === updatedActor.id) updatedActor = modT;
+                          else if (updatedOpponents[modT.id]) updatedOpponents[modT.id] = modT;
+                          else if (updatedAllies[modT.id]) updatedAllies[modT.id] = modT;
+                      });
+                      logs.push(...castRes.logs);
+                  }
+              }
+          }
+          vfx = tempVfx;
+      } else {
+          if (action.type === 'spell' || action.type === 'ability') {
+              const def = this.getDefinition(action.id);
+              if (def) {
+                  const castResult = spellService.castSpell(updatedActor, def as Spell, targetList);
+                  updatedActor = castResult.updatedCaster;
+                  castResult.updatedTargets.forEach(modT => {
+                        if (modT.id === updatedActor.id) updatedActor = modT; 
+                        else if (updatedOpponents[modT.id]) updatedOpponents[modT.id] = modT;
+                        else if (updatedAllies[modT.id]) updatedAllies[modT.id] = modT;
+                  });
+                  logs.push(...castResult.logs);
+                  vfx = castResult.vfx;
+                  castResult.updatedTargets.forEach(t => {
+                      const oldT = allParticipants[t.id];
+                      if (!oldT) return;
+                      const hpDiff = t.stats.hp - oldT.stats.hp;
+                      if (!floatingTexts[t.id]) floatingTexts[t.id] = [];
+                      if (hpDiff > 0) {
+                          floatingTexts[t.id].push({ id: Math.random().toString(), text: `+${hpDiff}`, color: 'text-green-400' });
+                      } else if (def.effects) {
+                          floatingTexts[t.id].push({ id: Math.random().toString(), text: 'BUFF', color: 'text-blue-400' });
+                      }
+                  });
+              }
+          } else {
+              if (action.type === 'wait') logs.push(`${actor.name} waits.`);
+          }
+      }
+      if (action.costs) {
+          Object.entries(action.costs).forEach(([k, v]) => {
+              // @ts-ignore
+              updatedActor.stats[k] = Math.max(0, (updatedActor.stats[k] || 0) - v);
+          });
+      }
+      let status: 'CONTINUE' | 'VICTORY' | 'DEFEAT' | 'CITY_FALLEN' = 'CONTINUE';
+      const areOpponentsDefeated = Object.values(updatedOpponents).every(a => a.stats.hp <= 0);
+      if (areOpponentsDefeated) {
+          status = 'VICTORY';
+      }
+      return { updatedPlayer: isPlayerTurn ? updatedActor : undefined, updatedOpponents, updatedAllies: isPlayerTurn ? updatedAllies : { ...updatedAllies, [actor.id]: updatedActor }, logs, vfx, combatStatus: status, floatingTexts, triggerShake };
+  }
+
+  public processPlayerTurn(player: Agent, opponents: Record<string, Agent>, allies: Record<string, Agent>, action: AgentAction): CombatTurnResult {
+      return this.processTurn(player, action, opponents, allies, true);
+  }
+
+  public processAiTurn(ai: Agent, opponents: Agent[], allies: Agent[], isAlly: boolean, plannedAction?: AgentAction): CombatTurnResult {
+      const action = plannedAction || this.getAiDecision(ai, opponents, allies);
+      const opMap: Record<string, Agent> = {};
+      opponents.forEach(a => opMap[a.id] = a);
+      const alMap: Record<string, Agent> = {};
+      allies.forEach(a => alMap[a.id] = a);
+      const result = this.processTurn(ai, action, opMap, alMap, false);
+      const playerInOpponents = opponents.find(a => a.type === 'PLAYER');
+      const playerInAllies = allies.find(a => a.type === 'PLAYER');
+      const playerRef = playerInOpponents || playerInAllies;
+      if (playerRef && playerRef.stats.hp <= 0) {
+          result.combatStatus = 'DEFEAT';
+      }
+      const cityInAllies = allies.find(a => a.type === 'CITY');
+      if (cityInAllies && cityInAllies.stats.hp <= 0) {
+          result.combatStatus = 'CITY_FALLEN';
+      }
+      return result;
+  }
+}
+
+export const combatService = new CombatService();

@@ -1,0 +1,111 @@
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>Dungeon Agent</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              'rpg-dark': '#1a1b26',
+              'rpg-slate': '#24283b',
+              'rpg-gold': '#dbbc7f',
+              'rpg-red': '#f7768e',
+              'rpg-blue': '#7aa2f7',
+              'rpg-green': '#9ece6a',
+            },
+            fontSize: {
+              'xxs': '0.625rem', 
+              'xxxs': '0.5rem', 
+            },
+            fontFamily: {
+              sans: ['ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+              serif: ['ui-serif', 'Georgia', 'Cambria', 'Times New Roman', 'Times', 'serif'],
+            },
+            animation: {
+              'flash': 'flash 0.5s ease-out forwards',
+              'shake': 'shake 0.5s cubic-bezier(.36,.07,.19,.97) both',
+              'pulse-fast': 'pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+              'rise-fade': 'riseFade 1.5s ease-out forwards',
+              'frost-in': 'frostIn 0.8s ease-out forwards',
+              'flicker': 'flicker 0.2s infinite alternate',
+              'float-up': 'floatUp 2s ease-out infinite',
+              'shockwave': 'shockwave 0.8s ease-out forwards',
+              'shiver': 'shake 0.2s ease-in-out infinite',
+            },
+            keyframes: {
+              flash: {
+                '0%': { opacity: '0' },
+                '10%': { opacity: '1' },
+                '100%': { opacity: '0' },
+              },
+              shake: {
+                '10%, 90%': { transform: 'translate3d(-1px, 0, 0)' },
+                '20%, 80%': { transform: 'translate3d(2px, 0, 0)' },
+                '30%, 50%, 70%': { transform: 'translate3d(-4px, 0, 0)' },
+                '40%, 60%': { transform: 'translate3d(4px, 0, 0)' }
+              },
+              riseFade: {
+                '0%': { transform: 'translateY(100%)', opacity: '0' },
+                '20%': { opacity: '1' },
+                '100%': { transform: 'translateY(-20%)', opacity: '0' }
+              },
+              frostIn: {
+                 '0%': { transform: 'scale(1.1)', opacity: '0' },
+                 '100%': { transform: 'scale(1)', opacity: '1' }
+              },
+              flicker: {
+                '0%': { opacity: '0.8', transform: 'scale(1)' },
+                '100%': { opacity: '1', transform: 'scale(1.05)' }
+              },
+              floatUp: {
+                '0%': { transform: 'translateY(0) scale(0.5)', opacity: '0' },
+                '50%': { opacity: '1' },
+                '100%': { transform: 'translateY(-100px) scale(1.2)', opacity: '0' }
+              },
+              shockwave: {
+                '0%': { transform: 'scale(0)', opacity: '1', borderWidth: '50px' },
+                '100%': { transform: 'scale(2)', opacity: '0', borderWidth: '0px' }
+              }
+            }
+          }
+        }
+      }
+    </script>
+    <style>
+      :root {
+        --safe-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100dvh;
+        overflow: hidden;
+      }
+    </style>
+
+<script type="importmap">
+{
+  "imports": {
+    "react/": "https://esm.sh/react@^19.2.3/",
+    "react": "https://esm.sh/react@^19.2.3",
+    "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
+    "lucide-react": "https://esm.sh/lucide-react@^0.562.0",
+    "framer-motion": "https://esm.sh/framer-motion@^12.24.7"
+  }
+}
+</script>
+<link rel="stylesheet" href="/index.css">
+</head>
+  <body class="bg-rpg-dark text-gray-200 overflow-hidden">
+    <div id="root"></div>
+  <script type="module" src="/index.tsx"></script>
+</body>
+</html>
