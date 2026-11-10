@@ -155,9 +155,9 @@ export const useCombatLogic = ({
             }
         }));
 
-        let thinkDelay = 1000;
-        if (settings.aiSpeed === 'fast') thinkDelay = 500;
-        if (settings.aiSpeed === 'slow') thinkDelay = 1500;
+        let thinkDelay = 480;
+        if (settings.aiSpeed === 'fast') thinkDelay = 280;
+        if (settings.aiSpeed === 'slow') thinkDelay = 750;
 
         setTimeout(() => {
             const freshAgents = agentsRef.current;
@@ -212,6 +212,8 @@ export const useCombatLogic = ({
                         thinkingAgentId: undefined,
                         aiIntention: undefined,
                         combatLog: [...prev.combatLog, ...result.logs],
+                        vfxQueue: result.vfx ? [result.vfx] : [],
+                        vfxTimestamp: Date.now(),
                         floatingTexts: mergedTexts,
                         screenShake: result.triggerShake
                     };
@@ -233,18 +235,20 @@ export const useCombatLogic = ({
                 }
 
                 const freshSelf = result.updatedAllies[aiId] || result.updatedOpponents[aiId];
-                if (freshSelf && freshSelf.stats.concentration > 0) {
-                    runAiTurn(aiId, combatStateRef);
-                } else {
-                    advanceTurn();
-                }
+                setTimeout(() => {
+                    if (freshSelf && freshSelf.stats.concentration > 0) {
+                        runAiTurn(aiId, combatStateRef);
+                    } else {
+                        advanceTurn();
+                    }
+                }, 360);
             };
 
             if (result.vfx) {
-                vfxCallbackRef.current = applyResults;
                 setCurrentVfx(result.vfx);
                 audioService.playUiSound(result.vfx === 'miss' ? 'miss' : 'hurt');
                 hapticService.playEffectHaptics(result.vfx);
+                setTimeout(() => applyResults(), 120);
             } else {
                 applyResults();
             }
@@ -346,7 +350,7 @@ export const useCombatLogic = ({
 
         setCombatState(initialState);
         setUiState((prev: any) => ({ ...prev, isCombatOpen: true }));
-        setTimeout(() => processTurnLoop(turnQueue[0], initialState), 500);
+        setTimeout(() => processTurnLoop(turnQueue[0], initialState), 150);
     };
 
     const handleCombatAction = (action: any) => {
@@ -355,7 +359,7 @@ export const useCombatLogic = ({
         const isEndTurn = action.id === 'end_turn';
         if (isEndTurn) {
             setAgents(prev => ({ ...prev, [playerAgentId]: { ...playerAgent, stats: { ...playerAgent.stats, concentration: 0 } } }));
-            setTimeout(() => advanceTurn(), 200);
+            setTimeout(() => advanceTurn(), 150);
             return;
         }
 
@@ -377,6 +381,8 @@ export const useCombatLogic = ({
                 return {
                     ...prev,
                     combatLog: [...prev.combatLog, ...pResult.logs],
+                    vfxQueue: pResult.vfx ? [pResult.vfx] : [],
+                    vfxTimestamp: Date.now(),
                     floatingTexts: mergedTexts,
                     screenShake: pResult.triggerShake
                 };
@@ -397,15 +403,15 @@ export const useCombatLogic = ({
             if (pResult.updatedPlayer!.stats.concentration <= 0) {
                 setTimeout(() => {
                     advanceTurn();
-                }, 500);
+                }, 380);
             }
         };
 
         if (pResult.vfx) {
-            vfxCallbackRef.current = applyResults;
             setCurrentVfx(pResult.vfx);
             audioService.playUiSound(pResult.vfx === 'miss' ? 'miss' : 'clash');
             hapticService.playEffectHaptics(pResult.vfx);
+            setTimeout(() => applyResults(), 120);
         } else {
             applyResults();
         }

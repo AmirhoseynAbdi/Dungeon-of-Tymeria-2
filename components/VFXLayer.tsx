@@ -15,7 +15,7 @@ export const VFXLayer: React.FC<VFXLayerProps> = ({ effect, hpPercentage, onEffe
   useEffect(() => {
     if (effect) {
       setActiveAnim(effect);
-      const duration = 1000; // Fixed duration to sync with GameContext delay
+      const duration = 500;
       const timer = setTimeout(() => {
         setActiveAnim(null);
         onEffectComplete();

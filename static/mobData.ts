@@ -1,37 +1,236 @@
+import { Agent } from '../types';
+import { SPELLS } from './spellData';
 
-import { 
-  MONSTER_ORC_CHIEF, 
-  MONSTER_SPECTER, 
-  MONSTER_GOBLIN, 
-  MONSTER_WOLF, 
-  MONSTER_BANDIT,
-  BLIGHT_CRAWLER,
-  BLIGHT_HORROR,
-  BOSS_NECROMANCER,
-  BOSS_WARLORD 
-} from './agentData';
-
-// Map Location ID -> Array of Template Agent IDs
-export const MOB_SPAWN_TABLE: Record<string, string[]> = {
-  'whispering_woods': [MONSTER_WOLF.id, MONSTER_GOBLIN.id, MONSTER_ORC_CHIEF.id],
-  'miners_path': [MONSTER_GOBLIN.id, MONSTER_SPECTER.id, BLIGHT_CRAWLER.id, BOSS_NECROMANCER.id],
-  'highpass': [MONSTER_BANDIT.id, MONSTER_WOLF.id, BOSS_WARLORD.id],
-  'ironhold': [BLIGHT_CRAWLER.id], // Spawns outside
-  'eldoria': [MONSTER_WOLF.id, BLIGHT_HORROR.id],
-  'silverlake': [MONSTER_GOBLIN.id],
-  'crossroads': [MONSTER_BANDIT.id],
-  'farm_fields': [MONSTER_WOLF.id]
+export const MOB_TEMPLATES: Record<string, Agent> = {
+  'mob_goblin_scavenger': {
+    id: 'mob_goblin_scavenger',
+    name: 'Goblin Raider',
+    type: 'MONSTER',
+    role: 'NONE',
+    level: 1,
+    icon: 'goblin.png',
+    locationId: 'crossroads',
+    gold: 14,
+    power: 10,
+    stats: {
+      name: 'Goblin Raider',
+      class: 'Scavenger',
+      level: 1,
+      hp: 16, maxHp: 16,
+      mana: 0, maxMana: 0,
+      stamina: 8, maxStamina: 8,
+      concentration: 2, maxConcentration: 2,
+      ac: 11,
+      xp: 45, maxXp: 100,
+      str: 10, dex: 14, con: 10, int: 8, wis: 8, cha: 6
+    },
+    inventory: [
+      { itemId: 'goblin_ear', quantity: 1 },
+      { itemId: 'potion_heal_minor', quantity: 1 }
+    ],
+    equipment: { mainHand: 'dagger' },
+    activeBuffs: [],
+    knownSpells: [],
+    knownAbilities: ['quick_slash'],
+    resistances: [],
+    weaknesses: ['fire'],
+    factions: ['HORDE'],
+    relationships: [],
+    questIds: []
+  },
+  'mob_wolf': {
+    id: 'mob_wolf',
+    name: 'Dire Timber Wolf',
+    type: 'MONSTER',
+    role: 'NONE',
+    level: 1,
+    icon: 'wolf.png',
+    locationId: 'whispering_woods',
+    gold: 8,
+    power: 12,
+    stats: {
+      name: 'Dire Timber Wolf',
+      class: 'Beast',
+      level: 1,
+      hp: 18, maxHp: 18,
+      mana: 0, maxMana: 0,
+      stamina: 10, maxStamina: 10,
+      concentration: 2, maxConcentration: 2,
+      ac: 12,
+      xp: 50, maxXp: 100,
+      str: 13, dex: 15, con: 12, int: 4, wis: 12, cha: 6
+    },
+    inventory: [
+      { itemId: 'wolf_pelt', quantity: 1 },
+      { itemId: 'monster_viscera', quantity: 1 }
+    ],
+    equipment: {},
+    activeBuffs: [],
+    knownSpells: [],
+    knownAbilities: ['lunge'],
+    resistances: ['cold'],
+    weaknesses: ['fire'],
+    factions: ['WILD'],
+    relationships: [],
+    questIds: []
+  },
+  'mob_bandit_cutthroat': {
+    id: 'mob_bandit_cutthroat',
+    name: 'Highway Cutthroat',
+    type: 'MONSTER',
+    role: 'NONE',
+    level: 2,
+    icon: 'bandit.png',
+    locationId: 'crossroads',
+    gold: 25,
+    power: 16,
+    stats: {
+      name: 'Highway Cutthroat',
+      class: 'Rogue',
+      level: 2,
+      hp: 22, maxHp: 22,
+      mana: 0, maxMana: 0,
+      stamina: 10, maxStamina: 10,
+      concentration: 2, maxConcentration: 2,
+      ac: 12,
+      xp: 65, maxXp: 100,
+      str: 12, dex: 15, con: 12, int: 10, wis: 10, cha: 10
+    },
+    inventory: [
+      { itemId: 'bandit_insignia', quantity: 1 },
+      { itemId: 'potion_heal_minor', quantity: 1 }
+    ],
+    equipment: { mainHand: 'rusty_sword', body: 'leather_armor' },
+    activeBuffs: [],
+    knownSpells: [],
+    knownAbilities: ['quick_slash', 'dirty_strike'],
+    resistances: [],
+    weaknesses: [],
+    factions: ['BANDITS'],
+    relationships: [],
+    questIds: []
+  },
+  'mob_orc_raider': {
+    id: 'mob_orc_raider',
+    name: 'Iron-Tusk Raider',
+    type: 'MONSTER',
+    role: 'NONE',
+    level: 3,
+    icon: 'orc.png',
+    locationId: 'highpass',
+    gold: 35,
+    power: 24,
+    stats: {
+      name: 'Iron-Tusk Raider',
+      class: 'Berserker',
+      level: 3,
+      hp: 30, maxHp: 30,
+      mana: 0, maxMana: 0,
+      stamina: 12, maxStamina: 12,
+      concentration: 2, maxConcentration: 2,
+      ac: 13,
+      xp: 85, maxXp: 100,
+      str: 16, dex: 11, con: 15, int: 7, wis: 9, cha: 8
+    },
+    inventory: [
+      { itemId: 'orc_tusk', quantity: 1 },
+      { itemId: 'iron_ingot', quantity: 1 }
+    ],
+    equipment: { mainHand: 'warhammer', body: 'leather_armor' },
+    activeBuffs: [],
+    knownSpells: [],
+    knownAbilities: ['heavy_blow'],
+    resistances: ['physical'],
+    weaknesses: ['psychic'],
+    factions: ['HORDE'],
+    relationships: [],
+    questIds: []
+  },
+  'mob_specter': {
+    id: 'mob_specter',
+    name: 'Restless Specter',
+    type: 'MONSTER',
+    role: 'BLIGHT',
+    level: 3,
+    icon: 'ghost.png',
+    locationId: 'silverlake',
+    gold: 20,
+    power: 22,
+    stats: {
+      name: 'Restless Specter',
+      class: 'Wraith',
+      level: 3,
+      hp: 24, maxHp: 24,
+      mana: 20, maxMana: 20,
+      stamina: 8, maxStamina: 8,
+      concentration: 2, maxConcentration: 2,
+      ac: 13,
+      xp: 80, maxXp: 100,
+      str: 8, dex: 15, con: 10, int: 14, wis: 14, cha: 12
+    },
+    inventory: [
+      { itemId: 'ectoplasm_residue', quantity: 1 },
+      { itemId: 'mana_crystal', quantity: 1 }
+    ],
+    equipment: {},
+    activeBuffs: [],
+    knownSpells: [SPELLS.RAY_OF_FROST],
+    knownAbilities: [],
+    resistances: ['cold', 'necrotic'],
+    weaknesses: ['radiant', 'fire'],
+    factions: ['BLIGHT'],
+    relationships: [],
+    questIds: []
+  },
+  'mob_blight_crawler': {
+    id: 'mob_blight_crawler',
+    name: 'Blight Crawler',
+    type: 'MONSTER',
+    role: 'BLIGHT',
+    level: 3,
+    icon: 'crawler.png',
+    locationId: 'blight_gate',
+    gold: 18,
+    power: 25,
+    stats: {
+      name: 'Blight Crawler',
+      class: 'Aberration',
+      level: 3,
+      hp: 28, maxHp: 28,
+      mana: 10, maxMana: 10,
+      stamina: 12, maxStamina: 12,
+      concentration: 2, maxConcentration: 2,
+      ac: 13,
+      xp: 90, maxXp: 100,
+      str: 14, dex: 14, con: 14, int: 6, wis: 10, cha: 4
+    },
+    inventory: [
+      { itemId: 'viper_gland', quantity: 1 },
+      { itemId: 'crystalline_dust', quantity: 1 }
+    ],
+    equipment: {},
+    activeBuffs: [],
+    knownSpells: [],
+    knownAbilities: ['venom_bite'],
+    resistances: ['poison'],
+    weaknesses: ['fire', 'radiant'],
+    factions: ['BLIGHT'],
+    relationships: [],
+    questIds: []
+  }
 };
 
-// Map Template ID to the actual object for cloning
-export const MOB_TEMPLATES = {
-  [MONSTER_ORC_CHIEF.id]: MONSTER_ORC_CHIEF,
-  [MONSTER_SPECTER.id]: MONSTER_SPECTER,
-  [MONSTER_GOBLIN.id]: MONSTER_GOBLIN,
-  [MONSTER_WOLF.id]: MONSTER_WOLF,
-  [MONSTER_BANDIT.id]: MONSTER_BANDIT,
-  [BLIGHT_CRAWLER.id]: BLIGHT_CRAWLER,
-  [BLIGHT_HORROR.id]: BLIGHT_HORROR,
-  [BOSS_NECROMANCER.id]: BOSS_NECROMANCER,
-  [BOSS_WARLORD.id]: BOSS_WARLORD
+export const MOBS = MOB_TEMPLATES;
+
+export const MOB_SPAWN_TABLE: Record<string, string[]> = {
+  'crossroads': ['mob_goblin_scavenger', 'mob_bandit_cutthroat'],
+  'miners_path': ['mob_goblin_scavenger', 'mob_wolf'],
+  'farm_fields': ['mob_goblin_scavenger', 'mob_bandit_cutthroat'],
+  'whispering_woods': ['mob_wolf', 'mob_goblin_scavenger'],
+  'silverlake': ['mob_bandit_cutthroat', 'mob_specter'],
+  'highpass': ['mob_orc_raider', 'mob_wolf'],
+  'blight_gate': ['mob_blight_crawler', 'mob_specter', 'mob_orc_raider'],
+  'ironhold': ['mob_goblin_scavenger'],
+  'alerion': ['mob_bandit_cutthroat'],
+  'eldoria': ['mob_wolf']
 };

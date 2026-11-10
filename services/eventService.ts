@@ -1,110 +1,101 @@
-
-import { Agent, WorldNode, GameEvent, Condition } from '../types';
-import { EVENT_DEFINITIONS } from '../static/eventData';
+import { Agent, Condition, EventDefinition, GameEvent, WorldNode } from '../types';
+import { modService } from './modService';
 
 class EventService {
-  
-  private checkCondition(cond: Condition, agent: Agent, player: Agent, location: WorldNode): boolean {
+  private evaluateCondition(cond: Condition, target: Agent, player: Agent, location: WorldNode): boolean {
     switch (cond.type) {
       case 'AGENT_TYPE':
-        return agent.type === cond.value;
+        return target.type === cond.value;
       case 'AGENT_ROLE':
-        return agent.role === cond.value;
+        return target.role === cond.value;
       case 'HAS_FACTION':
-        return agent.factions && agent.factions.includes(cond.value);
+        return Array.isArray(target.factions) && target.factions.includes(cond.value);
       case 'MIN_POWER':
-        return player.power >= cond.value;
+        return (target.power || 0) >= Number(cond.value);
       case 'MAX_POWER':
-        return player.power <= cond.value;
+        return (target.power || 0) <= Number(cond.value);
       case 'MIN_LOCATION_BLIGHT':
-        return location.blightLevel >= cond.value;
+        return (location.blightLevel || 0) >= Number(cond.value);
       case 'MAX_LOCATION_BLIGHT':
-        return location.blightLevel <= cond.value;
+        return (location.blightLevel || 0) <= Number(cond.value);
       case 'MIN_LOCATION_STABILITY':
-        return location.stability >= cond.value;
+        return (location.stability || 0) >= Number(cond.value);
       case 'MAX_LOCATION_STABILITY':
-        return location.stability <= cond.value;
+        return (location.stability || 0) <= Number(cond.value);
       case 'HAS_ITEM':
-        return player.inventory.some(i => i.itemId === cond.value);
+        return player.inventory.some(i => i.itemId === cond.value && i.quantity > 0);
       case 'HAS_QUEST':
-        // Safety check: questIds might be undefined in old saves
         return Array.isArray(player.questIds) && player.questIds.includes(cond.value);
       case 'IS_UNDER_SIEGE':
-        return !!location.isUnderSiege === cond.value;
+        return Boolean(location.isUnderSiege) === Boolean(cond.value);
       default:
-        return false;
+        return true;
     }
   }
 
-  public getEvent(targetAgent: Agent, playerAgent: Agent, location: WorldNode): GameEvent {
-    // 1. Filter events that match conditions
-    const validEvents = EVENT_DEFINITIONS.filter(def => {
-      if (!def.conditions || def.conditions.length === 0) return true;
-      return def.conditions.every(cond => this.checkCondition(cond, targetAgent, playerAgent, location));
-    });
+  public getEvent(target: Agent, player: Agent, location: WorldNode): GameEvent {
+    const definitions: EventDefinition[] = modService.getMergedEvents();
+    const actionsMap = modService.getMergedActions();
 
-    // 2. Sort by priority (descending)
-    validEvents.sort((a, b) => b.priority - a.priority);
+    const matched =
+      definitions.find(def =>
+        def.conditions.every(c => this.evaluateCondition(c, target, player, location))
+      ) ||
+      definitions[definitions.length - 1] || {
+        id: 'evt_fallback',
+        priority: 0,
+        title: target.name,
+        description: 'You encounter a figure along the road.',
+        conditions: [],
+        options: [
+          {
+            id: 'opt_fallback_leave',
+            label: 'Step Away',
+            action: { id: 'act_leave', success: { log: 'You step away.', trigger: 'CLOSE' } }
+          }
+        ]
+      };
 
-    // 3. Pick top
-    const definition = validEvents[0]; 
-
-    // 4. Instantiate GameEvent
-    return {
-      id: Math.random().toString(36).substr(2, 9),
-      definitionId: definition.id,
-      targetAgentId: targetAgent.id,
-      locationId: location.id,
-      description: definition.description,
-      options: definition.options.filter(opt => {
-        if (!opt.reqCondition) return true;
-        return opt.reqCondition.every(c => this.checkCondition(c, targetAgent, playerAgent, location));
+    const validOptions = matched.options
+      .filter(opt => {
+        if (!opt.reqCondition || opt.reqCondition.length === 0) return true;
+        return opt.reqCondition.every(c => this.evaluateCondition(c, target, player, location));
       })
+      .map(opt => {
+        // Resolve latest action template by ID if it exists in merged action templates
+        const resolvedTemplate = opt.action?.id ? actionsMap[opt.action.id] : undefined;
+        return {
+          ...opt,
+          action: resolvedTemplate ? { ...resolvedTemplate, ...opt.action } : opt.action
+        };
+      });
+
+    return {
+      id: `evt_${target.id}_${Date.now()}`,
+      definitionId: matched.id,
+      targetAgentId: target.id,
+      locationId: location.id,
+      description: matched.description,
+      options: validOptions
     };
   }
 
-  /**
-   * Scans all agents at a location (including the location itself and the player)
-   * to find the single highest priority event to trigger.
-   */
   public findBestEventForLocation(
-      location: WorldNode, 
-      agents: Record<string, Agent>, 
-      player: Agent
+    location: WorldNode,
+    agents: Record<string, Agent>,
+    player: Agent
   ): GameEvent | null {
-      
-      const potentialTargets: Agent[] = [];
+    if (!location) return null;
+    const candidates = location.presentAgentIds
+      .filter(id => id !== player.id)
+      .map(id => agents[id])
+      .filter(a => a && a.stats.hp > 0);
 
-      // 1. Add Present Agents (NPCs, Mobs)
-      location.presentAgentIds.forEach(id => {
-          if (agents[id]) potentialTargets.push(agents[id]);
-      });
+    if (candidates.length === 0) return null;
 
-      // 2. Add Location Agent (City/Dungeon entity)
-      if (location.associatedAgentId && agents[location.associatedAgentId]) {
-          potentialTargets.push(agents[location.associatedAgentId]);
-      }
-
-      // 3. Add Player (For Introspection)
-      potentialTargets.push(player);
-
-      let bestEvent: GameEvent | null = null;
-      let highestPriority = -1;
-
-      // Check every target for their best event
-      for (const target of potentialTargets) {
-          const event = this.getEvent(target, player, location);
-          const def = EVENT_DEFINITIONS.find(d => d.id === event.definitionId);
-          
-          if (def) {
-              if (def.priority > highestPriority) {
-                  highestPriority = def.priority;
-                  bestEvent = event;
-              }
-          }
-      }
-
-      return bestEvent;
+    const hostile = candidates.find(a => a.type === 'MONSTER');
+    const chosen = hostile || candidates[0];
+    return this.getEvent(chosen, player, location);
   }
 }
 

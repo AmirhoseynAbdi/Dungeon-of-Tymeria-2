@@ -1,7 +1,6 @@
+import { Agent, WorldNode, GameLogEntry, GameSettings, CombatState, PlayerQuestState } from '../types';
 
-import { Agent, WorldNode, GameLogEntry, GameSettings, CombatState, GameEvent } from '../types';
-
-const SAVE_KEY = 'dungeon_agent_save_v4'; // Bumped version to force fresh start
+const SAVE_KEY = 'dungeon_agent_save_v6'; // Bumped version to force fresh start
 
 export interface SaveData {
   agents: Record<string, Agent>;
@@ -12,6 +11,7 @@ export interface SaveData {
   gameSettings: GameSettings;
   turnCount: number; // For meta-tracking
   timestamp: number;
+  questState?: PlayerQuestState;
 }
 
 class StorageService {

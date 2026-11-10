@@ -152,7 +152,10 @@ export const HeroModal: React.FC<HeroModalProps> = ({ isOpen, onClose, agent, on
         </div>
 
         {/* CONTENT GRID */}
-        <div className="flex-1 overflow-y-auto p-6 grid grid-cols-1 md:grid-cols-12 gap-8 relative bg-[url('/assets/images/ui/world_map.jpg')] bg-cover bg-center bg-fixed">
+        <div
+            className="flex-1 overflow-y-auto p-6 grid grid-cols-1 md:grid-cols-12 gap-8 relative bg-cover bg-center bg-fixed"
+            style={{ backgroundImage: `url("${assetService.getWorldMapUrl()}")` }}
+        >
             <div className="absolute inset-0 bg-stone-950/90 backdrop-blur-sm pointer-events-none"></div>
 
             {/* LEFT COL: STATS (Visible on Desktop or Mobile Overview) */}

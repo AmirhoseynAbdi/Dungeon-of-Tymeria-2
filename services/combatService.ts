@@ -373,6 +373,35 @@ class CombatService {
       return { id: 'wait', name: 'Wait', type: 'wait', damage: '0', damageType: 'force', costs: { concentration: 1 } };
   }
 
+  public getEstimatedHitChance(attacker: Agent, target: Agent | undefined, action: AgentAction): number {
+    if (!target) return 100;
+    const intent = this.determineActionIntent(action);
+    if (intent === 'help' || attacker.id === target.id) return 100;
+
+    let hitMod = 0;
+    if (action.type === 'spell') {
+      hitMod = Math.floor((attacker.stats.int - 10) / 2);
+    } else {
+      hitMod = Math.floor((attacker.stats.str - 10) / 2);
+    }
+    hitMod += Math.floor(attacker.level / 4) + 2;
+
+    const isBlind = attacker.activeBuffs && attacker.activeBuffs.some(b => b.status?.includes('blind'));
+    if (isBlind) hitMod -= 5;
+
+    // d20 === 20 always hits (5%), d20 === 1 always misses (5%)
+    // Needed d20 roll: d20 + hitMod >= target.stats.ac => d20 >= target.stats.ac - hitMod
+    const neededRoll = target.stats.ac - hitMod;
+    const winningFaces = Math.max(1, Math.min(19, 21 - neededRoll));
+    let chance = Math.round((winningFaces / 20) * 100);
+
+    const targetInvisible = target.activeBuffs && target.activeBuffs.some(b => b.status?.includes('invisible'));
+    if (targetInvisible) {
+      chance = Math.round(chance * 0.5);
+    }
+    return Math.max(5, Math.min(95, chance));
+  }
+
   private resolveAction(attacker: Agent, target: Agent, action: AgentAction): CombatResult {
     const logs: string[] = [];
     const floatingTexts: Record<string, FloatingText[]> = {};
@@ -404,9 +433,9 @@ class CombatService {
     const targetInvisible = target.activeBuffs && target.activeBuffs.some(b => b.status?.includes('invisible'));
     if (targetInvisible) {
         if (Math.random() < 0.5) {
-            logs.push(`${attacker.name} attacks blindly and misses the invisible target!`);
+            logs.push(`${attacker.name} misses invisible ${target.name}!`);
             if (!floatingTexts[target.id]) floatingTexts[target.id] = [];
-            floatingTexts[target.id].push({ id: Math.random().toString(), text: 'MISS', color: 'text-stone-500' });
+            floatingTexts[target.id].push({ id: Math.random().toString(), text: 'EVADED', color: 'text-stone-400' });
             return { hit: false, damage: 0, isCritical: false, logs, vfx: 'miss', floatingTexts };
         }
     }
@@ -416,9 +445,9 @@ class CombatService {
     const isMiss = d20 === 1;
 
     if (!isSelfTarget && !isCritical && (isMiss || hitRoll < target.stats.ac)) {
-      logs.push(`${attacker.name} used ${action.name} on ${target.name} but missed!`);
+      logs.push(`${attacker.name} used ${action.name} on ${target.name} — Missed (🎲 ${hitRoll} vs AC ${target.stats.ac})!`);
       if (!floatingTexts[target.id]) floatingTexts[target.id] = [];
-      floatingTexts[target.id].push({ id: Math.random().toString(), text: 'MISS', color: 'text-stone-500' });
+      floatingTexts[target.id].push({ id: Math.random().toString(), text: 'MISS', color: 'text-stone-400' });
       return { hit: false, damage: 0, isCritical: false, logs, vfx: 'miss', floatingTexts }; 
     }
 
@@ -478,12 +507,12 @@ class CombatService {
 
     damage = Math.max(0, damage);
     if (damage > 0) {
-        logs.push(`${attacker.name} hit ${target.name} for ${damage} dmg.`);
+        logs.push(`${attacker.name} struck ${target.name} with ${action.name} for ${damage} dmg (${isCritical ? 'NAT 20 CRIT!' : `🎲 ${hitRoll} vs AC ${target.stats.ac}`}).`);
         if (!floatingTexts[target.id]) floatingTexts[target.id] = [];
         floatingTexts[target.id].push({ 
             id: Math.random().toString(), 
-            text: damage.toString(), 
-            color: isCritical ? 'text-orange-400' : 'text-white',
+            text: isCritical ? `CRIT -${damage}` : `-${damage}`, 
+            color: isCritical ? 'text-amber-300' : 'text-red-400',
             isCrit: isCritical
         });
     } else {

@@ -1,610 +1,680 @@
-
 import { Agent } from '../types';
+import { INITIAL_STATS } from './characterData';
 import { SPELLS } from './spellData';
+import { MOB_TEMPLATES } from './mobData';
 
-// --- PLAYER ---
 export const INITIAL_PLAYER: Agent = {
-  id: 'player_valerius',
-  name: "Valerius",
+  id: 'player',
+  name: 'Valerius',
   type: 'PLAYER',
   role: 'HERO',
   level: 1,
   icon: 'valerius.png',
   locationId: 'crossroads',
-  gold: 150,
-  power: 5,
-  stats: {
-    // Stats will be clamped to derived maxes on init
-    hp: 999, maxHp: 1, 
-    mana: 999, maxMana: 1, 
-    stamina: 999, maxStamina: 1, 
-    concentration: 1, maxConcentration: 1, // Will be recalc'd
-    ac: 10,
-    xp: 0, maxXp: 300,
-    str: 14, dex: 12, con: 14, int: 16, wis: 10, cha: 8,
-    name: "Valerius", class: "Spellblade", level: 1
-  },
+  gold: 120,
+  power: 20,
+  stats: { ...INITIAL_STATS },
   inventory: [
-    { itemId: 'potion_heal', quantity: 2 },
-    { itemId: 'leather_armor', quantity: 1 },
-    { itemId: 'wooden_shield', quantity: 1 }
+    { itemId: 'potion_heal_minor', quantity: 3 },
+    { itemId: 'potion_mana_minor', quantity: 2 },
+    { itemId: 'red_herb', quantity: 2 },
+    { itemId: 'blue_herb', quantity: 2 },
+    { itemId: 'spring_water', quantity: 2 }
   ],
   equipment: {
-    mainHand: 'rusty_sword'
+    mainHand: 'rusty_sword',
+    body: 'leather_armor',
+    offHand: 'wooden_shield'
   },
   activeBuffs: [],
-  knownSpells: Object.values(SPELLS),
-  knownAbilities: ['kick', 'power_strike', 'focus'], 
+  knownSpells: [SPELLS.FIRE_BOLT, SPELLS.RAY_OF_FROST, SPELLS.MINOR_HEAL, SPELLS.MAGIC_MISSILE],
+  knownAbilities: ['quick_slash', 'shield_bash', 'second_wind'],
   resistances: [],
   weaknesses: [],
-  factions: [],
+  factions: ['ADVENTURERS', 'KINGDOM'],
   relationships: [],
   questIds: []
 };
 
-// --- CITIES ---
-export const CITY_IRONHOLD: Agent = {
-  id: 'agent_city_ironhold',
-  name: "Ironhold Fortress",
-  type: 'CITY',
-  role: 'NONE',
-  level: 10,
-  icon: 'crest_ironhold.png',
-  locationId: 'ironhold',
-  gold: 50000,
-  power: 80,
-  stats: { hp: 5000, maxHp: 5000, mana: 500, maxMana: 500, stamina: 100, maxStamina: 100, concentration: 1, maxConcentration: 1, ac: 20, xp: 0, maxXp: 0, str: 20, dex: 0, con: 25, int: 12, wis: 14, cha: 10, name: "Ironhold", class: "City", level: 10 },
+export const NPC_ORC_GRUNT: Agent = {
+  ...MOB_TEMPLATES['mob_orc_raider'],
+  id: 'npc_orc_grunt',
+  name: 'Orc Vanguard'
+};
+
+export const BOSS_WARLORD: Agent = {
+  id: 'boss_warlord',
+  name: 'Warlord Grok',
+  type: 'MONSTER',
+  role: 'BOSS',
+  level: 5,
+  icon: 'orc_warlord.png',
+  locationId: 'blight_gate',
+  gold: 300,
+  power: 55,
+  stats: {
+    name: 'Warlord Grok',
+    class: 'Warlord',
+    level: 5,
+    hp: 65, maxHp: 65,
+    mana: 20, maxMana: 20,
+    stamina: 20, maxStamina: 20,
+    concentration: 3, maxConcentration: 3,
+    ac: 15,
+    xp: 300, maxXp: 500,
+    str: 18, dex: 12, con: 16, int: 10, wis: 12, cha: 14
+  },
   inventory: [
-    { itemId: 'iron_ingot', quantity: 500 },
-    { itemId: 'dwarven_ale', quantity: 100 },
-    { itemId: 'thunderstone', quantity: 10 },
-    { itemId: 'potion_strength', quantity: 5 },
-    { itemId: 'leather_armor', quantity: 5 }
+    { itemId: 'boss_trophy', quantity: 1 },
+    { itemId: 'iron_greatsword', quantity: 1 },
+    { itemId: 'potion_heal', quantity: 2 }
   ],
-  equipment: {},
+  equipment: {
+    mainHand: 'iron_greatsword',
+    body: 'leather_armor'
+  },
   activeBuffs: [],
-  knownSpells: [SPELLS.STONEFLESH, SPELLS.BULLS_STRENGTH],
-  knownAbilities: [],
-  resistances: ['fire'],
-  weaknesses: [],
-  factions: ['dwarves'],
+  knownSpells: [],
+  knownAbilities: ['heavy_blow', 'cleave'],
+  resistances: ['physical'],
+  weaknesses: ['radiant'],
+  factions: ['HORDE', 'BLIGHT'],
   relationships: [],
   questIds: []
 };
 
-export const CITY_ALERION: Agent = {
-  id: 'agent_city_alerion',
-  name: "Alerion Capital",
-  type: 'CITY',
-  role: 'NONE',
-  level: 12,
-  icon: 'crest_alerion.png',
+export const NPC_KING_ALARIC: Agent = {
+  id: 'npc_king_alaric',
+  name: 'High King Alaric',
+  type: 'NPC',
+  role: 'LEADER',
+  level: 6,
+  icon: 'king_alaric.png',
   locationId: 'alerion',
-  gold: 120000,
-  power: 100,
-  stats: { hp: 3500, maxHp: 3500, mana: 1000, maxMana: 1000, stamina: 100, maxStamina: 100, concentration: 1, maxConcentration: 1, ac: 16, xp: 0, maxXp: 0, str: 12, dex: 10, con: 18, int: 18, wis: 12, cha: 20, name: "Alerion", class: "City", level: 12 },
+  gold: 800,
+  power: 60,
+  stats: {
+    name: 'High King Alaric',
+    class: 'Monarch',
+    level: 6,
+    hp: 80, maxHp: 80,
+    mana: 30, maxMana: 30,
+    stamina: 20, maxStamina: 20,
+    concentration: 3, maxConcentration: 3,
+    ac: 16,
+    xp: 250, maxXp: 500,
+    str: 16, dex: 12, con: 16, int: 14, wis: 16, cha: 18
+  },
   inventory: [
-    { itemId: 'grain', quantity: 200 },
-    { itemId: 'potion_heal', quantity: 50 },
-    { itemId: 'leather_armor', quantity: 20 },
-    { itemId: 'rusty_sword', quantity: 20 }
+    { itemId: 'potion_heal_greater', quantity: 2 },
+    { itemId: 'iron_greatsword', quantity: 1 }
   ],
-  equipment: {},
+  equipment: {
+    mainHand: 'iron_greatsword'
+  },
   activeBuffs: [],
-  knownSpells: [SPELLS.SHIELD_OF_FAITH, SPELLS.MASS_CURE, SPELLS.FLAME_STRIKE],
-  knownAbilities: [],
-  resistances: [],
+  knownSpells: [SPELLS.SHIELD_OF_FAITH],
+  knownAbilities: ['heavy_blow'],
+  resistances: ['radiant'],
   weaknesses: [],
-  factions: ['kingdom'],
+  factions: ['KINGDOM'],
   relationships: [],
   questIds: []
 };
 
-export const CITY_ELDORIA: Agent = {
-  id: 'agent_city_eldoria',
-  name: "Eldoria Council",
-  type: 'CITY',
-  role: 'NONE',
-  level: 15,
-  icon: 'crest_eldoria.png',
-  locationId: 'eldoria',
-  gold: 80000,
-  power: 75,
-  stats: { hp: 2500, maxHp: 2500, mana: 5000, maxMana: 5000, stamina: 100, maxStamina: 100, concentration: 1, maxConcentration: 1, ac: 14, xp: 0, maxXp: 0, str: 10, dex: 20, con: 12, int: 22, wis: 20, cha: 18, name: "Eldoria", class: "City", level: 15 },
-  inventory: [
-    { itemId: 'elven_silk', quantity: 100 },
-    { itemId: 'mana_crystal', quantity: 50 },
-    { itemId: 'potion_speed', quantity: 10 },
-    { itemId: 'potion_invisibility', quantity: 5 },
-    { itemId: 'blue_herb', quantity: 30 }
-  ],
-  equipment: {},
-  activeBuffs: [],
-  knownSpells: [SPELLS.ENTANGLE, SPELLS.CLAIRVOYANCE, SPELLS.SLOW, SPELLS.CHAIN_LIGHTNING],
-  knownAbilities: [],
-  resistances: ['charm'],
-  weaknesses: ['fire'],
-  factions: ['elves'],
-  relationships: [],
-  questIds: []
+const spawnCardMob = (templateId: string, instanceId: string, locationId: string, customName?: string): Agent => {
+  const base = MOB_TEMPLATES[templateId] || MOB_TEMPLATES['mob_goblin_scavenger'];
+  return {
+    ...base,
+    id: instanceId,
+    name: customName || base.name,
+    locationId,
+    stats: { ...base.stats, name: customName || base.name },
+    inventory: base.inventory.map(i => ({ ...i })),
+    equipment: { ...base.equipment },
+    activeBuffs: []
+  };
 };
 
-// --- FACILITIES ---
-export const AGENT_MINE_1: Agent = {
-    id: 'agent_mine_deep',
-    name: "Deep Iron Mine",
+export const INITIAL_AGENTS: Record<string, Agent> = {
+  'player': INITIAL_PLAYER,
+  'boss_warlord': BOSS_WARLORD,
+  'npc_king_alaric': NPC_KING_ALARIC,
+
+  // --- CITIES ---
+  'city_ironhold': {
+    id: 'city_ironhold',
+    name: 'Ironhold Citadel',
+    type: 'CITY',
+    role: 'LEADER',
+    level: 8,
+    icon: 'crest_ironhold.png',
+    locationId: 'ironhold',
+    gold: 1500,
+    power: 90,
+    stats: {
+      name: 'Ironhold Citadel', class: 'Fortress', level: 8,
+      hp: 250, maxHp: 250, mana: 0, maxMana: 0, stamina: 50, maxStamina: 50,
+      concentration: 3, maxConcentration: 3, ac: 18, xp: 0, maxXp: 1000,
+      str: 20, dex: 8, con: 20, int: 12, wis: 14, cha: 14
+    },
+    inventory: [
+      { itemId: 'iron_ingot', quantity: 15 },
+      { itemId: 'dwarven_ale', quantity: 8 },
+      { itemId: 'warhammer', quantity: 2 },
+      { itemId: 'iron_greatsword', quantity: 2 },
+      { itemId: 'wooden_shield', quantity: 4 },
+      { itemId: 'leather_armor', quantity: 4 }
+    ],
+    equipment: {},
+    activeBuffs: [],
+    knownSpells: [],
+    knownAbilities: [],
+    resistances: ['physical'],
+    weaknesses: [],
+    factions: ['DWARVES', 'KINGDOM'],
+    relationships: [],
+    questIds: [],
+    tradeConfig: { buys: ['RESOURCE', 'CONSUMABLE', 'WEAPON', 'ARMOR'], sells: ['RESOURCE', 'LUXURY', 'WEAPON', 'ARMOR'] }
+  },
+  'city_alerion': {
+    id: 'city_alerion',
+    name: 'Royal City of Alerion',
+    type: 'CITY',
+    role: 'LEADER',
+    level: 8,
+    icon: 'crest_alerion.png',
+    locationId: 'alerion',
+    gold: 2000,
+    power: 95,
+    stats: {
+      name: 'Royal City of Alerion', class: 'Capital', level: 8,
+      hp: 250, maxHp: 250, mana: 50, maxMana: 50, stamina: 50, maxStamina: 50,
+      concentration: 3, maxConcentration: 3, ac: 17, xp: 0, maxXp: 1000,
+      str: 18, dex: 12, con: 20, int: 16, wis: 16, cha: 18
+    },
+    inventory: [
+      { itemId: 'grain', quantity: 25 },
+      { itemId: 'potion_heal_minor', quantity: 8 },
+      { itemId: 'potion_heal', quantity: 4 },
+      { itemId: 'rusty_sword', quantity: 3 },
+      { itemId: 'shortbow', quantity: 3 }
+    ],
+    equipment: {},
+    activeBuffs: [],
+    knownSpells: [],
+    knownAbilities: [],
+    resistances: [],
+    weaknesses: [],
+    factions: ['KINGDOM'],
+    relationships: [],
+    questIds: [],
+    tradeConfig: { buys: ['RESOURCE', 'LUXURY', 'QUEST', 'WEAPON', 'ARMOR'], sells: ['CONSUMABLE', 'RESOURCE', 'WEAPON', 'ARMOR'] }
+  },
+  'city_eldoria': {
+    id: 'city_eldoria',
+    name: 'Sanctuary of Eldoria',
+    type: 'CITY',
+    role: 'LEADER',
+    level: 8,
+    icon: 'crest_eldoria.png',
+    locationId: 'eldoria',
+    gold: 1600,
+    power: 85,
+    stats: {
+      name: 'Sanctuary of Eldoria', class: 'Sanctuary', level: 8,
+      hp: 220, maxHp: 220, mana: 100, maxMana: 100, stamina: 40, maxStamina: 40,
+      concentration: 4, maxConcentration: 4, ac: 17, xp: 0, maxXp: 1000,
+      str: 14, dex: 18, con: 16, int: 20, wis: 20, cha: 18
+    },
+    inventory: [
+      { itemId: 'elven_silk', quantity: 6 },
+      { itemId: 'mana_crystal', quantity: 5 },
+      { itemId: 'moon_petal', quantity: 8 },
+      { itemId: 'potion_mana_minor', quantity: 8 },
+      { itemId: 'potion_mana', quantity: 4 }
+    ],
+    equipment: {},
+    activeBuffs: [],
+    knownSpells: [],
+    knownAbilities: [],
+    resistances: ['fire', 'cold', 'lightning'],
+    weaknesses: [],
+    factions: ['ELVES'],
+    relationships: [],
+    questIds: [],
+    tradeConfig: { buys: ['RESOURCE', 'LUXURY', 'CONSUMABLE'], sells: ['RESOURCE', 'LUXURY', 'CONSUMABLE'] }
+  },
+
+  // --- NPCS & MERCHANTS ---
+  'npc_merchant_eldric': {
+    id: 'npc_merchant_eldric',
+    name: 'Merchant Eldric',
+    type: 'NPC',
+    role: 'MERCHANT',
+    level: 3,
+    icon: 'npc_eldric.png',
+    locationId: 'crossroads',
+    gold: 450,
+    power: 18,
+    stats: {
+      name: 'Merchant Eldric', class: 'Trader', level: 3,
+      hp: 40, maxHp: 40, mana: 10, maxMana: 10, stamina: 12, maxStamina: 12,
+      concentration: 2, maxConcentration: 2, ac: 13, xp: 50, maxXp: 100,
+      str: 11, dex: 13, con: 12, int: 15, wis: 14, cha: 16
+    },
+    inventory: [
+      { itemId: 'potion_heal_minor', quantity: 6 },
+      { itemId: 'potion_mana_minor', quantity: 5 },
+      { itemId: 'potion_strength', quantity: 2 },
+      { itemId: 'iron_greatsword', quantity: 1 },
+      { itemId: 'warhammer', quantity: 1 },
+      { itemId: 'shortbow', quantity: 2 },
+      { itemId: 'leather_armor', quantity: 2 }
+    ],
+    equipment: { mainHand: 'dagger', body: 'leather_armor' },
+    activeBuffs: [],
+    knownSpells: [],
+    knownAbilities: ['quick_slash'],
+    resistances: [],
+    weaknesses: [],
+    factions: ['MERCHANTS', 'KINGDOM'],
+    relationships: [],
+    questIds: [],
+    tradeConfig: { buys: ['RESOURCE', 'CONSUMABLE', 'WEAPON', 'ARMOR', 'QUEST', 'LUXURY'], sells: ['CONSUMABLE', 'WEAPON', 'ARMOR', 'RESOURCE'] }
+  },
+  'npc_alchemist_elara': {
+    id: 'npc_alchemist_elara',
+    name: 'Alchemist Elara',
+    type: 'NPC',
+    role: 'ALCHEMIST',
+    level: 4,
+    icon: 'npc_elara.png',
+    locationId: 'crossroads',
+    gold: 380,
+    power: 24,
+    stats: {
+      name: 'Alchemist Elara', class: 'Apothecary', level: 4,
+      hp: 38, maxHp: 38, mana: 35, maxMana: 35, stamina: 10, maxStamina: 10,
+      concentration: 3, maxConcentration: 3, ac: 12, xp: 75, maxXp: 100,
+      str: 9, dex: 14, con: 12, int: 18, wis: 16, cha: 15
+    },
+    inventory: [
+      { itemId: 'red_herb', quantity: 8 },
+      { itemId: 'blue_herb', quantity: 8 },
+      { itemId: 'spring_water', quantity: 6 },
+      { itemId: 'potion_heal', quantity: 4 },
+      { itemId: 'potion_mana', quantity: 4 },
+      { itemId: 'alchemist_fire', quantity: 3 },
+      { itemId: 'acid_vial', quantity: 3 }
+    ],
+    equipment: { mainHand: 'dagger' },
+    activeBuffs: [],
+    knownSpells: [SPELLS.MINOR_HEAL, SPELLS.FIRE_BOLT],
+    knownAbilities: [],
+    resistances: ['poison', 'fire'],
+    weaknesses: [],
+    factions: ['MAGES', 'MERCHANTS'],
+    relationships: [],
+    questIds: [],
+    tradeConfig: { buys: ['RESOURCE', 'CONSUMABLE'], sells: ['RESOURCE', 'CONSUMABLE'] }
+  },
+  'npc_guard_gorim': {
+    id: 'npc_guard_gorim',
+    name: 'Captain Gorim',
+    type: 'NPC',
+    role: 'GUARD',
+    level: 4,
+    icon: 'npc_gorim.png',
+    locationId: 'ironhold',
+    gold: 110,
+    power: 32,
+    stats: {
+      name: 'Captain Gorim', class: 'Sentinel', level: 4,
+      hp: 52, maxHp: 52, mana: 0, maxMana: 0, stamina: 16, maxStamina: 16,
+      concentration: 3, maxConcentration: 3, ac: 16, xp: 90, maxXp: 100,
+      str: 16, dex: 12, con: 16, int: 10, wis: 13, cha: 12
+    },
+    inventory: [
+      { itemId: 'potion_heal', quantity: 2 },
+      { itemId: 'dwarven_ale', quantity: 2 }
+    ],
+    equipment: { mainHand: 'warhammer', offHand: 'wooden_shield', body: 'leather_armor' },
+    activeBuffs: [],
+    knownSpells: [],
+    knownAbilities: ['heavy_blow', 'shield_bash'],
+    resistances: ['physical'],
+    weaknesses: [],
+    factions: ['DWARVES', 'KINGDOM'],
+    relationships: [],
+    questIds: []
+  },
+  'npc_trader_silas': {
+    id: 'npc_trader_silas',
+    name: 'Silas the Broker',
+    type: 'NPC',
+    role: 'MERCHANT',
+    level: 4,
+    icon: 'npc_silas.png',
+    locationId: 'alerion',
+    gold: 600,
+    power: 22,
+    stats: {
+      name: 'Silas the Broker', class: 'Merchant', level: 4,
+      hp: 42, maxHp: 42, mana: 15, maxMana: 15, stamina: 12, maxStamina: 12,
+      concentration: 2, maxConcentration: 2, ac: 13, xp: 60, maxXp: 100,
+      str: 10, dex: 15, con: 12, int: 16, wis: 14, cha: 17
+    },
+    inventory: [
+      { itemId: 'elven_silk', quantity: 4 },
+      { itemId: 'dwarven_ale', quantity: 5 },
+      { itemId: 'potion_stoneskin', quantity: 3 },
+      { itemId: 'potion_speed', quantity: 3 },
+      { itemId: 'holy_water', quantity: 3 }
+    ],
+    equipment: { mainHand: 'dagger', body: 'leather_armor' },
+    activeBuffs: [],
+    knownSpells: [],
+    knownAbilities: ['quick_slash'],
+    resistances: [],
+    weaknesses: [],
+    factions: ['MERCHANTS'],
+    relationships: [],
+    questIds: [],
+    tradeConfig: { buys: ['LUXURY', 'RESOURCE', 'QUEST', 'WEAPON', 'ARMOR'], sells: ['LUXURY', 'CONSUMABLE', 'WEAPON'] }
+  },
+
+  // --- WORLD FACILITIES & LANDMARKS ---
+  'fac_temple_sun': {
+    id: 'fac_temple_sun',
+    name: 'Shrine of the Sun',
+    type: 'NPC',
+    role: 'TEMPLE',
+    level: 1,
+    icon: 'temple_sun.png',
+    locationId: 'crossroads',
+    gold: 0,
+    power: 10,
+    stats: {
+      name: 'Shrine of the Sun', class: 'Sanctuary', level: 1,
+      hp: 500, maxHp: 500, mana: 100, maxMana: 100, stamina: 0, maxStamina: 0,
+      concentration: 1, maxConcentration: 1, ac: 25, xp: 0, maxXp: 100,
+      str: 10, dex: 10, con: 20, int: 16, wis: 20, cha: 16
+    },
+    inventory: [],
+    equipment: {},
+    activeBuffs: [],
+    knownSpells: [],
+    knownAbilities: [],
+    resistances: [],
+    weaknesses: [],
+    factions: ['KINGDOM'],
+    relationships: [],
+    questIds: []
+  },
+  'fac_deep_mine': {
+    id: 'fac_deep_mine',
+    name: 'Ironhold Deep Vein',
     type: 'NPC',
     role: 'MINE',
     level: 1,
     icon: 'mine_entrance.png',
     locationId: 'miners_path',
-    gold: 0, power: 0,
-    stats: { ...INITIAL_PLAYER.stats, name: "Mine", maxHp: 1000 },
-    inventory: [], equipment: {}, activeBuffs: [], knownSpells: [], knownAbilities: [], resistances: [], weaknesses: [], factions: ['dwarves'], relationships: [], questIds: []
-};
-
-export const AGENT_FARM_1: Agent = {
-    id: 'agent_farm_sunny',
-    name: "Sunny Meadows",
+    gold: 0,
+    power: 10,
+    stats: {
+      name: 'Ironhold Deep Vein', class: 'Resource', level: 1,
+      hp: 500, maxHp: 500, mana: 0, maxMana: 0, stamina: 0, maxStamina: 0,
+      concentration: 1, maxConcentration: 1, ac: 25, xp: 0, maxXp: 100,
+      str: 20, dex: 10, con: 20, int: 10, wis: 10, cha: 10
+    },
+    inventory: [],
+    equipment: {},
+    activeBuffs: [],
+    knownSpells: [],
+    knownAbilities: [],
+    resistances: [],
+    weaknesses: [],
+    factions: ['DWARVES'],
+    relationships: [],
+    questIds: []
+  },
+  'fac_imperial_farm': {
+    id: 'fac_imperial_farm',
+    name: 'Golden Harveststead',
     type: 'NPC',
     role: 'FARM',
     level: 1,
     icon: 'farm_barn.png',
     locationId: 'farm_fields',
-    gold: 0, power: 0,
-    stats: { ...INITIAL_PLAYER.stats, name: "Farm", maxHp: 1000 },
-    inventory: [], equipment: {}, activeBuffs: [], knownSpells: [], knownAbilities: [], resistances: [], weaknesses: [], factions: ['kingdom'], relationships: [], questIds: []
-};
-
-export const AGENT_TEMPLE_1: Agent = {
-    id: 'agent_temple_light',
-    name: "Temple of Light",
-    type: 'NPC',
-    role: 'TEMPLE',
-    level: 1,
-    icon: 'temple_sun.png',
-    locationId: 'alerion',
-    gold: 0, power: 0,
-    stats: { ...INITIAL_PLAYER.stats, name: "Temple", maxHp: 5000, mana: 2000, maxMana: 2000, int: 20, wis: 25 },
-    inventory: [], equipment: {}, activeBuffs: [], 
-    knownSpells: [SPELLS.MASS_CURE, SPELLS.SHIELD_OF_FAITH, SPELLS.FLAME_STRIKE, SPELLS.CLAIRVOYANCE], 
-    knownAbilities: [], resistances: [], weaknesses: [], factions: ['kingdom'], relationships: [], questIds: []
-};
-
-export const AGENT_TOWER_1: Agent = {
-    id: 'agent_tower_arcane',
-    name: "Spire of Wisdom",
+    gold: 0,
+    power: 10,
+    stats: {
+      name: 'Golden Harveststead', class: 'Resource', level: 1,
+      hp: 500, maxHp: 500, mana: 0, maxMana: 0, stamina: 0, maxStamina: 0,
+      concentration: 1, maxConcentration: 1, ac: 25, xp: 0, maxXp: 100,
+      str: 10, dex: 10, con: 20, int: 10, wis: 14, cha: 10
+    },
+    inventory: [],
+    equipment: {},
+    activeBuffs: [],
+    knownSpells: [],
+    knownAbilities: [],
+    resistances: [],
+    weaknesses: [],
+    factions: ['KINGDOM'],
+    relationships: [],
+    questIds: []
+  },
+  'fac_arcane_tower': {
+    id: 'fac_arcane_tower',
+    name: 'Starlight Spire',
     type: 'NPC',
     role: 'TOWER',
     level: 1,
     icon: 'tower_magic.png',
     locationId: 'eldoria',
-    gold: 0, power: 0,
-    stats: { ...INITIAL_PLAYER.stats, name: "Tower", maxHp: 5000, mana: 5000, maxMana: 5000, int: 30, wis: 20 },
-    inventory: [], equipment: {}, activeBuffs: [], 
-    knownSpells: [SPELLS.METEOR_SWARM, SPELLS.CHAIN_LIGHTNING, SPELLS.BLIZZARD, SPELLS.SCORCHING_RAY, SPELLS.MAGE_ARMOR], 
-    knownAbilities: [], resistances: [], weaknesses: [], factions: ['elves'], relationships: [], questIds: []
-};
-
-// --- NPCs ---
-export const NPC_GORIM: Agent = {
-  id: 'npc_gorim_smith',
-  name: "Gorim Ironhand",
-  type: 'NPC',
-  role: 'MERCHANT',
-  level: 5,
-  icon: 'npc_gorim.png', 
-  locationId: 'ironhold',
-  gold: 2000,
-  power: 15,
-  stats: { hp: 45, maxHp: 45, mana: 0, maxMana: 0, stamina: 30, maxStamina: 30, concentration: 1, maxConcentration: 1, ac: 14, xp: 0, maxXp: 0, str: 18, dex: 10, con: 16, int: 12, wis: 10, cha: 10, name: "Gorim", class: "Smith", level: 5 },
-  inventory: [
-    { itemId: 'iron_ingot', quantity: 50 },
-    { itemId: 'rusty_sword', quantity: 3 },
-    { itemId: 'wooden_shield', quantity: 5 } 
-  ],
-  equipment: { mainHand: 'rusty_sword' },
-  tradeConfig: {
-    buys: ['WEAPON', 'ARMOR', 'RESOURCE'],
-    sells: ['WEAPON', 'ARMOR', 'RESOURCE']
+    gold: 0,
+    power: 20,
+    stats: {
+      name: 'Starlight Spire', class: 'Sanctum', level: 1,
+      hp: 500, maxHp: 500, mana: 200, maxMana: 200, stamina: 0, maxStamina: 0,
+      concentration: 1, maxConcentration: 1, ac: 25, xp: 0, maxXp: 100,
+      str: 10, dex: 10, con: 20, int: 20, wis: 20, cha: 16
+    },
+    inventory: [],
+    equipment: {},
+    activeBuffs: [],
+    knownSpells: [],
+    knownAbilities: [],
+    resistances: [],
+    weaknesses: [],
+    factions: ['MAGES', 'ELVES'],
+    relationships: [],
+    questIds: []
   },
-  activeBuffs: [],
-  knownSpells: [],
-  knownAbilities: ['power_strike', 'kick'],
-  resistances: ['poison'],
-  weaknesses: [],
-  factions: ['dwarves'],
-  relationships: [],
-  questIds: [],
-  aiState: { targetLocationId: 'ironhold' } 
-};
 
-export const NPC_ELDRIC: Agent = {
-  id: 'npc_eldric_traveler',
-  name: "Eldric the Wanderer",
-  type: 'NPC',
-  role: 'MERCHANT',
-  level: 8,
-  icon: 'npc_eldric.png',
-  locationId: 'crossroads',
-  gold: 5000,
-  power: 10,
-  stats: { hp: 30, maxHp: 30, mana: 30, maxMana: 30, stamina: 20, maxStamina: 20, concentration: 1, maxConcentration: 1, ac: 10, xp: 0, maxXp: 0, str: 10, dex: 14, con: 12, int: 16, wis: 14, cha: 16, name: "Eldric", class: "Wanderer", level: 8 },
-  inventory: [
-    { itemId: 'potion_heal', quantity: 10 },
-    { itemId: 'potion_mana', quantity: 5 },
-    { itemId: 'potion_stoneskin', quantity: 3 },
-    { itemId: 'holy_water', quantity: 3 },
-    { itemId: 'rusty_key', quantity: 1 }
-  ],
-  equipment: { body: 'leather_armor', mainHand: 'rusty_sword' },
-  tradeConfig: {
-    buys: ['CONSUMABLE', 'QUEST', 'LUXURY', 'RESOURCE', 'WEAPON', 'ARMOR'],
-    sells: ['CONSUMABLE', 'QUEST', 'LUXURY', 'RESOURCE', 'WEAPON', 'ARMOR']
+  // --- SEEDED MONSTER CARDS ACROSS EVERY LOCATION ---
+  'mob_crossroads_goblin': spawnCardMob('mob_goblin_scavenger', 'mob_crossroads_goblin', 'crossroads', 'Roadside Goblin Raider'),
+  'mob_crossroads_bandit': spawnCardMob('mob_bandit_cutthroat', 'mob_crossroads_bandit', 'crossroads', 'Crossroads Cutthroat'),
+  'mob_miners_goblin': spawnCardMob('mob_goblin_scavenger', 'mob_miners_goblin', 'miners_path', 'Mine-Shaft Goblin'),
+  'mob_miners_wolf': spawnCardMob('mob_wolf', 'mob_miners_wolf', 'miners_path', 'Crag Timber Wolf'),
+  'mob_farm_bandit': spawnCardMob('mob_bandit_cutthroat', 'mob_farm_bandit', 'farm_fields', 'Grain-Thief Outlaw'),
+  'mob_farm_goblin': spawnCardMob('mob_goblin_scavenger', 'mob_farm_goblin', 'farm_fields', 'Field Scavenger'),
+  'mob_woods_wolf': spawnCardMob('mob_wolf', 'mob_woods_wolf', 'whispering_woods', 'Alpha Dire Wolf'),
+  'mob_woods_goblin': spawnCardMob('mob_goblin_scavenger', 'mob_woods_goblin', 'whispering_woods', 'Bramble Goblin'),
+  'mob_lake_specter': spawnCardMob('mob_specter', 'mob_lake_specter', 'silverlake', 'Silverlake Wraith'),
+  'mob_lake_bandit': spawnCardMob('mob_bandit_cutthroat', 'mob_lake_bandit', 'silverlake', 'River Marauder'),
+  'mob_highpass_orc': spawnCardMob('mob_orc_raider', 'mob_highpass_orc', 'highpass', 'Highpass Orc Raider'),
+  'mob_highpass_wolf': spawnCardMob('mob_wolf', 'mob_highpass_wolf', 'highpass', 'Frost-Pelt Wolf'),
+  'mob_blight_crawler_1': spawnCardMob('mob_blight_crawler', 'mob_blight_crawler_1', 'blight_gate', 'Corrupted Blight Crawler'),
+  'mob_oakhaven_bandit': spawnCardMob('mob_bandit_cutthroat', 'mob_oakhaven_bandit', 'oakhaven_town', 'Alleyway Cutthroat'),
+  'mob_millbrook_bandit': spawnCardMob('mob_bandit_cutthroat', 'mob_millbrook_bandit', 'millbrook_town', 'Millbrook Highwayman'),
+
+  // --- NEW CITY & TOWN HUBS AND NPCS ---
+  'city_highhaven': {
+    id: 'city_highhaven',
+    name: 'Highhaven Grand Bazaar',
+    type: 'CITY',
+    role: 'LEADER',
+    level: 8,
+    icon: 'crest_alerion.png',
+    locationId: 'highhaven_city',
+    gold: 2400,
+    power: 95,
+    stats: {
+      name: 'Highhaven Grand Bazaar', class: 'Royal Capital', level: 8,
+      hp: 260, maxHp: 260, mana: 60, maxMana: 60, stamina: 50, maxStamina: 50,
+      concentration: 3, maxConcentration: 3, ac: 18, xp: 0, maxXp: 1000,
+      str: 18, dex: 14, con: 20, int: 16, wis: 16, cha: 18
+    },
+    inventory: [
+      { itemId: 'iron_greatsword', quantity: 3 },
+      { itemId: 'warhammer', quantity: 3 },
+      { itemId: 'leather_armor', quantity: 4 },
+      { itemId: 'potion_heal', quantity: 6 },
+      { itemId: 'potion_mana', quantity: 6 },
+      { itemId: 'elven_silk', quantity: 4 }
+    ],
+    equipment: {},
+    activeBuffs: [],
+    knownSpells: [],
+    knownAbilities: [],
+    resistances: [],
+    weaknesses: [],
+    factions: ['KINGDOM'],
+    relationships: [],
+    questIds: [],
+    tradeConfig: { buys: ['RESOURCE', 'LUXURY', 'QUEST', 'WEAPON', 'ARMOR'], sells: ['CONSUMABLE', 'RESOURCE', 'WEAPON', 'ARMOR', 'LUXURY'] }
   },
-  activeBuffs: [],
-  knownSpells: [SPELLS.MINOR_HEAL, SPELLS.MAGE_ARMOR, SPELLS.SHOCKING_GRASP],
-  knownAbilities: [],
-  resistances: [],
-  weaknesses: [],
-  factions: ['neutral'],
-  relationships: [],
-  questIds: [],
-  aiState: { targetLocationId: 'alerion' }
-};
-
-export const NPC_SILAS: Agent = {
-  id: 'npc_silas_trader',
-  name: "Silas Silkroad",
-  type: 'NPC',
-  role: 'MERCHANT',
-  level: 6,
-  icon: 'npc_silas.png',
-  locationId: 'eldoria',
-  gold: 4000,
-  power: 5,
-  stats: { hp: 25, maxHp: 25, mana: 40, maxMana: 40, stamina: 10, maxStamina: 10, concentration: 1, maxConcentration: 1, ac: 10, xp: 0, maxXp: 0, str: 8, dex: 16, con: 10, int: 14, wis: 16, cha: 14, name: "Silas", class: "Trader", level: 6 },
-  inventory: [
-    { itemId: 'elven_silk', quantity: 20 },
-    { itemId: 'potion_invisibility', quantity: 2 },
-    { itemId: 'void_flask', quantity: 1 }
-  ],
-  equipment: {},
-  tradeConfig: {
-    buys: ['LUXURY', 'ACCESSORY', 'RESOURCE'],
-    sells: ['LUXURY', 'ACCESSORY', 'RESOURCE']
+  'town_oakhaven': {
+    id: 'town_oakhaven',
+    name: 'Oakhaven Market Square',
+    type: 'CITY',
+    role: 'MERCHANT',
+    level: 4,
+    icon: 'npc_eldric.png',
+    locationId: 'oakhaven_town',
+    gold: 950,
+    power: 45,
+    stats: {
+      name: 'Oakhaven Market Square', class: 'Market Town', level: 4,
+      hp: 140, maxHp: 140, mana: 20, maxMana: 20, stamina: 30, maxStamina: 30,
+      concentration: 2, maxConcentration: 2, ac: 15, xp: 0, maxXp: 500,
+      str: 14, dex: 14, con: 16, int: 14, wis: 14, cha: 16
+    },
+    inventory: [
+      { itemId: 'grain', quantity: 15 },
+      { itemId: 'dwarven_ale', quantity: 10 },
+      { itemId: 'potion_heal_minor', quantity: 8 },
+      { itemId: 'shortbow', quantity: 2 },
+      { itemId: 'wooden_shield', quantity: 3 }
+    ],
+    equipment: {},
+    activeBuffs: [],
+    knownSpells: [],
+    knownAbilities: [],
+    resistances: [],
+    weaknesses: [],
+    factions: ['KINGDOM', 'MERCHANTS'],
+    relationships: [],
+    questIds: [],
+    tradeConfig: { buys: ['RESOURCE', 'CONSUMABLE', 'WEAPON', 'ARMOR'], sells: ['CONSUMABLE', 'RESOURCE', 'WEAPON', 'ARMOR'] }
   },
-  activeBuffs: [],
-  knownSpells: [SPELLS.CHARM_PERSON, SPELLS.INVISIBILITY],
-  knownAbilities: [],
-  resistances: [],
-  weaknesses: [],
-  factions: ['elves'],
-  relationships: [],
-  questIds: [],
-  aiState: { targetLocationId: 'crossroads' }
-};
-
-export const NPC_ELARA: Agent = {
-  id: 'npc_elara_alchemist',
-  name: "Elara the Alchemist",
-  type: 'NPC',
-  role: 'ALCHEMIST',
-  level: 10,
-  icon: 'npc_elara.png', 
-  locationId: 'silverlake',
-  gold: 3000,
-  power: 20,
-  stats: { hp: 20, maxHp: 20, mana: 200, maxMana: 200, stamina: 10, maxStamina: 10, concentration: 1, maxConcentration: 1, ac: 10, xp: 0, maxXp: 0, str: 8, dex: 12, con: 10, int: 20, wis: 18, cha: 12, name: "Elara", class: "Alchemist", level: 10 },
-  inventory: [
-    { itemId: 'alchemy_kit', quantity: 1 },
-    { itemId: 'red_herb', quantity: 20 },
-    { itemId: 'blue_herb', quantity: 20 },
-    { itemId: 'monster_viscera', quantity: 10 },
-    { itemId: 'viper_gland', quantity: 5 },
-    { itemId: 'potion_heal', quantity: 8 },
-    { itemId: 'potion_mana', quantity: 5 },
-    { itemId: 'acid_vial', quantity: 5 },
-    { itemId: 'alchemist_fire', quantity: 5 }
-  ],
-  equipment: {},
-  tradeConfig: {
-    buys: ['RESOURCE', 'CONSUMABLE'], 
-    sells: ['RESOURCE', 'CONSUMABLE'] 
+  'town_millbrook': {
+    id: 'town_millbrook',
+    name: 'Millbrook Trading Post',
+    type: 'CITY',
+    role: 'MERCHANT',
+    level: 4,
+    icon: 'farm_barn.png',
+    locationId: 'millbrook_town',
+    gold: 820,
+    power: 40,
+    stats: {
+      name: 'Millbrook Trading Post', class: 'River Town', level: 4,
+      hp: 130, maxHp: 130, mana: 20, maxMana: 20, stamina: 30, maxStamina: 30,
+      concentration: 2, maxConcentration: 2, ac: 14, xp: 0, maxXp: 500,
+      str: 13, dex: 14, con: 15, int: 14, wis: 15, cha: 15
+    },
+    inventory: [
+      { itemId: 'grain', quantity: 20 },
+      { itemId: 'red_herb', quantity: 10 },
+      { itemId: 'blue_herb', quantity: 10 },
+      { itemId: 'spring_water', quantity: 10 },
+      { itemId: 'potion_heal_minor', quantity: 6 }
+    ],
+    equipment: {},
+    activeBuffs: [],
+    knownSpells: [],
+    knownAbilities: [],
+    resistances: [],
+    weaknesses: [],
+    factions: ['KINGDOM'],
+    relationships: [],
+    questIds: [],
+    tradeConfig: { buys: ['RESOURCE', 'CONSUMABLE'], sells: ['RESOURCE', 'CONSUMABLE'] }
   },
-  activeBuffs: [],
-  knownSpells: [SPELLS.POISON_SPLASH, SPELLS.MINOR_HEAL, SPELLS.BLINDNESS],
-  knownAbilities: ['acid_spit'],
-  resistances: ['poison'],
-  weaknesses: ['physical'],
-  factions: ['neutral'],
-  relationships: [],
-  questIds: [],
-  aiState: { } 
-};
-
-export const NPC_KING_ALARIC: Agent = {
-  id: 'npc_king_alaric',
-  name: "King Alaric",
-  type: 'NPC',
-  role: 'LEADER',
-  level: 15,
-  icon: 'king_alaric.png',
-  locationId: 'alerion',
-  gold: 5000,
-  power: 50,
-  stats: { hp: 120, maxHp: 120, mana: 50, maxMana: 50, stamina: 80, maxStamina: 80, concentration: 2, maxConcentration: 2, ac: 18, xp: 0, maxXp: 0, str: 18, dex: 12, con: 16, int: 14, wis: 16, cha: 18, name: "Alaric", class: "King", level: 15 },
-  inventory: [
-    { itemId: 'potion_heal_greater', quantity: 2 }
-  ],
-  equipment: { mainHand: 'iron_greatsword', body: 'leather_armor' }, // Placeholder for plate
-  activeBuffs: [],
-  knownSpells: [SPELLS.SHIELD_OF_FAITH, SPELLS.BULLS_STRENGTH],
-  knownAbilities: ['power_strike', 'intimidating_shout','limit_break'],
-  resistances: [],
-  weaknesses: [],
-  factions: ['kingdom'],
-  relationships: [],
-  questIds: []
-};
-
-// --- MONSTERS ---
-
-// Updated: Stronger Necromancer
-export const BOSS_NECROMANCER: Agent = {
-  id: 'boss_necromancer',
-  name: "Malakor the Vile",
-  type: 'MONSTER',
-  role: 'BOSS',
-  level: 15,
-  icon: 'necromancer.png',
-  locationId: 'miners_path',
-  gold: 200,
-  power: 80,
-  // HP Boosted to 300 to survive Warrior Burst. INT boosted to 24 for heavy damage.
-  stats: { hp: 300, maxHp: 300, mana: 1000, maxMana: 1000, stamina: 40, maxStamina: 40, concentration: 2, maxConcentration: 2, ac: 16, xp: 500, maxXp: 0, str: 8, dex: 14, con: 20, int: 24, wis: 20, cha: 10, name: "Malakor", class: "Necromancer", level: 15 },
-  inventory: [
-    { itemId: 'lich_dust', quantity: 2 },
-    { itemId: 'void_flask', quantity: 1 }
-  ],
-  equipment: {},
-  activeBuffs: [],
-  // Added METEOR_SWARM and DRAIN_LIFE (Transfusion)
-  knownSpells: [SPELLS.MAGE_ARMOR, SPELLS.METEOR_SWARM, SPELLS.TRANSFUSION, SPELLS.BANE, SPELLS.RAY_OF_FROST, SPELLS.HEMORRHAGE],
-  knownAbilities: [],
-  resistances: ['necrotic', 'cold', 'poison'],
-  weaknesses: ['radiant'],
-  factions: ['monsters', 'undead'],
-  relationships: [],
-  questIds: []
-};
-
-export const BOSS_WARLORD: Agent = {
-  id: 'boss_warlord',
-  name: "Grok the Crusher",
-  type: 'MONSTER',
-  role: 'BOSS',
-  level: 10,
-  icon: 'orc_warlord.png',
-  locationId: 'highpass',
-  gold: 150,
-  power: 50,
-  stats: { hp: 200, maxHp: 200, mana: 20, maxMana: 20, stamina: 100, maxStamina: 100, concentration: 2, maxConcentration: 2, ac: 16, xp: 400, maxXp: 0, str: 20, dex: 12, con: 18, int: 8, wis: 10, cha: 14, name: "Grok", class: "Warlord", level: 10 },
-  inventory: [
-    { itemId: 'orc_tusk', quantity: 2 },
-    { itemId: 'boss_trophy', quantity: 1 }
-  ],
-  equipment: { mainHand: 'iron_greatsword' },
-  activeBuffs: [],
-  knownSpells: [SPELLS.UNHOLY_FRENZY],
-  knownAbilities: ['power_strike', 'cleave', 'intimidating_shout','whirlwind'],
-  resistances: ['physical'],
-  weaknesses: ['psychic'],
-  factions: ['monsters', 'bandits'],
-  relationships: [],
-  questIds: []
-};
-
-export const MONSTER_SPECTER: Agent = {
-  id: 'mob_specter',
-  name: "Wailing Specter",
-  type: 'MONSTER',
-  role: 'NONE',
-  level: 6,
-  icon: 'ghost.png',
-  locationId: 'miners_path',
-  gold: 0,
-  power: 20,
-  stats: { hp: 40, maxHp: 40, mana: 100, maxMana: 100, stamina: 0, maxStamina: 0, concentration: 1, maxConcentration: 1, ac: 12, xp: 80, maxXp: 0, str: 6, dex: 16, con: 10, int: 14, wis: 12, cha: 16, name: "Specter", class: "Undead", level: 6 },
-  inventory: [
-    { itemId: 'ectoplasm', quantity: 1 }
-  ],
-  equipment: {},
-  activeBuffs: [],
-  knownSpells: [SPELLS.SLOW, SPELLS.BLINDNESS, SPELLS.TRANSFUSION],
-  knownAbilities: ['wail'],
-  resistances: ['physical', 'cold', 'necrotic'],
-  weaknesses: ['radiant', 'force'],
-  factions: ['undead'],
-  relationships: [],
-  questIds: []
-};
-
-export const MONSTER_ORC_CHIEF: Agent = {
-  id: 'mob_orc_chief',
-  name: "Orc Chieftain",
-  type: 'MONSTER',
-  role: 'NONE',
-  level: 5,
-  icon: 'orc_chief.png',
-  locationId: 'whispering_woods',
-  gold: 30,
-  power: 25,
-  stats: { hp: 80, maxHp: 80, mana: 20, maxMana: 20, stamina: 40, maxStamina: 40, concentration: 1, maxConcentration: 1, ac: 14, xp: 100, maxXp: 0, str: 18, dex: 10, con: 16, int: 8, wis: 10, cha: 12, name: "Orc", class: "Warrior", level: 5 },
-  inventory: [
-    { itemId: 'orc_tusk', quantity: 1 }
-  ],
-  equipment: { mainHand: 'warhammer' },
-  activeBuffs: [],
-  knownSpells: [SPELLS.UNHOLY_FRENZY],
-  knownAbilities: ['power_strike', 'kick'],
-  resistances: [],
-  weaknesses: ['psychic'],
-  factions: ['monsters'],
-  relationships: [],
-  questIds: []
-};
-
-export const NPC_ORC_GRUNT: Agent = { // Used for sieges
-  id: 'mob_orc_grunt',
-  name: "Orc Grunt",
-  type: 'MONSTER',
-  role: 'NONE',
-  level: 3,
-  icon: 'orc.png',
-  locationId: 'fields',
-  gold: 5,
-  power: 10,
-  stats: { hp: 40, maxHp: 40, mana: 0, maxMana: 0, stamina: 20, maxStamina: 20, concentration: 1, maxConcentration: 1, ac: 12, xp: 40, maxXp: 0, str: 14, dex: 10, con: 14, int: 6, wis: 8, cha: 8, name: "Grunt", class: "Warrior", level: 3 },
-  inventory: [],
-  equipment: { mainHand: 'rusty_sword' },
-  activeBuffs: [],
-  knownSpells: [],
-  knownAbilities: ['kick'],
-  resistances: [],
-  weaknesses: [],
-  factions: ['monsters'],
-  relationships: [],
-  questIds: []
-};
-
-export const MONSTER_GOBLIN: Agent = {
-  id: 'mob_goblin',
-  name: "Goblin Scavenger",
-  type: 'MONSTER',
-  role: 'NONE',
-  level: 2,
-  icon: 'goblin.png',
-  locationId: 'whispering_woods',
-  gold: 5,
-  power: 5,
-  stats: { hp: 20, maxHp: 20, mana: 0, maxMana: 0, stamina: 10, maxStamina: 10, concentration: 1, maxConcentration: 1, ac: 11, xp: 20, maxXp: 0, str: 8, dex: 14, con: 10, int: 8, wis: 8, cha: 6, name: "Goblin", class: "Scout", level: 2 },
-  inventory: [ { itemId: 'goblin_ear', quantity: 1 } ],
-  equipment: { mainHand: 'dagger' },
-  activeBuffs: [],
-  knownSpells: [],
-  knownAbilities: ['bite'],
-  resistances: [],
-  weaknesses: [],
-  factions: ['monsters'],
-  relationships: [],
-  questIds: []
-};
-
-export const MONSTER_WOLF: Agent = {
-  id: 'mob_wolf',
-  name: "Dire Wolf",
-  type: 'MONSTER',
-  role: 'NONE',
-  level: 3,
-  icon: 'wolf.png',
-  locationId: 'whispering_woods',
-  gold: 0,
-  power: 10,
-  stats: { hp: 30, maxHp: 30, mana: 0, maxMana: 0, stamina: 30, maxStamina: 30, concentration: 1, maxConcentration: 1, ac: 12, xp: 30, maxXp: 0, str: 12, dex: 14, con: 12, int: 4, wis: 12, cha: 6, name: "Wolf", class: "Beast", level: 3 },
-  inventory: [ { itemId: 'wolf_pelt', quantity: 1 } ],
-  equipment: {},
-  activeBuffs: [],
-  knownSpells: [],
-  knownAbilities: ['bite'],
-  resistances: [],
-  weaknesses: ['fire'],
-  factions: ['monsters'],
-  relationships: [],
-  questIds: []
-};
-
-export const MONSTER_BANDIT: Agent = {
-  id: 'mob_bandit',
-  name: "Highwayman",
-  type: 'MONSTER',
-  role: 'NONE',
-  level: 4,
-  icon: 'bandit.png',
-  locationId: 'highpass',
-  gold: 20,
-  power: 15,
-  stats: { hp: 45, maxHp: 45, mana: 0, maxMana: 0, stamina: 20, maxStamina: 20, concentration: 1, maxConcentration: 1, ac: 13, xp: 50, maxXp: 0, str: 12, dex: 14, con: 12, int: 10, wis: 10, cha: 10, name: "Bandit", class: "Rogue", level: 4 },
-  inventory: [ { itemId: 'bandit_insignia', quantity: 1 } ],
-  equipment: { mainHand: 'shortbow', body: 'leather_armor' },
-  activeBuffs: [],
-  knownSpells: [],
-  knownAbilities: ['kick', 'assassinate'],
-  resistances: [],
-  weaknesses: [],
-  factions: ['bandits'],
-  relationships: [],
-  questIds: []
-};
-
-export const BLIGHT_CRAWLER: Agent = {
-  id: 'mob_blight_crawler',
-  name: "Blight Crawler",
-  type: 'MONSTER',
-  role: 'BLIGHT',
-  level: 5,
-  icon: 'crawler.png',
-  locationId: 'miners_path',
-  gold: 0,
-  power: 20,
-  stats: { hp: 60, maxHp: 60, mana: 0, maxMana: 0, stamina: 30, maxStamina: 30, concentration: 1, maxConcentration: 1, ac: 14, xp: 70, maxXp: 0, str: 14, dex: 12, con: 16, int: 2, wis: 10, cha: 2, name: "Crawler", class: "Beast", level: 5 },
-  inventory: [ { itemId: 'viper_gland', quantity: 1 } ],
-  equipment: {},
-  activeBuffs: [],
-  knownSpells: [],
-  knownAbilities: ['acid_spit', 'bite'],
-  resistances: ['poison'],
-  weaknesses: ['fire'],
-  factions: ['monsters'],
-  relationships: [],
-  questIds: []
-};
-
-export const BLIGHT_HORROR: Agent = {
-  id: 'mob_blight_horror',
-  name: "Blight Horror",
-  type: 'MONSTER',
-  role: 'BLIGHT',
-  level: 8,
-  icon: 'horror.png',
-  locationId: 'eldoria',
-  gold: 0,
-  power: 40,
-  stats: { hp: 100, maxHp: 100, mana: 100, maxMana: 100, stamina: 50, maxStamina: 50, concentration: 1, maxConcentration: 1, ac: 15, xp: 200, maxXp: 0, str: 18, dex: 10, con: 20, int: 14, wis: 14, cha: 6, name: "Horror", class: "Aberration", level: 8 },
-  inventory: [ { itemId: 'monster_viscera', quantity: 2 } ],
-  equipment: {},
-  activeBuffs: [],
-  knownSpells: [SPELLS.ENTANGLE, SPELLS.POISON_SPLASH, SPELLS.HEMORRHAGE],
-  knownAbilities: ['intimidating_shout'],
-  resistances: ['poison', 'physical'],
-  weaknesses: ['fire', 'radiant'],
-  factions: ['monsters'],
-  relationships: [],
-  questIds: []
-};
-
-export const INITIAL_AGENTS: Record<string, Agent> = {
-  [INITIAL_PLAYER.id]: INITIAL_PLAYER,
-  [CITY_IRONHOLD.id]: CITY_IRONHOLD,
-  [CITY_ALERION.id]: CITY_ALERION,
-  [CITY_ELDORIA.id]: CITY_ELDORIA,
-  [AGENT_MINE_1.id]: AGENT_MINE_1,
-  [AGENT_FARM_1.id]: AGENT_FARM_1,
-  [AGENT_TEMPLE_1.id]: AGENT_TEMPLE_1,
-  [AGENT_TOWER_1.id]: AGENT_TOWER_1,
-  [NPC_GORIM.id]: NPC_GORIM,
-  [NPC_ELDRIC.id]: NPC_ELDRIC,
-  [NPC_SILAS.id]: NPC_SILAS,
-  [NPC_ELARA.id]: NPC_ELARA,
-  [NPC_KING_ALARIC.id]: NPC_KING_ALARIC
+  'npc_innkeeper_bram': {
+    id: 'npc_innkeeper_bram',
+    name: 'Innkeeper Bram',
+    type: 'NPC',
+    role: 'MERCHANT',
+    level: 3,
+    icon: 'npc_eldric.png',
+    locationId: 'oakhaven_town',
+    gold: 400,
+    power: 20,
+    stats: {
+      name: 'Innkeeper Bram', class: 'Tavern Keeper', level: 3,
+      hp: 45, maxHp: 45, mana: 10, maxMana: 10, stamina: 14, maxStamina: 14,
+      concentration: 2, maxConcentration: 2, ac: 13, xp: 50, maxXp: 100,
+      str: 14, dex: 12, con: 15, int: 13, wis: 14, cha: 16
+    },
+    inventory: [
+      { itemId: 'dwarven_ale', quantity: 12 },
+      { itemId: 'potion_heal_minor', quantity: 6 },
+      { itemId: 'grain', quantity: 8 }
+    ],
+    equipment: { mainHand: 'dagger' },
+    activeBuffs: [],
+    knownSpells: [],
+    knownAbilities: ['quick_slash'],
+    resistances: [],
+    weaknesses: [],
+    factions: ['MERCHANTS', 'KINGDOM'],
+    relationships: [],
+    questIds: [],
+    tradeConfig: { buys: ['RESOURCE', 'CONSUMABLE', 'LUXURY'], sells: ['CONSUMABLE', 'LUXURY', 'RESOURCE'] }
+  },
+  'npc_watch_captain_varn': {
+    id: 'npc_watch_captain_varn',
+    name: 'Watch Captain Varn',
+    type: 'NPC',
+    role: 'GUARD',
+    level: 5,
+    icon: 'npc_gorim.png',
+    locationId: 'highhaven_city',
+    gold: 180,
+    power: 38,
+    stats: {
+      name: 'Watch Captain Varn', class: 'Royal Watch', level: 5,
+      hp: 62, maxHp: 62, mana: 10, maxMana: 10, stamina: 18, maxStamina: 18,
+      concentration: 3, maxConcentration: 3, ac: 17, xp: 100, maxXp: 150,
+      str: 17, dex: 13, con: 16, int: 12, wis: 14, cha: 15
+    },
+    inventory: [
+      { itemId: 'potion_heal', quantity: 3 },
+      { itemId: 'iron_greatsword', quantity: 1 }
+    ],
+    equipment: { mainHand: 'iron_greatsword', body: 'leather_armor' },
+    activeBuffs: [],
+    knownSpells: [],
+    knownAbilities: ['heavy_blow', 'shield_bash'],
+    resistances: ['physical'],
+    weaknesses: [],
+    factions: ['KINGDOM'],
+    relationships: [],
+    questIds: []
+  }
 };

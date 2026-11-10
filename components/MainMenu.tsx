@@ -3,6 +3,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { storageService } from '../services/storageService';
 import { audioService } from '../services/audioService';
+import { assetService } from '../services/assetService';
 
 interface MainMenuProps {
   onNewGame: () => void;
@@ -23,8 +24,11 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, onContinue, onMod
   return (
     <div className="h-full w-full bg-rpg-dark flex flex-col items-center justify-center relative overflow-hidden">
       {/* Background Ambience */}
-      <div className="absolute inset-0 bg-[url('/assets/images/ui/world_map.jpg')] bg-cover opacity-20 grayscale animate-pulse"></div>
-      <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-black"></div>
+      <div
+        className="absolute inset-0 bg-cover bg-center opacity-25 scale-105"
+        style={{ backgroundImage: `url("${assetService.getWorldMapUrl()}")` }}
+      />
+      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-black" />
 
       <div className="z-10 flex flex-col items-center gap-8 w-full max-w-xs px-4">
         
@@ -38,7 +42,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, onContinue, onMod
           <h1 className="text-5xl font-serif font-bold text-rpg-gold drop-shadow-[0_0_15px_rgba(219,188,127,0.5)] mb-2">
             DUNGEON<br/>AGENT
           </h1>
-          <p className="text-xs text-stone-400 uppercase tracking-[0.3em]">Dynamic World Engine</p>
+          <p className="text-xs text-stone-300 uppercase tracking-[0.25em]">Card-Swiping World RPG</p>
         </motion.div>
 
         {/* Menu Buttons */}
@@ -77,26 +81,15 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, onContinue, onMod
             Battle Simulation
           </motion.button>
 
-          <div className="grid grid-cols-2 gap-3">
-            <motion.button
-              initial={{ x: -20, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              transition={{ delay: 0.4 }}
-              onClick={() => handleAction(onMods)}
-              className="py-3 bg-stone-950 text-stone-500 font-bold uppercase tracking-wider text-xs rounded border border-stone-800 hover:text-stone-300 hover:border-stone-600 transition-all"
-            >
-              Mods
-            </motion.button>
-            <motion.button
-              initial={{ x: -20, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              transition={{ delay: 0.5 }}
-              onClick={() => handleAction(onTools)}
-              className="py-3 bg-stone-950 text-stone-500 font-bold uppercase tracking-wider text-xs rounded border border-stone-800 hover:text-stone-300 hover:border-stone-600 transition-all"
-            >
-              Editor
-            </motion.button>
-          </div>
+          <motion.button
+            initial={{ x: -20, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            transition={{ delay: 0.4 }}
+            onClick={() => handleAction(onTools)}
+            className="w-full py-3 bg-stone-950 text-stone-300 font-bold uppercase tracking-widest text-xs rounded border border-stone-700 hover:text-rpg-gold hover:border-rpg-gold transition-all shadow-lg"
+          >
+            Editor & Mods
+          </motion.button>
         </div>
 
         {/* Footer Info */}

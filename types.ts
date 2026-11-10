@@ -353,6 +353,91 @@ export interface Recipe {
     result: string;
 }
 
+export type QuestConditionType =
+  | 'LOCATION_ID'
+  | 'COMPLETED_QUEST_ID'
+  | 'MIN_LEVEL'
+  | 'MIN_POWER'
+  | 'MIN_LOCATION_STABILITY'
+  | 'MAX_LOCATION_BLIGHT'
+  | 'HAS_ITEM'
+  | 'HAS_FACTION'
+  | 'PRESENT_AGENT_ID';
+
+export interface QuestCondition {
+  type: QuestConditionType;
+  value: string | number;
+}
+
+export interface QuestStarterCard {
+  title: string;
+  description: string;
+  npcName: string;
+  locationId?: string;
+  icon: string;
+  acceptLabel: string;
+  refuseLabel: string;
+}
+
+export interface QuestStepOption {
+  id: string;
+  label: string;
+  nextStepIndex?: number | 'NEXT' | 'COMPLETE';
+  isCheck?: boolean;
+  checkAttribute?: Attribute;
+  difficultyClass?: number;
+  failureNextStepIndex?: number | 'NEXT' | 'SAME';
+  failureLog?: string;
+  failureHpLoss?: number;
+  combatEnemyId?: string;
+  goldDelta?: number;
+  hpDelta?: number;
+  xpDelta?: number;
+  rewardItemId?: string;
+  resultLog?: string;
+}
+
+export interface QuestStepCard {
+  id: string;
+  stepNumber: number;
+  title: string;
+  objective: string;
+  description: string;
+  interactionType: 'NPC' | 'LOCATION';
+  targetName: string;
+  icon: string;
+  options: QuestStepOption[];
+}
+
+export interface QuestDefinition {
+  id: string;
+  title: string;
+  summary: string;
+  conditions: QuestCondition[];
+  starterCard: QuestStarterCard;
+  steps: QuestStepCard[];
+  rewards: {
+    gold: number;
+    xp: number;
+    itemIds?: string[];
+  };
+}
+
+export interface ActiveQuestProgress {
+  questId: string;
+  currentStepIndex: number;
+  startedAt: number;
+  lastOutcomeLog?: string;
+  isCompleted?: boolean;
+}
+
+export interface PlayerQuestState {
+  activeQuests: Record<string, ActiveQuestProgress>;
+  completedQuestIds: string[];
+  activeTheaterQuestId: string | null;
+  refusedQuestIdsThisTurn?: string[];
+}
+
 export interface SaveData {
   agents: Record<string, Agent>;
   worldNodes: Record<string, WorldNode>;
@@ -362,7 +447,9 @@ export interface SaveData {
   gameSettings: GameSettings;
   turnCount: number;
   timestamp: number;
+  questState?: PlayerQuestState;
 }
 
 // Q-Learning Table Type: StateKey -> { ActionID -> Q-Value }
 export type QTable = Record<string, Record<string, number>>;
+

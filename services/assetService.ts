@@ -1,5 +1,152 @@
+import React from 'react';
 
-import { ASSET_PLACEHOLDERS } from '../constants';
+const svgDataUri = (svgContent: string): string =>
+  `data:image/svg+xml;utf8,${encodeURIComponent(svgContent.trim())}`;
+
+// Generated high-resolution portraits & 6 standalone unstretched biome backgrounds
+export const GENERATED_ASSETS = {
+  valerius: '/src/assets/images/hero_valerius_1794148425630.jpg',
+  eldric: '/src/assets/images/npc_merchant_eldric_1794148427359.jpg',
+  elara: '/src/assets/images/npc_alchemist_elara_1794148428531.jpg',
+  goblinRaider: '/src/assets/images/mob_goblin_raider_1794148430244.jpg',
+  banditCutthroat: '/src/assets/images/mob_bandit_cutthroat_1794150599244.jpg',
+  direWolf: '/src/assets/images/mob_dire_wolf_1794150598836.jpg',
+  sunShrine: '/src/assets/images/landmark_sun_shrine_1794150601312.jpg',
+  realmBackdrop: '/src/assets/images/bg_dark_fantasy_realm_1794148431105.jpg',
+};
+
+export type BiomeType =
+  | 'forest'
+  | 'desert'
+  | 'mountain'
+  | 'dungeon'
+  | 'swamp'
+  | 'tundra'
+  | 'city'
+  | 'town';
+
+export const BIOME_URLS: Record<BiomeType, string> = {
+  forest: '/assets/biomes/forest.jpg',
+  desert: '/assets/biomes/desert.jpg',
+  mountain: '/assets/biomes/mountain.jpg',
+  dungeon: '/assets/biomes/dungeon.jpg',
+  swamp: '/assets/biomes/swamp.jpg',
+  tundra: '/assets/biomes/tundra.jpg',
+  city: '/src/assets/images/bg_dark_fantasy_realm_1794148431105.jpg',
+  town: '/assets/biomes/forest.jpg',
+};
+
+const makePortraitSvg = (
+  bgTop: string,
+  bgBottom: string,
+  accent: string,
+  symbolPath: string,
+  title: string
+): string =>
+  svgDataUri(`
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 280" width="240" height="280">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="${bgTop}" />
+      <stop offset="100%" stop-color="${bgBottom}" />
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="42%" r="45%">
+      <stop offset="0%" stop-color="${accent}" stop-opacity="0.4" />
+      <stop offset="100%" stop-color="${accent}" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="240" height="280" rx="20" fill="url(#bg)" />
+  <circle cx="120" cy="118" r="88" fill="url(#glow)" />
+  <rect x="10" y="10" width="220" height="260" rx="14" fill="none" stroke="${accent}" stroke-opacity="0.35" stroke-width="2" />
+  <g transform="translate(60, 48) scale(5)" fill="none" stroke="${accent}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    ${symbolPath}
+  </g>
+  <rect x="28" y="218" width="184" height="30" rx="8" fill="#0c0a09" fill-opacity="0.72" stroke="${accent}" stroke-opacity="0.4" />
+  <text x="120" y="238" text-anchor="middle" fill="#f5f5f4" font-family="Georgia, serif" font-weight="bold" font-size="13" letter-spacing="1.5">${title}</text>
+</svg>`);
+
+const makeItemSvg = (bg: string, accent: string, path: string): string =>
+  svgDataUri(`
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <radialGradient id="ig" cx="50%" cy="45%" r="50%">
+      <stop offset="0%" stop-color="${accent}" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="${bg}" stop-opacity="0.95" />
+    </radialGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="12" fill="url(#ig)" stroke="${accent}" stroke-opacity="0.6" stroke-width="2" />
+  <g transform="translate(14, 14) scale(1.5)" fill="none" stroke="${accent}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    ${path}
+  </g>
+</svg>`);
+
+const AVATAR_MAP: Record<string, string> = {
+  'valerius.png': GENERATED_ASSETS.valerius,
+  'npc_eldric.png': GENERATED_ASSETS.eldric,
+  'npc_silas.png': GENERATED_ASSETS.eldric,
+  'npc_elara.png': GENERATED_ASSETS.elara,
+  'goblin.png': GENERATED_ASSETS.goblinRaider,
+  'orc.png': GENERATED_ASSETS.goblinRaider,
+  'orc_chief.png': GENERATED_ASSETS.goblinRaider,
+  'orc_warlord.png': GENERATED_ASSETS.goblinRaider,
+  'npc_gorim.png': GENERATED_ASSETS.valerius,
+  'king_alaric.png': GENERATED_ASSETS.valerius,
+  'wolf.png': GENERATED_ASSETS.direWolf,
+  'bandit.png': GENERATED_ASSETS.banditCutthroat,
+  'ghost.png': GENERATED_ASSETS.elara,
+  'necromancer.png': GENERATED_ASSETS.elara,
+  'crawler.png': GENERATED_ASSETS.direWolf,
+  'horror.png': GENERATED_ASSETS.goblinRaider,
+  'temple_sun.png': GENERATED_ASSETS.sunShrine,
+  'mine_entrance.png': GENERATED_ASSETS.sunShrine,
+  'farm_barn.png': GENERATED_ASSETS.sunShrine,
+  'tower_magic.png': GENERATED_ASSETS.sunShrine,
+  'crest_ironhold.png': GENERATED_ASSETS.sunShrine,
+  'crest_alerion.png': GENERATED_ASSETS.sunShrine,
+  'crest_eldoria.png': GENERATED_ASSETS.sunShrine,
+  'elder.png': GENERATED_ASSETS.eldric,
+  'merchant.png': GENERATED_ASSETS.eldric,
+  'guard.png': GENERATED_ASSETS.valerius,
+  'alchemist.png': GENERATED_ASSETS.elara,
+  'skeleton.png': GENERATED_ASSETS.banditCutthroat,
+  'dragon.png': GENERATED_ASSETS.direWolf,
+};
+
+const ITEM_SVG_MAP: Record<string, string> = {
+  sword: makeItemSvg('#1c1917', '#e7e5e4', '<path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/>'),
+  sword_great: makeItemSvg('#292524', '#fbbf24', '<path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M12 20l8-8"/><path d="M16 16l5 5"/>'),
+  hammer: makeItemSvg('#27272a', '#f97316', '<path d="M15 12l-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9"/><path d="M17.64 15L22 10.64"/><path d="M20.91 11.7l-1.25-1.25c-.6-.6-.93-1.4-.93-2.25v-.86L16.01 4.6a5.56 5.56 0 0 0-3.94-1.64H9l.92.82A6.18 6.18 0 0 1 12 8.4v1.56l2 2h2.47l2.26 1.91"/>'),
+  bow: makeItemSvg('#1c1917', '#a3e635', '<path d="M4 20C14 20 20 14 20 4"/><line x1="4" y1="20" x2="20" y2="4"/><line x1="7" y1="7" x2="17" y2="17"/>'),
+  dagger: makeItemSvg('#18181b', '#38bdf8', '<path d="M4 4l10 10"/><path d="M12 16l6-6"/><path d="M15 15l5 5"/>'),
+  armor_leather: makeItemSvg('#451a03', '#d97706', '<path d="M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>'),
+  shield: makeItemSvg('#1e293b', '#eab308', '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'),
+  potion_red: makeItemSvg('#450a0a', '#f87171', '<path d="M10 2v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-10V2"/><line x1="8.5" y1="2" x2="15.5" y2="2"/>'),
+  potion_red_small: makeItemSvg('#450a0a', '#fca5a5', '<path d="M10 2v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-10V2"/><line x1="8.5" y1="2" x2="15.5" y2="2"/>'),
+  potion_red_large: makeItemSvg('#450a0a', '#ef4444', '<path d="M10 2v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-10V2"/><line x1="8.5" y1="2" x2="15.5" y2="2"/>'),
+  potion_red_epic: makeItemSvg('#450a0a', '#fbbf24', '<path d="M10 2v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-10V2"/><line x1="8.5" y1="2" x2="15.5" y2="2"/>'),
+  potion_blue: makeItemSvg('#172554', '#60a5fa', '<path d="M10 2v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-10V2"/><line x1="8.5" y1="2" x2="15.5" y2="2"/>'),
+  potion_blue_small: makeItemSvg('#172554', '#93c5fd', '<path d="M10 2v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-10V2"/><line x1="8.5" y1="2" x2="15.5" y2="2"/>'),
+  potion_blue_large: makeItemSvg('#172554', '#3b82f6', '<path d="M10 2v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-10V2"/><line x1="8.5" y1="2" x2="15.5" y2="2"/>'),
+  herb_red: makeItemSvg('#14532d', '#f87171', '<path d="M12 22v-9"/><path d="M7 12c-3 0-5-3-5-6 3 0 6 2 6 5"/><path d="M17 12c3 0 5-3 5-6-3 0-6 2-6 5"/><circle cx="12" cy="7" r="3"/>'),
+  herb_blue: makeItemSvg('#0f172a', '#38bdf8', '<path d="M12 22v-9"/><path d="M7 12c-3 0-5-3-5-6 3 0 6 2 6 5"/><path d="M17 12c3 0 5-3 5-6-3 0-6 2-6 5"/><circle cx="12" cy="7" r="3"/>'),
+  ingot_iron: makeItemSvg('#27272a', '#d4d4d8', '<polygon points="4 16 8 9 16 9 20 16 4 16"/>'),
+  grain: makeItemSvg('#422006', '#facc15', '<path d="M12 2v20"/><path d="M8 6l4 4 4-4"/><path d="M8 12l4 4 4-4"/>'),
+  ale: makeItemSvg('#451a03', '#fbbf24', '<rect x="5" y="7" width="11" height="14" rx="2"/><path d="M16 9h3a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-3"/>'),
+};
+
+const DEFAULT_ITEM_SVG = makeItemSvg(
+  '#1c1917',
+  '#dbbc7f',
+  '<polygon points="12 2 15 9 22 9 16.5 14 18.5 21 12 17 5.5 21 7.5 14 2 9 9 9 12 2"/>'
+);
+
+const DEFAULT_AVATAR_SVG = makePortraitSvg(
+  '#1c1917',
+  '#0c0a09',
+  '#dbbc7f',
+  '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2"/>',
+  'ADVENTURER'
+);
 
 class AssetService {
   private cache: Map<string, HTMLImageElement> = new Map();
@@ -9,7 +156,7 @@ class AssetService {
       return Promise.resolve();
     }
 
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve) => {
       const img = new Image();
       img.src = url;
       img.onload = () => {
@@ -17,51 +164,94 @@ class AssetService {
         resolve();
       };
       img.onerror = () => {
-        console.warn(`Failed to load asset: ${url}`);
-        resolve(); // Resolve anyway to avoid blocking
+        resolve();
       };
     });
   }
 
-  /**
-   * Get URL for a character avatar.
-   * Looks for: /assets/images/avatars/{filename}
-   */
   public getAvatarUrl(filename: string = 'default.png'): string {
-    if (filename.startsWith('http')) return filename; // Support external URLs if needed
-    // Assuming filename includes extension, or defaulting to .png if you prefer:
-    const name = filename.includes('.') ? filename : `${filename}.png`;
-    return `assets/images/avatars/${name}`; 
+    if (!filename) return DEFAULT_AVATAR_SVG;
+    if (filename.startsWith('http') || filename.startsWith('data:') || filename.startsWith('/src/')) {
+      return filename;
+    }
+    const clean = filename.split('/').pop() || filename;
+    const key = clean.includes('.') ? clean : `${clean}.png`;
+    return AVATAR_MAP[key] || DEFAULT_AVATAR_SVG;
   }
 
-  /**
-   * Get URL for a location background image.
-   * Looks for: /assets/images/bg/{filename}
-   */
-  public getBackgroundUrl(filename: string): string {
-    if (!filename) return ASSET_PLACEHOLDERS.worldMap;
-    if (filename.startsWith('http')) return filename;
-    if (filename.startsWith('/assets')) return filename.substring(1); // Handle legacy absolute paths in data
-    
-    const name = filename.includes('.') ? filename : `${filename}.jpeg`;
-    return `assets/images/bg/${name}`;
+  public resolveBiome(filename: string = ''): BiomeType {
+    const lower = filename.toLowerCase();
+    // 1. Explicit background image token priority (e.g. bg_desert.jpg, bg_city.jpg, bg_town.jpg)
+    if (lower.includes('bg_city') || lower.includes('/city')) return 'city';
+    if (lower.includes('bg_town') || lower.includes('/town')) return 'town';
+    if (lower.includes('bg_desert') || lower.includes('/desert')) return 'desert';
+    if (lower.includes('bg_swamp') || lower.includes('/swamp')) return 'swamp';
+    if (lower.includes('bg_tundra') || lower.includes('/tundra')) return 'tundra';
+    if (lower.includes('bg_dungeon') || lower.includes('/dungeon')) return 'dungeon';
+    if (lower.includes('bg_mountain') || lower.includes('/mountain')) return 'mountain';
+    if (lower.includes('bg_forest') || lower.includes('/forest')) return 'forest';
+
+    // 2. Fallback keyword matching
+    if (lower.includes('desert') || lower.includes('farm') || lower.includes('sand') || lower.includes('oasis') || lower.includes('dune') || lower.includes('sunscorched')) {
+      return 'desert';
+    }
+    if (lower.includes('swamp') || lower.includes('lake') || lower.includes('mire') || lower.includes('bog') || lower.includes('reeds') || lower.includes('ford')) {
+      return 'swamp';
+    }
+    if (lower.includes('tundra') || lower.includes('highpass') || lower.includes('snow') || lower.includes('frost') || lower.includes('ice')) {
+      return 'tundra';
+    }
+    if (lower.includes('dungeon') || lower.includes('mine') || lower.includes('cave') || lower.includes('blight') || lower.includes('ironhold') || lower.includes('cellar') || lower.includes('cages')) {
+      return 'dungeon';
+    }
+    if (lower.includes('mountain') || lower.includes('ridge') || lower.includes('cliff') || lower.includes('bridge') || lower.includes('bluff')) {
+      return 'mountain';
+    }
+    if (lower.includes('city') || lower.includes('capital') || lower.includes('citadel') || lower.includes('highhaven') || lower.includes('crown')) {
+      return 'city';
+    }
+    if (lower.includes('town') || lower.includes('village') || lower.includes('oakhaven') || lower.includes('millbrook') || lower.includes('tavern') || lower.includes('market') || lower.includes('homestead')) {
+      return 'town';
+    }
+    return 'forest';
   }
-  
-  /**
-   * Get the main world map texture
-   */
+
+  public getBackgroundStyle(filename: string = ''): React.CSSProperties {
+    if (filename && (filename.startsWith('data:') || filename.startsWith('/src/') || filename.startsWith('/assets/'))) {
+      return {
+        backgroundImage: `url("${filename}")`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center 52%',
+        backgroundRepeat: 'no-repeat',
+      };
+    }
+    const biome = this.resolveBiome(filename);
+    const biomeUrl = BIOME_URLS[biome];
+    return {
+      backgroundImage: `url("${biomeUrl}")`,
+      backgroundSize: 'cover',
+      backgroundPosition: 'center 52%',
+      backgroundRepeat: 'no-repeat',
+    };
+  }
+
+  public getBackgroundUrl(filename: string = ''): string {
+    if (filename && (filename.startsWith('data:') || filename.startsWith('/src/') || filename.startsWith('/assets/'))) {
+      return filename;
+    }
+    const biome = this.resolveBiome(filename);
+    return BIOME_URLS[biome];
+  }
+
   public getWorldMapUrl(): string {
-     return 'assets/images/ui/map1.jpeg';
+    return GENERATED_ASSETS.realmBackdrop;
   }
 
-  /**
-   * Get URL for an item or UI icon.
-   * Looks for: /assets/images/items/{filename}.png
-   */
   public getItemUrl(filename: string): string {
-    if (!filename) return '';
-    const name = filename.includes('.') ? filename : `${filename}.png`;
-    return `assets/images/items/${name}`;
+    if (!filename) return DEFAULT_ITEM_SVG;
+    if (filename.startsWith('data:') || filename.startsWith('/src/')) return filename;
+    const key = filename.replace(/\.png$/i, '');
+    return ITEM_SVG_MAP[key] || DEFAULT_ITEM_SVG;
   }
 }
 

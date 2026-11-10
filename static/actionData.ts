@@ -227,27 +227,114 @@ export const ACT_CLEANSE_BLIGHT: ActionDefinition = {
   }
 };
 
-// Politics
+// Politics & Tactical Exploration
 export const ACT_LISTEN_SECRETS: ActionDefinition = {
-     id: 'act_listen_secrets',
-     success: { log: "They share secrets of the realm." }
+  id: 'act_listen_secrets',
+  success: {
+    log: 'You learn valuable whispers of the realm. (+25 XP)',
+    effects: [{ target: 'PLAYER', field: 'stats.xp', op: 'ADD', value: 25 }],
+    trigger: 'CLOSE',
+  },
+};
+
+export const ACT_STEALTH_AMBUSH: ActionDefinition = {
+  id: 'act_stealth_ambush',
+  isCheck: true,
+  checkAttribute: 'dex',
+  difficultyClass: 12,
+  success: {
+    log: 'You strike from the shadows before they can react! (+25 XP, +15 Gold)',
+    effects: [
+      { target: 'PLAYER', field: 'stats.xp', op: 'ADD', value: 25 },
+      { target: 'PLAYER', field: 'gold', op: 'ADD', value: 15 },
+    ],
+    trigger: 'CLOSE',
+  },
+  failure: {
+    log: 'A snapping twig betrays your position—prepare to fight!',
+    trigger: 'COMBAT',
+  },
+};
+
+export const ACT_SCOUT_WEAKNESS: ActionDefinition = {
+  id: 'act_scout_weakness',
+  isCheck: true,
+  checkAttribute: 'wis',
+  difficultyClass: 11,
+  success: {
+    log: 'You study their movements and spot an opening. (+20 XP, +5 Mana)',
+    effects: [
+      { target: 'PLAYER', field: 'stats.xp', op: 'ADD', value: 20 },
+      { target: 'PLAYER', field: 'stats.mana', op: 'ADD', value: 5 },
+    ],
+    trigger: 'CLOSE',
+  },
+  failure: {
+    log: 'You misread their stance and lose your footing. (-3 Stamina)',
+    effects: [{ target: 'PLAYER', field: 'stats.stamina', op: 'SUB', value: 3 }],
+    trigger: 'CLOSE',
+  },
+};
+
+export const ACT_PICKPOCKET: ActionDefinition = {
+  id: 'act_pickpocket',
+  isCheck: true,
+  checkAttribute: 'dex',
+  difficultyClass: 13,
+  success: {
+    log: 'Nimble fingers lift a heavy coin pouch! (+25 Gold, +15 XP)',
+    effects: [
+      { target: 'PLAYER', field: 'gold', op: 'ADD', value: 25 },
+      { target: 'PLAYER', field: 'stats.xp', op: 'ADD', value: 15 },
+    ],
+    trigger: 'CLOSE',
+  },
+  failure: {
+    log: '"Thief!" Your hand is caught on their purse strings!',
+    trigger: 'COMBAT',
+  },
+};
+
+export const ACT_FORAGE_SUPPLIES: ActionDefinition = {
+  id: 'act_forage_supplies',
+  isCheck: true,
+  checkAttribute: 'wis',
+  difficultyClass: 10,
+  success: {
+    log: 'You uncover rare wild herbs and a traveler’s cache! (+1 Red Herb, +20 XP)',
+    effects: [
+      { target: 'PLAYER', field: 'inventory', op: 'ADD', value: { itemId: 'red_herb', quantity: 1 } },
+      { target: 'PLAYER', field: 'stats.xp', op: 'ADD', value: 20 },
+    ],
+    trigger: 'CLOSE',
+  },
+  failure: {
+    log: 'Only thorny brambles and damp moss here. (-2 Stamina)',
+    effects: [{ target: 'PLAYER', field: 'stats.stamina', op: 'SUB', value: 2 }],
+    trigger: 'CLOSE',
+  },
 };
 
 // --- ACTION TEMPLATE REGISTRY ---
 export const ACTION_TEMPLATES: Record<string, ActionDefinition> = {
-    'act_leave': ACT_LEAVE,
-    'act_trade': ACT_TRADE,
-    'act_fight': ACT_FIGHT,
-    'act_siege': ACT_SIEGE,
-    'act_defend': ACT_DEFEND,
-    'act_pray': ACT_PRAY,
-    'act_mine': ACT_MINE,
-    'act_harvest': ACT_HARVEST,
-    'act_study': ACT_STUDY,
-    'act_meditate': ACT_MEDITATE,
-    'act_pay_bandit': ACT_PAY_BANDIT_TRIBUTE,
-    'act_intimidate_bandit': ACT_INTIMIDATE_BANDIT,
-    'act_persuade_guard': ACT_PERSUADE_GUARD,
-    'act_bribe_guard': ACT_BRIBE_GUARD,
-    'act_cleanse_blight': ACT_CLEANSE_BLIGHT
+  act_leave: ACT_LEAVE,
+  act_trade: ACT_TRADE,
+  act_fight: ACT_FIGHT,
+  act_siege: ACT_SIEGE,
+  act_defend: ACT_DEFEND,
+  act_pray: ACT_PRAY,
+  act_mine: ACT_MINE,
+  act_harvest: ACT_HARVEST,
+  act_study: ACT_STUDY,
+  act_meditate: ACT_MEDITATE,
+  act_pay_bandit: ACT_PAY_BANDIT_TRIBUTE,
+  act_intimidate_bandit: ACT_INTIMIDATE_BANDIT,
+  act_persuade_guard: ACT_PERSUADE_GUARD,
+  act_bribe_guard: ACT_BRIBE_GUARD,
+  act_cleanse_blight: ACT_CLEANSE_BLIGHT,
+  act_stealth_ambush: ACT_STEALTH_AMBUSH,
+  act_scout_weakness: ACT_SCOUT_WEAKNESS,
+  act_pickpocket: ACT_PICKPOCKET,
+  act_forage_supplies: ACT_FORAGE_SUPPLIES,
 };
+
