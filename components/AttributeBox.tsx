@@ -17,17 +17,17 @@ export const AttributeBox: React.FC<AttributeBoxProps> = ({ label, value, baseVa
 
   if (compact) {
     return (
-      <div className="flex flex-col items-center bg-black/30 rounded py-0.5 border border-gray-800/50">
-        <span className="text-[7px] text-gray-500 font-bold uppercase">{label}</span>
-        <span className={`text-[10px] font-bold ${valueColor}`}>{value}</span>
+      <div className="flex flex-col items-center bg-[#0b0d0e]/70 rounded-lg py-1 border border-white/8">
+        <span className="text-[8px] text-stone-500 font-semibold uppercase tracking-wider">{label}</span>
+        <span className={`text-[10px] font-mono font-semibold tabular-nums ${valueColor}`}>{value}</span>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col items-center bg-rpg-slate rounded p-1 border border-gray-700 min-w-[3.5rem] relative group">
-      <span className="text-[10px] text-gray-400 font-bold uppercase">{label}</span>
-      <span className={`text-base font-serif font-bold leading-none ${valueColor}`}>{value}</span>
+    <div className="flex flex-col items-center justify-center bg-[#111316] rounded-xl px-2 py-2 border border-white/8 min-w-[3.5rem] relative group">
+      <span className="text-[10px] text-stone-500 font-semibold uppercase tracking-wider mb-0.5">{label}</span>
+      <span className={`text-base font-mono font-semibold tabular-nums leading-none ${valueColor}`}>{value}</span>
     </div>
   );
 };

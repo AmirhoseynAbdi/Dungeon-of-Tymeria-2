@@ -331,6 +331,55 @@ class ModService {
     this.saveMods(mods);
   }
 
+  public upsertMobTemplate(mob: Agent, assignedLocationIds?: string[]): void {
+    const mods = this.loadMods();
+    const cleanMob: Agent = clone({
+      ...mob,
+      type: 'MONSTER'
+    });
+
+    if (!mods.mobs) mods.mobs = {};
+    mods.mobs[cleanMob.id] = cleanMob;
+
+    // Also update any matching monster entry in mods.agents so both registries stay in sync
+    if (mods.agents) {
+      const idx = mods.agents.findIndex(a => a.id === cleanMob.id);
+      if (idx >= 0) {
+        mods.agents[idx] = clone(cleanMob);
+      }
+    }
+
+    if (mods.deletedIds?.mobs) {
+      mods.deletedIds.mobs = mods.deletedIds.mobs.filter(id => id !== cleanMob.id);
+    }
+    if (mods.deletedIds?.agents) {
+      mods.deletedIds.agents = mods.deletedIds.agents.filter(id => id !== cleanMob.id);
+    }
+
+    if (assignedLocationIds) {
+      const currentSpawnTable = this.getMergedSpawnTable(mods);
+      const selectedSet = new Set(assignedLocationIds);
+      const allNodes = this.getMergedWorldNodes(mods);
+      Object.keys(allNodes).forEach(nodeId => {
+        const list = currentSpawnTable[nodeId] ? [...currentSpawnTable[nodeId]] : [];
+        if (selectedSet.has(nodeId)) {
+          if (!list.includes(cleanMob.id)) list.push(cleanMob.id);
+        } else {
+          currentSpawnTable[nodeId] = list.filter(id => id !== cleanMob.id);
+          return;
+        }
+        currentSpawnTable[nodeId] = list;
+      });
+      mods.spawnTable = currentSpawnTable;
+    }
+
+    this.saveMods(mods);
+  }
+
+  public deleteMobTemplate(mobId: string): void {
+    this.deleteAgent(mobId);
+  }
+
   public upsertItem(item: ItemDefinition): void {
     const mods = this.loadMods();
     const list = mods.items ? [...mods.items] : [];

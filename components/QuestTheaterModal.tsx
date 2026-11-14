@@ -17,6 +17,10 @@ import {
   PauseCircle,
   Trophy,
   Coins,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  ChevronDown,
 } from 'lucide-react';
 
 interface QuestTheaterModalProps {
@@ -169,28 +173,22 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
 
       {/* Top Campaign Progress Bar & Objective Header */}
       <div className="relative z-30 w-full max-w-3xl mx-auto px-4 pt-3">
-        <div className="bg-[#2b2824]/95 backdrop-blur-md border-[3px] border-[#6b6459] rounded-[6px] px-4 py-2.5 shadow-2xl">
+        <div className="bg-[#111316]/90 backdrop-blur-md border border-white/12 rounded-xl px-4 py-2.5 shadow-xl">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded bg-amber-950/70 border border-rpg-gold/60 flex items-center justify-center text-rpg-gold shrink-0">
-                <ScrollText size={16} />
+              <div className="w-8 h-8 rounded-lg bg-[#16191e] border border-white/10 flex items-center justify-center text-[#d9b664] shrink-0">
+                <ScrollText size={15} />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-rpg-gold">
-                    Quest Campaign
+                  <span className="text-[10px] font-semibold uppercase tracking-widest text-[#d9b664]">
+                    Quest
                   </span>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-amber-200">
-                    {isCompleted ? 'Completed' : `Step ${stepIndex + 1} of ${totalSteps}`}
+                  <span className="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded bg-[#0b0d0e] border border-white/10 text-stone-300">
+                    {isCompleted ? 'Completed' : `Step ${stepIndex + 1}/${totalSteps}`}
                   </span>
-                  {!isCompleted && (
-                    <span className="text-[10px] font-serif italic text-stone-300">
-                      ({currentStep.options.length}{' '}
-                      {currentStep.options.length === 1 ? 'Story Option' : 'Options'})
-                    </span>
-                  )}
                 </div>
-                <h2 className="text-sm sm:text-base font-serif font-bold text-white truncate">
+                <h2 className="text-sm sm:text-base font-serif font-semibold text-[#f3efe7] truncate">
                   {quest.title} — {currentStep.title}
                 </h2>
               </div>
@@ -199,27 +197,27 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
             <button
               type="button"
               onClick={onPauseTheater}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-stone-900 hover:bg-stone-800 text-stone-200 border border-stone-700 text-xs font-bold uppercase tracking-wider transition-colors shrink-0"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#16191e] hover:bg-[#1e2229] text-stone-200 border border-white/10 text-xs font-medium transition-colors shrink-0"
             >
               <PauseCircle size={14} />
-              <span>{isCompleted ? 'Close' : 'Pause Quest'}</span>
+              <span>{isCompleted ? 'Close' : 'Pause'}</span>
             </button>
           </div>
 
           {/* Step Pips */}
-          <div className="mt-2 flex items-center gap-1">
+          <div className="mt-2.5 flex items-center gap-1">
             {quest.steps.map((s, idx) => {
               const done = isCompleted || idx < stepIndex;
               const active = !isCompleted && idx === stepIndex;
               return (
                 <div
                   key={s.id || idx}
-                  className={`h-1.5 flex-1 rounded-full transition-all ${
+                  className={`h-1 flex-1 rounded-full transition-all ${
                     done
-                      ? 'bg-emerald-500'
+                      ? 'bg-[#46b978]'
                       : active
-                      ? 'bg-rpg-gold shadow-[0_0_8px_rgba(212,175,55,0.8)]'
-                      : 'bg-stone-800'
+                      ? 'bg-[#d9b664]'
+                      : 'bg-white/10'
                   }`}
                 />
               );
@@ -228,15 +226,15 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
 
           {/* Step Objective Banner */}
           {!isCompleted && (
-            <div className="mt-2 pt-2 border-t border-stone-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-1.5 text-amber-200">
-                <Compass size={13} className="text-rpg-gold shrink-0" />
-                <span className="font-bold uppercase tracking-wider text-rpg-gold">Objective:</span>
-                <span className="text-stone-100">{currentStep.objective}</span>
+            <div className="mt-2 pt-2 border-t border-white/8 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-1.5 text-stone-200">
+                <Compass size={13} className="text-[#d9b664] shrink-0" />
+                <span className="text-stone-400">Objective:</span>
+                <span>{currentStep.objective}</span>
               </div>
-              <span className="flex items-center gap-1 text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-amber-300">
+              <span className="flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded bg-[#0b0d0e] border border-white/10 text-stone-300">
                 {currentStep.interactionType === 'NPC' ? <User size={11} /> : <MapPin size={11} />}
-                {currentStep.interactionType}: {currentStep.targetName}
+                {currentStep.targetName}
               </span>
             </div>
           )}
@@ -244,8 +242,8 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
 
         {/* Previous Step Outcome Log */}
         {progress.lastOutcomeLog && !isCompleted && (
-          <div className="mt-1.5 px-3.5 py-1 rounded bg-black/80 border border-amber-700/50 text-xs text-amber-200 flex items-center gap-2 shadow-lg">
-            <Sparkles size={13} className="text-rpg-gold shrink-0" />
+          <div className="mt-1.5 px-3.5 py-1.5 rounded-lg bg-[#111316]/90 border border-white/10 text-xs text-stone-200 flex items-center gap-2 shadow-lg">
+            <Sparkles size={13} className="text-[#d9b664] shrink-0" />
             <span className="truncate">{progress.lastOutcomeLog}</span>
           </div>
         )}
@@ -255,60 +253,38 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
       <AnimatePresence mode="wait">
         {!isCompleted ? (
           <React.Fragment key={`quest_stage_${quest.id}_${stepIndex}`}>
-            {/* WEATHERED LEFT & RIGHT ARROWS */}
+            {/* Minimalist Left & Right Directional Controls (Desktop / Tablet; Mobile uses bottom card options + swipe) */}
             {optLeft && (
-              <div className="absolute left-1.5 sm:left-16 md:left-24 top-[44%] -translate-y-1/2 z-30 pointer-events-auto">
+              <div className="hidden sm:block absolute left-10 md:left-16 top-[44%] -translate-y-1/2 z-30 pointer-events-auto">
                 <button
                   type="button"
                   onClick={() => handleChoose(optLeft)}
-                  className="group flex flex-col items-start active:scale-95 transition-transform"
+                  className="group flex items-center gap-2 px-3 py-2 rounded-xl bg-[#111316]/85 backdrop-blur-md border border-white/12 hover:border-[#d9b664]/60 text-stone-200 hover:text-[#f3efe7] active:scale-95 transition-all shadow-lg max-w-[210px]"
                 >
-                  <svg
-                    viewBox="0 0 150 76"
-                    className="w-20 sm:w-36 h-auto drop-shadow-[0_6px_14px_rgba(0,0,0,0.9)]"
-                  >
-                    <polygon
-                      points="4,38 52,6 52,24 146,24 146,52 52,52 52,70"
-                      fill="rgba(156, 145, 120, 0.9)"
-                      stroke="#262119"
-                      strokeWidth="3"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                  <span className="-mt-1 ml-0.5 sm:ml-2 px-1.5 sm:px-2.5 py-0.5 rounded bg-[#2b261f]/90 border border-[#756a56] font-serif font-bold text-[9px] sm:text-xs text-[#f2dfc1] shadow-lg group-hover:border-[#e0bc6b] max-w-[105px] sm:max-w-[200px] text-left leading-tight">
-                    ← {optLeft.label}
+                  <ChevronLeft size={16} className="text-[#d9b664] shrink-0 group-hover:-translate-x-0.5 transition-transform" />
+                  <span className="text-xs font-medium text-left leading-tight line-clamp-2">
+                    {optLeft.label}
                   </span>
                 </button>
               </div>
             )}
 
             {(optRight || isSingleStoryOption) && (
-              <div className="absolute right-1.5 sm:right-16 md:right-24 top-[44%] -translate-y-1/2 z-30 pointer-events-auto">
+              <div className="hidden sm:block absolute right-10 md:right-16 top-[44%] -translate-y-1/2 z-30 pointer-events-auto">
                 <button
                   type="button"
                   onClick={() => handleChoose(optRight || optLeft)}
-                  className="group flex flex-col items-end active:scale-95 transition-transform"
+                  className="group flex items-center gap-2 px-3 py-2 rounded-xl bg-[#111316]/85 backdrop-blur-md border border-white/12 hover:border-[#d9b664]/60 text-stone-200 hover:text-[#f3efe7] active:scale-95 transition-all shadow-lg max-w-[210px]"
                 >
-                  <svg
-                    viewBox="0 0 150 76"
-                    className="w-20 sm:w-36 h-auto drop-shadow-[0_6px_14px_rgba(0,0,0,0.9)]"
-                  >
-                    <polygon
-                      points="146,38 98,6 98,24 4,24 4,52 98,52 98,70"
-                      fill="rgba(156, 145, 120, 0.9)"
-                      stroke="#262119"
-                      strokeWidth="3"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                  <span className="-mt-1 mr-0.5 sm:mr-2 px-1.5 sm:px-2.5 py-0.5 rounded bg-[#2b261f]/90 border border-[#756a56] font-serif font-bold text-[9px] sm:text-xs text-[#f2dfc1] shadow-lg group-hover:border-[#e0bc6b] max-w-[105px] sm:max-w-[200px] text-right leading-tight">
-                    {(optRight || optLeft).label} →
+                  <span className="text-xs font-medium text-right leading-tight line-clamp-2">
+                    {(optRight || optLeft).label}
                   </span>
+                  <ChevronRight size={16} className="text-[#d9b664] shrink-0 group-hover:translate-x-0.5 transition-transform" />
                 </button>
               </div>
             )}
 
-            {/* Draggable Center Subject + Speech Bubble + Optional UP/DOWN Arrows */}
+            {/* Draggable Center Subject + Dialogue Caption + Optional UP/DOWN Controls */}
             <MotionDiv
               drag
               dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
@@ -318,47 +294,32 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.94 }}
               style={{ x, y, rotateZ: charRotateZ, rotateY: charRotateY }}
-              className="relative z-20 flex-1 min-h-0 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing px-4 pb-24"
+              className="relative z-20 flex-1 min-h-0 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing px-4 pb-44 sm:pb-24"
             >
-              {/* UP ARROW (Option #3) */}
+              {/* UP CONTROL (Option #3) */}
               {optUp && (
                 <button
                   type="button"
                   onClick={() => handleChoose(optUp)}
-                  className="mb-2 flex flex-col items-center active:scale-95 transition-transform"
+                  className="hidden sm:flex mb-2 items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#111316]/85 backdrop-blur-md border border-white/12 hover:border-[#d9b664]/60 text-stone-200 text-xs font-medium shadow-lg active:scale-95 transition-all"
                 >
-                  <span className="mb-1 px-2.5 py-0.5 rounded bg-[#2b261f]/90 border border-[#756a56] font-serif font-bold text-[11px] sm:text-xs text-[#f2dfc1] shadow-lg">
-                    ↑ {optUp.label}
-                  </span>
-                  <svg viewBox="0 0 80 95" className="w-10 h-12 drop-shadow">
-                    <polygon
-                      points="40,4 74,46 53,46 53,91 27,91 27,46 6,46"
-                      fill="rgba(156, 145, 120, 0.9)"
-                      stroke="#262119"
-                      strokeWidth="3"
-                    />
-                  </svg>
+                  <ChevronUp size={15} className="text-[#d9b664] shrink-0" />
+                  <span>{optUp.label}</span>
                 </button>
               )}
 
               <div className="relative flex flex-col items-center">
-                {/* Hand-Drawn Parchment Speech Bubble ("Dialogue box") */}
-                <div className="hidden md:block absolute -top-4 left-[75%] w-64 z-30 pointer-events-none">
-                  <div
-                    className="px-4 py-2.5 rounded-[46%_54%_48%_52%/44%_48%_52%_56%] border-[3px] border-[#1c1712] shadow-2xl text-center"
-                    style={{
-                      background:
-                        'radial-gradient(circle at 45% 40%, #d8cbb3 0%, #bfb095 68%, #9e8e74 100%)',
-                    }}
-                  >
-                    <p className="font-serif font-bold text-xs sm:text-sm text-[#14110d] leading-snug line-clamp-3">
+                {/* Clean Dialogue Caption */}
+                <div className="hidden md:block absolute -top-5 left-[78%] w-64 z-30 pointer-events-none">
+                  <div className="px-3.5 py-2 rounded-xl bg-[#111316]/90 backdrop-blur-md border border-white/12 shadow-xl">
+                    <p className="text-xs text-[#f3efe7] leading-snug line-clamp-3">
                       {speechQuote}
                     </p>
                   </div>
                 </div>
 
                 <div
-                  className="relative w-48 h-48 sm:w-56 sm:h-56 flex items-center justify-center"
+                  className="relative w-44 h-44 sm:w-52 sm:h-52 flex items-center justify-center"
                   style={{
                     WebkitMaskImage:
                       'radial-gradient(ellipse 48% 48% at 50% 47%, rgba(0,0,0,1) 64%, rgba(0,0,0,0.78) 82%, rgba(0,0,0,0) 100%)',
@@ -375,51 +336,36 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
                 </div>
               </div>
 
-              {/* DOWN ARROW (Option #4) */}
+              {/* DOWN CONTROL (Option #4) */}
               {optDown && (
                 <button
                   type="button"
                   onClick={() => handleChoose(optDown)}
-                  className="mt-1 flex flex-col items-center active:scale-95 transition-transform"
+                  className="hidden sm:flex mt-1 items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#111316]/85 backdrop-blur-md border border-white/12 hover:border-[#d9b664]/60 text-stone-200 text-xs font-medium shadow-lg active:scale-95 transition-all"
                 >
-                  <svg viewBox="0 0 80 95" className="w-10 h-12 drop-shadow">
-                    <polygon
-                      points="40,91 74,49 53,49 53,4 27,4 27,49 6,49"
-                      fill="rgba(156, 145, 120, 0.9)"
-                      stroke="#262119"
-                      strokeWidth="3"
-                    />
-                  </svg>
-                  <span className="-mt-1 px-2.5 py-0.5 rounded bg-[#2b261f]/90 border border-[#756a56] font-serif font-bold text-[11px] sm:text-xs text-[#f2dfc1] shadow-lg">
-                    ↓ {optDown.label}
-                  </span>
+                  <ChevronDown size={15} className="text-[#d9b664] shrink-0" />
+                  <span>{optDown.label}</span>
                 </button>
               )}
             </MotionDiv>
 
-            {/* Bottom-Left Chiseled Stone "explanation box" for Quest Step */}
-            <div className="absolute bottom-3 left-2.5 right-2.5 sm:right-auto sm:left-4 sm:bottom-4 z-30 sm:w-[420px] md:w-[480px] pointer-events-auto">
-              <div
-                className="rounded-[4px] border-[3px] sm:border-[4px] border-[#595349] p-3 sm:p-4 shadow-[0_14px_36px_rgba(0,0,0,0.95),inset_0_0_0_2px_#24211c]"
-                style={{
-                  background:
-                    'linear-gradient(180deg, #b8aa92 0%, #9e9079 58%, #7a6e5b 100%)',
-                }}
-              >
-                <div className="flex items-center justify-between border-b border-[#3b352c]/70 pb-1 mb-1.5 sm:mb-2">
-                  <span className="font-serif font-bold text-xs sm:text-sm text-[#17130f] truncate">
+            {/* Bottom-Left Minimalist Encounter Card for Quest Step */}
+            <div className="absolute bottom-3 left-3 right-3 sm:right-auto sm:left-4 sm:bottom-4 z-30 sm:w-[400px] md:w-[440px] pointer-events-auto">
+              <div className="rounded-xl bg-[#111316]/90 backdrop-blur-md border border-white/12 p-3.5 sm:p-4 shadow-2xl">
+                <div className="flex items-center justify-between border-b border-white/8 pb-2 mb-2">
+                  <span className="font-serif font-semibold text-sm text-[#f3efe7] truncate">
                     {currentStep.targetName}
                   </span>
-                  <span className="font-serif text-[10px] sm:text-[11px] text-[#2b241c] font-semibold shrink-0 ml-2">
+                  <span className="font-mono text-[10px] text-stone-400 tabular-nums shrink-0 ml-2">
                     Step {stepIndex + 1}/{totalSteps}
                   </span>
                 </div>
 
-                <p className="font-serif text-xs sm:text-sm text-[#120f0b] leading-snug">
+                <p className="text-xs sm:text-sm text-stone-300 leading-relaxed">
                   {currentStep.description}
                 </p>
 
-                <div className="mt-2 pt-1.5 sm:pt-2 border-t border-[#3b352c]/50 flex flex-wrap items-center gap-1.5">
+                <div className="mt-3 pt-2.5 border-t border-white/8 flex flex-wrap items-center gap-1.5">
                   {currentStep.options.slice(0, 4).map((opt, idx) => {
                     const arrow =
                       isSingleStoryOption
@@ -436,9 +382,10 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
                         key={opt.id || idx}
                         type="button"
                         onClick={() => handleChoose(opt)}
-                        className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded bg-[#2b251e]/90 hover:bg-[#1a1612] text-[#f0dec0] hover:text-[#ffd97d] border border-[#5e5243] font-serif font-bold text-[10px] sm:text-xs transition-colors cursor-pointer active:scale-95"
+                        className="px-2.5 py-1 rounded-lg bg-[#16191e] hover:bg-[#1e2229] text-stone-200 hover:text-[#d9b664] border border-white/10 hover:border-[#d9b664]/50 text-[11px] font-medium transition-colors cursor-pointer active:scale-95"
                       >
-                        {arrow} {opt.label}
+                        <span className="text-[#d9b664] mr-1">{arrow}</span>
+                        {opt.label}
                       </button>
                     );
                   })}
@@ -448,37 +395,37 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
           </React.Fragment>
         ) : (
           <div className="relative z-30 flex-1 flex items-center justify-center p-4">
-            <div className="w-full max-w-md bg-stone-950/95 border-2 border-rpg-gold rounded-2xl p-6 text-center shadow-2xl flex flex-col items-center gap-4">
-              <div className="w-16 h-16 rounded-2xl bg-amber-950/70 border-2 border-rpg-gold flex items-center justify-center text-rpg-gold shadow-lg">
-                <Trophy size={32} />
+            <div className="w-full max-w-md bg-[#111316] border border-white/12 rounded-2xl p-6 text-center shadow-2xl flex flex-col items-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-[#16191e] border border-[#d9b664]/40 flex items-center justify-center text-[#d9b664]">
+                <Trophy size={26} />
               </div>
 
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-400">
-                  Quest Completed · All {totalSteps} Steps Fulfilled
+                <span className="text-[10px] font-semibold uppercase tracking-widest text-[#46b978]">
+                  Quest Completed · {totalSteps} Steps
                 </span>
-                <h3 className="text-xl sm:text-2xl font-serif font-bold text-white mt-1">
+                <h3 className="text-xl sm:text-2xl font-serif font-semibold text-[#f3efe7] mt-1">
                   {quest.title}
                 </h3>
-                <p className="text-xs sm:text-sm text-stone-300 mt-2 leading-relaxed">
+                <p className="text-xs sm:text-sm text-stone-400 mt-2 leading-relaxed">
                   {progress.lastOutcomeLog || quest.summary}
                 </p>
               </div>
 
-              <div className="w-full bg-stone-900/90 border border-stone-800 rounded-xl p-3.5 flex items-center justify-around">
+              <div className="w-full bg-[#16191e] border border-white/8 rounded-xl p-3.5 flex items-center justify-around">
                 <div className="flex items-center gap-2">
-                  <Coins size={18} className="text-amber-400" />
+                  <Coins size={16} className="text-[#d9b664]" />
                   <div className="text-left">
-                    <div className="text-[10px] uppercase text-stone-400">Gold Reward</div>
-                    <div className="text-sm font-bold text-amber-300">+{quest.rewards.gold}g</div>
+                    <div className="text-[10px] uppercase text-stone-500">Gold</div>
+                    <div className="text-sm font-mono font-semibold tabular-nums text-[#d9b664]">+{quest.rewards.gold}g</div>
                   </div>
                 </div>
-                <div className="h-8 w-px bg-stone-800" />
+                <div className="h-8 w-px bg-white/10" />
                 <div className="flex items-center gap-2">
-                  <Sparkles size={18} className="text-emerald-400" />
+                  <Sparkles size={16} className="text-[#46b978]" />
                   <div className="text-left">
-                    <div className="text-[10px] uppercase text-stone-400">Experience</div>
-                    <div className="text-sm font-bold text-emerald-300">+{quest.rewards.xp} XP</div>
+                    <div className="text-[10px] uppercase text-stone-500">Experience</div>
+                    <div className="text-sm font-mono font-semibold tabular-nums text-[#46b978]">+{quest.rewards.xp} XP</div>
                   </div>
                 </div>
               </div>
@@ -486,10 +433,10 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
               <button
                 type="button"
                 onClick={onPauseTheater}
-                className="w-full py-3 px-5 rounded-xl bg-rpg-gold hover:bg-amber-400 text-stone-950 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg transition-all"
+                className="w-full py-3 px-5 rounded-xl bg-[#d9b664] hover:bg-[#e5c77e] text-[#0b0d0e] font-semibold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors"
               >
                 <CheckCircle2 size={16} />
-                <span>Return to Realm Clearing</span>
+                <span>Return to Realm</span>
               </button>
             </div>
           </div>

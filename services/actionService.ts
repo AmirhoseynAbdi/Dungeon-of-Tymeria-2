@@ -93,10 +93,19 @@ class ActionService {
                   // Validate Buff Object
                   const buff = effect.value;
                   if (buff.duration || buff.attribute || buff.specialEffect) {
+                      const duration = buff.duration || 3;
+                      const effects = buff.effects || (buff.attribute ? { [buff.attribute]: buff.amount || 0 } : {});
+                      const status = buff.status || (buff.specialEffect ? [buff.specialEffect] : []);
                       currentVal.push({
                           ...buff,
                           id: `buff_${Date.now()}_${Math.random()}`,
-                          remainingTurns: buff.duration || 3
+                          sourceId: buff.sourceId || 'action',
+                          name: buff.name || 'Effect',
+                          remainingTurns: duration,
+                          maxTurns: duration,
+                          effects,
+                          status,
+                          isDot: Boolean(buff.isDot || (effects && (effects.hp !== undefined || effects.mana !== undefined || effects.stamina !== undefined)))
                       });
                   }
               }

@@ -4,7 +4,15 @@ import { Agent, EventOption, GameEvent, WorldNode } from '../types';
 import { assetService, BiomeType } from '../services/assetService';
 import { hapticService } from '../services/hapticService';
 import { audioService } from '../services/audioService';
-import { Heart, Shield, Coins } from 'lucide-react';
+import {
+  Heart,
+  Shield,
+  Coins,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  ChevronDown,
+} from 'lucide-react';
 import { PopupBiomeStage } from './PopupBiomeStage';
 
 interface CardTransitionProps {
@@ -69,27 +77,20 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
   const x = useMotionValue(0);
   const y = useMotionValue(0);
 
-  // 3D Perspective & Multi-Plane Parallax Transforms
-  const bgX = useTransform(x, [-320, 320], [20, -20]);
-  const bgY = useTransform(y, [-240, 240], [14, -14]);
-  const bgRotateY = useTransform(x, [-320, 320], [-5, 5]);
-  const bgRotateX = useTransform(y, [-240, 240], [4, -4]);
-  const bgScale = useTransform(x, [-320, 0, 320], [1.06, 1.03, 1.06]);
-
-  const charRotateZ = useTransform(x, [-280, 280], [-7, 7]);
-  const charRotateY = useTransform(x, [-280, 280], [15, -15]);
-  const charRotateX = useTransform(y, [-220, 220], [-10, 10]);
-  const charScale = useTransform(x, [-280, 0, 280], [1.05, 1, 1.05]);
-  const shadowX = useTransform(x, [-280, 280], [-180, 180]);
+  const charRotateZ = useTransform(x, [-280, 280], [-6, 6]);
+  const charRotateY = useTransform(x, [-280, 280], [12, -12]);
+  const charRotateX = useTransform(y, [-220, 220], [-8, 8]);
+  const charScale = useTransform(x, [-280, 0, 280], [1.03, 1, 1.03]);
+  const shadowX = useTransform(x, [-280, 280], [-140, 140]);
 
   const leftArrowOpacity = useTransform(x, [-180, -25, 0, 120], [1, 0.95, 0.85, 0.45]);
-  const leftArrowScale = useTransform(x, [-180, 0, 180], [1.12, 1, 0.94]);
+  const leftArrowScale = useTransform(x, [-180, 0, 180], [1.06, 1, 0.96]);
   const rightArrowOpacity = useTransform(x, [-120, 0, 25, 180], [0.45, 0.85, 0.95, 1]);
-  const rightArrowScale = useTransform(x, [-180, 0, 180], [0.94, 1, 1.12]);
+  const rightArrowScale = useTransform(x, [-180, 0, 180], [0.96, 1, 1.06]);
   const upArrowOpacity = useTransform(y, [-160, -25, 0, 100], [1, 0.95, 0.85, 0.45]);
-  const upArrowScale = useTransform(y, [-160, 0, 160], [1.12, 1, 0.94]);
+  const upArrowScale = useTransform(y, [-160, 0, 160], [1.06, 1, 0.96]);
   const downArrowOpacity = useTransform(y, [-100, 0, 25, 160], [0.45, 0.85, 0.95, 1]);
-  const downArrowScale = useTransform(y, [-160, 0, 160], [0.94, 1, 1.12]);
+  const downArrowScale = useTransform(y, [-160, 0, 160], [0.96, 1, 1.06]);
 
   const [isExiting, setIsExiting] = useState(false);
   const [exitTarget, setExitTarget] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -121,7 +122,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
 
       setTimeout(() => {
         onAction(option);
-      }, 180);
+      }, 170);
     },
     [isExiting, onAction, x, y]
   );
@@ -211,30 +212,23 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
 
   return (
     <div
-      className="relative w-full h-full overflow-hidden select-none flex flex-col justify-between bg-[#060908]"
+      className="relative w-full h-full overflow-hidden select-none flex flex-col justify-between bg-[#0b0d0e]"
       style={{ perspective: '1200px' }}
     >
-      {/* =====================================================================
-          LAYER 1: 2.5D POP-UP BOOK / 2D DARK CARTOON MULTI-PLANE BIOME STAGE
-      ===================================================================== */}
-      <PopupBiomeStage
-        biome={biome}
-        backgroundImage={location.backgroundImage}
-        locationName={location.name}
-        dragX={x}
-        dragY={y}
-      />
+      {/* 2.5D POP-UP BIOME STAGE */}
+      <PopupBiomeStage biome={biome} dragX={x} dragY={y} />
 
-      {/* =====================================================================
-          LAYER 2: CENTER CREATURE / NPC + SPEECH BUBBLE + WEATHERED UP/DOWN ARROWS
-      ===================================================================== */}
+      {/* Subtle Edge Contrast Vignette */}
+      <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/55 pointer-events-none z-10" />
+
+      {/* CENTER ENCOUNTER SUBJECT */}
       <MotionDiv
         drag={mode !== 'button' && !isExiting}
         dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
         dragElastic={0.85}
         onDragEnd={handleDragEnd}
         animate={isExiting ? { x: exitTarget.x, y: exitTarget.y, opacity: 0 } : { opacity: 1 }}
-        transition={{ duration: 0.18 }}
+        transition={{ duration: 0.16 }}
         style={{
           x,
           y,
@@ -244,19 +238,18 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
           scale: charScale,
           zIndex: 25,
         }}
-        className="relative flex-1 min-h-0 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing px-3 pt-14 sm:pt-4 pb-36 sm:pb-20"
+        className="relative flex-1 min-h-0 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing px-3 pt-16 sm:pt-4 pb-44 sm:pb-24"
       >
-        {/* Ground Shadow Cast on the Clearing Terrace */}
         <MotionDiv
           style={{ x: shadowX }}
-          className="absolute bottom-[25%] w-48 sm:w-80 h-10 sm:h-12 rounded-full bg-black/75 blur-xl pointer-events-none"
+          className="absolute bottom-[25%] w-48 sm:w-72 h-10 rounded-full bg-black/70 blur-xl pointer-events-none"
         />
 
-        {/* WEATHERED UP ARROW (Option #3 — Above Character) */}
+        {/* Optional Up Choice */}
         {optUp && (
           <MotionDiv
             style={{ opacity: upArrowOpacity, scale: upArrowScale }}
-            className="mb-1 sm:mb-2 flex flex-col items-center pointer-events-auto z-30"
+            className="hidden sm:block mb-2 z-30 pointer-events-auto"
           >
             <button
               type="button"
@@ -264,84 +257,38 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
                 e.stopPropagation();
                 triggerChoice(optUp, 'UP');
               }}
-              className="group flex flex-col items-center active:scale-95 transition-transform"
               title={`Swipe Up: ${optUp.label}`}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#111316]/88 hover:bg-[#191d22] border border-white/15 hover:border-[#d9b664]/60 text-xs font-medium text-stone-100 shadow-lg transition-colors cursor-pointer active:scale-95"
             >
-              <span className="mb-0.5 sm:mb-1 px-2 sm:px-2.5 py-0.5 rounded bg-[#2b261f]/90 border border-[#756a56] font-serif font-bold text-[10px] sm:text-xs text-[#f2dfc1] shadow-lg group-hover:border-[#e0bc6b] group-hover:text-white">
-                ↑ {cleanArrowLabel(optUp)}
-              </span>
-              <svg
-                viewBox="0 0 80 120"
-                className="w-8 h-11 sm:w-12 sm:h-16 drop-shadow-[0_6px_12px_rgba(0,0,0,0.9)]"
-              >
-                <defs>
-                  <linearGradient id="weatheredUp" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%" stopColor="#9c9178" stopOpacity="0.92" />
-                    <stop offset="65%" stopColor="#6e6552" stopOpacity="0.82" />
-                    <stop offset="100%" stopColor="#3d382e" stopOpacity="0.18" />
-                  </linearGradient>
-                </defs>
-                <polygon
-                  points="40,4 74,46 53,46 53,114 27,114 27,46 6,46"
-                  fill="url(#weatheredUp)"
-                  stroke="#262119"
-                  strokeWidth="3"
-                  strokeLinejoin="round"
-                />
-              </svg>
+              <ChevronUp size={14} className="text-[#d9b664]" />
+              <span>{cleanArrowLabel(optUp)}</span>
             </button>
           </MotionDiv>
         )}
 
-        {/* Standing Character / Creature Figure + Speech Bubble ("Dialogue box") */}
+        {/* Character Standee + Minimalist Dialogue Caption */}
         <div className="relative flex flex-col items-center">
-          {/* Mobile Speech Bubble (compact, above character) */}
-          <div className="sm:hidden mb-1 max-w-[220px] z-30 pointer-events-none">
-            <div
-              className="px-3 py-1.5 rounded-[22px] border-2 border-[#1c1712] shadow-lg text-center"
-              style={{
-                background:
-                  'radial-gradient(circle at 45% 40%, #d8cbb3 0%, #bfb095 68%, #9e8e74 100%)',
-              }}
-            >
-              <p className="font-serif font-bold text-[11px] text-[#14110d] leading-tight line-clamp-2">
-                {dialogueLine}
+          {/* Mobile Speech Caption */}
+          <div className="sm:hidden mb-2 max-w-[260px] z-30 pointer-events-none">
+            <div className="px-3 py-1.5 rounded-xl bg-[#111316]/90 border border-white/12 shadow-lg text-center">
+              <p className="font-serif text-[11px] text-stone-100 leading-snug line-clamp-2">
+                &ldquo;{dialogueLine}&rdquo;
               </p>
             </div>
           </div>
 
-          {/* Desktop Hand-Drawn Parchment Speech Bubble to Upper-Right of Character */}
-          <div className="hidden sm:block absolute -top-6 left-[72%] w-60 md:w-72 z-30 pointer-events-none">
-            <div className="relative">
-              <div
-                className="px-5 py-3.5 rounded-[46%_54%_48%_52%/44%_48%_52%_56%] border-[3px] border-[#1c1712] shadow-[0_10px_24px_rgba(0,0,0,0.88)] text-center"
-                style={{
-                  background:
-                    'radial-gradient(circle at 45% 40%, #d8cbb3 0%, #bfb095 68%, #9e8e74 100%)',
-                }}
-              >
-                <p className="font-serif font-bold text-sm md:text-base text-[#14110d] leading-snug tracking-tight">
-                  {dialogueLine}
-                </p>
-              </div>
-              <svg
-                viewBox="0 0 50 40"
-                className="w-10 h-8 -mt-2 ml-3 drop-shadow-[0_4px_6px_rgba(0,0,0,0.8)]"
-              >
-                <path
-                  d="M 18,0 Q 14,22 2,36 Q 26,28 36,4 Z"
-                  fill="#a8987d"
-                  stroke="#1c1712"
-                  strokeWidth="3"
-                  strokeLinejoin="round"
-                />
-              </svg>
+          {/* Desktop Minimalist Dialogue Floating Card */}
+          <div className="hidden sm:block absolute -top-4 left-[76%] w-60 md:w-68 z-30 pointer-events-none">
+            <div className="px-4 py-2.5 rounded-xl bg-[#111316]/90 border border-white/12 shadow-xl">
+              <p className="font-serif text-sm text-stone-100 leading-snug">
+                &ldquo;{dialogueLine}&rdquo;
+              </p>
             </div>
           </div>
 
-          {/* Feathered Character Figure Standing on the Clearing Terrace */}
+          {/* Feathered Standee */}
           <div
-            className="relative w-40 h-40 sm:w-64 sm:h-64 md:w-72 md:h-72 flex items-center justify-center transition-transform duration-300"
+            className="relative w-40 h-40 sm:w-60 sm:h-60 md:w-68 md:h-68 flex items-center justify-center"
             style={{
               WebkitMaskImage:
                 'radial-gradient(ellipse 48% 48% at 50% 47%, rgba(0,0,0,1) 64%, rgba(0,0,0,0.78) 82%, rgba(0,0,0,0) 100%)',
@@ -357,32 +304,36 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
             />
           </div>
 
-          {/* Compact Stone Vitals Plaque at Base of Figure */}
+          {/* Minimal Vitals Strip */}
           {!isFacility && (
-            <div className="-mt-2.5 sm:-mt-3 relative z-10 flex items-center gap-2.5 sm:gap-3 bg-[#24211d]/90 px-2.5 sm:px-3 py-0.5 rounded border border-[#6b6253] text-[10px] sm:text-xs font-mono shadow-xl">
-              <span className="flex items-center gap-1 text-red-400" title="Hit Points">
-                <Heart size={10} className="fill-red-500/40" />
+            <div className="-mt-2 relative z-10 flex items-center gap-2.5 bg-[#111316]/88 px-3 py-1 rounded-lg border border-white/10 text-[11px] font-mono tabular-nums shadow-md">
+              <span className="flex items-center gap-1 text-rose-400" title="Hit Points">
+                <Heart size={10} />
                 {agent.stats.hp}
               </span>
+              <span className="text-stone-600">·</span>
               <span className="flex items-center gap-1 text-sky-300" title="Armor Class">
                 <Shield size={10} />
                 {agent.stats.ac}
               </span>
               {agent.gold > 0 && (
-                <span className="flex items-center gap-1 text-amber-300" title="Gold">
-                  <Coins size={10} />
-                  {agent.gold}
-                </span>
+                <>
+                  <span className="text-stone-600">·</span>
+                  <span className="flex items-center gap-1 text-[#d9b664]" title="Gold">
+                    <Coins size={10} />
+                    {agent.gold}
+                  </span>
+                </>
               )}
             </div>
           )}
         </div>
 
-        {/* WEATHERED DOWN ARROW (Option #4 — Below Character) */}
+        {/* Optional Down Choice */}
         {optDown && (
           <MotionDiv
             style={{ opacity: downArrowOpacity, scale: downArrowScale }}
-            className="mt-1 sm:mt-2 flex flex-col items-center pointer-events-auto z-30"
+            className="hidden sm:block mt-2 z-30 pointer-events-auto"
           >
             <button
               type="button"
@@ -390,72 +341,30 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
                 e.stopPropagation();
                 triggerChoice(optDown, 'DOWN');
               }}
-              className="group flex flex-col items-center active:scale-95 transition-transform"
               title={`Swipe Down: ${optDown.label}`}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#111316]/88 hover:bg-[#191d22] border border-white/15 hover:border-[#d9b664]/60 text-xs font-medium text-stone-100 shadow-lg transition-colors cursor-pointer active:scale-95"
             >
-              <svg
-                viewBox="0 0 80 95"
-                className="w-8 h-9 sm:w-12 sm:h-14 drop-shadow-[0_6px_12px_rgba(0,0,0,0.9)]"
-              >
-                <defs>
-                  <linearGradient id="weatheredDown" x1="0%" y1="100%" x2="0%" y2="0%">
-                    <stop offset="0%" stopColor="#9c9178" stopOpacity="0.92" />
-                    <stop offset="65%" stopColor="#6e6552" stopOpacity="0.82" />
-                    <stop offset="100%" stopColor="#3d382e" stopOpacity="0.18" />
-                  </linearGradient>
-                </defs>
-                <polygon
-                  points="40,91 74,49 53,49 53,4 27,4 27,49 6,49"
-                  fill="url(#weatheredDown)"
-                  stroke="#262119"
-                  strokeWidth="3"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              <span className="-mt-1 px-2 sm:px-2.5 py-0.5 rounded bg-[#2b261f]/90 border border-[#756a56] font-serif font-bold text-[10px] sm:text-xs text-[#f2dfc1] shadow-lg group-hover:border-[#e0bc6b] group-hover:text-white">
-                ↓ {cleanArrowLabel(optDown)}
-              </span>
+              <ChevronDown size={14} className="text-[#d9b664]" />
+              <span>{cleanArrowLabel(optDown)}</span>
             </button>
           </MotionDiv>
         )}
       </MotionDiv>
 
-      {/* =====================================================================
-          LAYER 3: WEATHERED LEFT & RIGHT CARVED DIRECTIONAL ARROWS
-      ===================================================================== */}
+      {/* SLEEK LEFT & RIGHT DIRECTIONAL CONTROLS (Desktop / Tablet; Mobile uses full-text bottom card buttons + swipe) */}
       {optLeft && (
         <MotionDiv
           style={{ opacity: leftArrowOpacity, scale: leftArrowScale }}
-          className="absolute left-1.5 sm:left-16 md:left-24 top-[42%] -translate-y-1/2 z-30 pointer-events-auto"
+          className="hidden sm:block absolute left-10 md:left-16 top-[43%] -translate-y-1/2 z-30 pointer-events-auto"
         >
           <button
             type="button"
             onClick={() => triggerChoice(optLeft, 'LEFT')}
-            className="group flex flex-col items-start active:scale-95 transition-transform"
             title={`Swipe Left: ${optLeft.label}`}
+            className="group flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#111316]/88 hover:bg-[#191d22] border border-white/12 hover:border-[#d9b664]/60 text-xs font-medium text-stone-100 shadow-lg transition-colors cursor-pointer active:scale-95 max-w-[200px]"
           >
-            <svg
-              viewBox="0 0 150 76"
-              className="w-20 sm:w-36 md:w-40 h-auto drop-shadow-[0_6px_14px_rgba(0,0,0,0.9)]"
-            >
-              <defs>
-                <linearGradient id="weatheredLeft" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#9c9178" stopOpacity="0.92" />
-                  <stop offset="65%" stopColor="#6e6552" stopOpacity="0.8" />
-                  <stop offset="100%" stopColor="#3d382e" stopOpacity="0.15" />
-                </linearGradient>
-              </defs>
-              <polygon
-                points="4,38 52,6 52,24 146,24 146,52 52,52 52,70"
-                fill="url(#weatheredLeft)"
-                stroke="#262119"
-                strokeWidth="3"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <span className="-mt-1 ml-0.5 sm:ml-2 px-1.5 sm:px-2.5 py-0.5 rounded bg-[#2b261f]/90 border border-[#756a56] font-serif font-bold text-[9px] sm:text-xs text-[#f2dfc1] shadow-lg group-hover:border-[#e0bc6b] group-hover:text-white max-w-[100px] sm:max-w-[180px] text-left leading-tight">
-              ← {cleanArrowLabel(optLeft)}
-            </span>
+            <ChevronLeft size={15} className="text-[#d9b664] shrink-0" />
+            <span className="truncate">{cleanArrowLabel(optLeft)}</span>
           </button>
         </MotionDiv>
       )}
@@ -463,70 +372,41 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
       {optRight && (
         <MotionDiv
           style={{ opacity: rightArrowOpacity, scale: rightArrowScale }}
-          className="absolute right-1.5 sm:right-48 md:right-56 top-[42%] -translate-y-1/2 z-30 pointer-events-auto"
+          className="hidden sm:block absolute right-56 md:right-64 top-[43%] -translate-y-1/2 z-30 pointer-events-auto"
         >
           <button
             type="button"
             onClick={() => triggerChoice(optRight, 'RIGHT')}
-            className="group flex flex-col items-end active:scale-95 transition-transform"
             title={`Swipe Right: ${optRight.label}`}
+            className="group flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#111316]/88 hover:bg-[#191d22] border border-white/12 hover:border-[#d9b664]/60 text-xs font-medium text-stone-100 shadow-lg transition-colors cursor-pointer active:scale-95 max-w-[200px]"
           >
-            <svg
-              viewBox="0 0 150 76"
-              className="w-20 sm:w-36 md:w-40 h-auto drop-shadow-[0_6px_14px_rgba(0,0,0,0.9)]"
-            >
-              <defs>
-                <linearGradient id="weatheredRight" x1="100%" y1="0%" x2="0%" y2="0%">
-                  <stop offset="0%" stopColor="#9c9178" stopOpacity="0.92" />
-                  <stop offset="65%" stopColor="#6e6552" stopOpacity="0.8" />
-                  <stop offset="100%" stopColor="#3d382e" stopOpacity="0.15" />
-                </linearGradient>
-              </defs>
-              <polygon
-                points="146,38 98,6 98,24 4,24 4,52 98,52 98,70"
-                fill="url(#weatheredRight)"
-                stroke="#262119"
-                strokeWidth="3"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <span className="-mt-1 mr-0.5 sm:mr-2 px-1.5 sm:px-2.5 py-0.5 rounded bg-[#2b261f]/90 border border-[#756a56] font-serif font-bold text-[9px] sm:text-xs text-[#f2dfc1] shadow-lg group-hover:border-[#e0bc6b] group-hover:text-white max-w-[100px] sm:max-w-[180px] text-right leading-tight">
-              {cleanArrowLabel(optRight)} →
-            </span>
+            <span className="truncate">{cleanArrowLabel(optRight)}</span>
+            <ChevronRight size={15} className="text-[#d9b664] shrink-0" />
           </button>
         </MotionDiv>
       )}
 
-      {/* =====================================================================
-          LAYER 4: BOTTOM-LEFT CHISELED STONE "EXPLANATION BOX" TABLET
-          (Positioned on the bottom-left where there is open clearing space!)
-      ===================================================================== */}
-      <div className="absolute bottom-2 left-2 right-[122px] sm:right-auto sm:left-3.5 sm:bottom-3.5 z-30 sm:w-[400px] md:w-[460px] pointer-events-auto">
-        <div
-          className="rounded-[4px] border-[3px] sm:border-[4px] border-[#595349] p-2.5 sm:p-4 shadow-[0_14px_36px_rgba(0,0,0,0.95),inset_0_0_0_2px_#24211c]"
-          style={{
-            background:
-              'linear-gradient(180deg, #b8aa92 0%, #9e9079 58%, #7a6e5b 100%)',
-          }}
-        >
-          {/* Header Row inside Explanation Box */}
-          <div className="flex items-center justify-between border-b border-[#3b352c]/70 pb-1 mb-1.5 sm:mb-2">
-            <span className="font-serif font-bold text-[11px] sm:text-sm text-[#17130f] tracking-wide truncate">
-              {isQuestStarter ? `★ Quest: ${agent.name}` : agent.name}
+      {/* BOTTOM-LEFT: MINIMALIST ENCOUNTER / EXPLANATION CARD */}
+      <div className="absolute bottom-3 left-3 right-3 sm:right-auto sm:left-4 sm:bottom-4 z-30 sm:w-[400px] md:w-[450px] pointer-events-auto">
+        <div className="rounded-xl border border-white/12 bg-[#111316]/92 p-3 sm:p-4 shadow-xl">
+          {/* Header Row */}
+          <div className="flex items-baseline justify-between gap-2 pb-1.5 mb-2 border-b border-white/[0.08]">
+            <span className="font-serif font-semibold text-xs sm:text-base text-stone-100 truncate">
+              {isQuestStarter ? `Quest: ${agent.name}` : agent.name}
             </span>
-            <span className="font-serif text-[10px] sm:text-[11px] text-[#2b241c] font-semibold shrink-0 ml-1">
-              {!isFacility ? `Lv.${agent.level}` : 'Landmark'}{' '}
-              {deckPositionLabel ? `· [${deckPositionLabel}]` : ''}
+            <span className="font-mono text-[10px] sm:text-[11px] text-stone-400 shrink-0 tabular-nums">
+              {!isFacility ? `Lv.${agent.level}` : 'Landmark'}
+              {deckPositionLabel ? ` · ${deckPositionLabel}` : ''}
             </span>
           </div>
 
-          {/* Explanation / Narrative Body */}
-          <p className="font-serif text-[11px] sm:text-[15px] text-[#120f0b] leading-snug line-clamp-3 sm:line-clamp-none">
+          {/* Encounter Prose */}
+          <p className="text-[11px] sm:text-sm text-stone-300 leading-relaxed line-clamp-3 sm:line-clamp-none">
             {event.description}
           </p>
 
-          {/* Interactive Directional Options inside Explanation Box */}
-          <div className="mt-2 pt-1.5 sm:pt-2 border-t border-[#3b352c]/50 flex flex-wrap items-center gap-1 sm:gap-1.5">
+          {/* Compact Option Buttons */}
+          <div className="mt-2.5 pt-2 border-t border-white/[0.08] flex flex-wrap items-center gap-1.5">
             {event.options.slice(0, 4).map((opt, idx) => {
               const dir: 'LEFT' | 'RIGHT' | 'UP' | 'DOWN' =
                 idx === 0 ? 'LEFT' : idx === 1 ? 'RIGHT' : idx === 2 ? 'UP' : 'DOWN';
@@ -537,7 +417,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
                   key={opt.id || idx}
                   type="button"
                   onClick={() => triggerChoice(opt, dir)}
-                  className="px-1.5 sm:px-2 py-0.5 rounded bg-[#2b251e]/85 hover:bg-[#1a1612] text-[#f0dec0] hover:text-[#ffd97d] border border-[#5e5243] font-serif font-bold text-[10px] sm:text-xs transition-colors cursor-pointer active:scale-95"
+                  className="px-2.5 py-1 rounded-lg bg-[#191d22] hover:bg-[#22272e] text-stone-200 hover:text-[#d9b664] border border-white/10 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer active:scale-95 whitespace-nowrap"
                 >
                   {arrow} {cleanArrowLabel(opt)}
                 </button>

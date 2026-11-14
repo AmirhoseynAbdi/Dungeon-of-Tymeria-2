@@ -5,30 +5,37 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>Dungeon Agent</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
       tailwind.config = {
         theme: {
           extend: {
             colors: {
-              'rpg-dark': '#1a1b26',
-              'rpg-slate': '#24283b',
-              'rpg-gold': '#dbbc7f',
-              'rpg-red': '#f7768e',
-              'rpg-blue': '#7aa2f7',
-              'rpg-green': '#9ece6a',
+              'rpg-dark': '#0b0d0e',
+              'rpg-slate': '#14171a',
+              'rpg-gold': '#d9b664',
+              'rpg-red': '#e05252',
+              'rpg-blue': '#5b95f9',
+              'rpg-green': '#46b978',
             },
             fontSize: {
-              'xxs': '0.625rem', 
-              'xxxs': '0.5rem', 
+              'xxs': '0.625rem',
+              'xxxs': '0.5rem',
             },
             fontFamily: {
-              sans: ['ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
-              serif: ['ui-serif', 'Georgia', 'Cambria', 'Times New Roman', 'Times', 'serif'],
+              sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+              serif: ['"Fraunces"', 'Georgia', 'serif'],
+              mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
             },
             animation: {
               'flash': 'flash 0.5s ease-out forwards',
-              'shake': 'shake 0.5s cubic-bezier(.36,.07,.19,.97) both',
+              'shake': 'shake 0.45s cubic-bezier(.36,.07,.19,.97) both',
               'pulse-fast': 'pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite',
               'rise-fade': 'riseFade 1.5s ease-out forwards',
               'frost-in': 'frostIn 0.8s ease-out forwards',
@@ -82,12 +89,23 @@
       }
       .no-scrollbar::-webkit-scrollbar { display: none; }
       .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-      
+
       body {
         margin: 0;
         padding: 0;
         height: 100dvh;
         overflow: hidden;
+        font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+        }
       }
     </style>
 
@@ -104,7 +122,7 @@
 </script>
 <link rel="stylesheet" href="/index.css">
 </head>
-  <body class="bg-rpg-dark text-gray-200 overflow-hidden">
+  <body class="bg-rpg-dark text-stone-100 overflow-hidden">
     <div id="root"></div>
   <script type="module" src="/index.tsx"></script>
 </body>

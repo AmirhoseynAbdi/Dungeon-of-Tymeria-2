@@ -18,7 +18,6 @@ import { INITIAL_PLAYER } from '../static/agentData';
 import { INITIAL_WORLD_NODES } from '../static/worldData';
 import { storageService, SaveData } from '../services/storageService';
 import { statService } from '../services/statService';
-import { qLearningCombatService } from '../services/qLearningCombatService';
 import { modService } from '../services/modService';
 import { resolveNextQuestStepIndex } from '../services/questService';
 
@@ -139,7 +138,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [currentVfx, setCurrentVfx] = useState<any | null>(null);
   const [diceRollRequest, setDiceRollRequest] = useState<any | null>(null);
   const [gameSettings, setGameSettings] = useState<GameSettings>({
-    controlMode: 'swipe', eventMode: 'manual', aiSpeed: 'normal', isMuted: false, isVibrationEnabled: true, fontSize: 'normal', useRLCombat: false
+    controlMode: 'swipe', eventMode: 'manual', isMuted: false, isVibrationEnabled: true, fontSize: 'normal'
   });
   const [uiState, setUiState] = useState({
     isMapOpen: false,
@@ -521,9 +520,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } else {
       initGame();
     }
-    qLearningCombatService.loadStaticModels(['brain.json'])
-        .then(() => console.log('RL Initialized'))
-        .catch(err => console.warn('RL Static Load Skipped', err));
     setIsLoading(false);
   }, [initGame]);
 

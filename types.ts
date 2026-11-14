@@ -62,6 +62,7 @@ export interface ActiveBuff {
     sourceId: string; // Unified source
     name: string;
     remainingTurns: number;
+    maxTurns?: number;
     effects: Partial<CharacterStats>; // The stat modifiers
     status?: StatusEffectType[]; // The status flags
     isDot: boolean; // Helper to distinguish between Stat Mod (Static) and Resource Mod (Tick)
@@ -89,6 +90,9 @@ export interface ItemDefinition {
   teachesSpellId?: string;
   vfx?: VFXType;
   tags?: string[]; // New: e.g. ['sword', 'polearm', 'heavy', 'shield']
+  spawnable?: boolean; // Whether item can spawn in NPC inventories (default true unless craftableOnly is true)
+  craftableOnly?: boolean; // Whether item is only obtainable via crafting/alchemy (never spawns in NPC inventories)
+  spawnChance?: number; // Optional override percentage (1-100) for NPC inventory spawning; otherwise derived from rarity
 }
 
 export interface InventoryItem {
@@ -157,7 +161,7 @@ export interface AgentAction {
     // Unified Costs for UI
     costs?: Partial<CharacterStats>;
     
-    // AI Helpers
+    // Effects & Status Modifiers
     effects?: Partial<CharacterStats>;
     status?: StatusEffectType[];
 
@@ -176,6 +180,37 @@ export interface AgentAction {
 export type AgentType = 'PLAYER' | 'NPC' | 'MONSTER' | 'CITY';
 export type AgentRole = 'NONE' | 'HERO' | 'MERCHANT' | 'GUARD' | 'VILLAGER' | 'LEADER' | 'BOSS' | 'BLIGHT' | 'ALCHEMIST' | 'FARM' | 'MINE' | 'TEMPLE' | 'TOWER';
 
+export interface LootDropEntry {
+  itemId: string;
+  dropChance: number; // 1 - 100 percentage chance to drop on defeat
+  minQuantity: number;
+  maxQuantity: number;
+}
+
+export type MonsterAggression =
+  | 'AGGRESSIVE'
+  | 'TERRITORIAL'
+  | 'AMBUSH'
+  | 'DEFENSIVE'
+  | 'BERSERK';
+
+export type MonsterCombatTactic =
+  | 'BALANCED'
+  | 'MELEE_RUSH'
+  | 'SPELLCASTER'
+  | 'DEBUFFER'
+  | 'EXECUTIONER'
+  | 'TANK';
+
+export interface MonsterBehaviorProfile {
+  aggression: MonsterAggression;
+  combatTactic: MonsterCombatTactic;
+  fleeThresholdPct: number; // 0 - 50% HP threshold for defensive/retreat behavior
+  preferWeakestTarget?: boolean;
+  preferSpellcasting?: boolean;
+  loreNotes?: string;
+}
+
 export interface Agent {
   id: string;
   name: string;
@@ -188,6 +223,8 @@ export interface Agent {
   power: number;
   stats: CharacterStats;
   inventory: InventoryItem[];
+  lootTable?: LootDropEntry[];
+  behaviorProfile?: MonsterBehaviorProfile;
   equipment: Partial<Record<EquipmentSlot, string>>;
   activeBuffs: ActiveBuff[];
   knownSpells: Spell[];
@@ -200,9 +237,6 @@ export interface Agent {
   tradeConfig?: {
       buys: ItemType[];
       sells: ItemType[];
-  };
-  aiState?: {
-      targetLocationId?: string;
   };
 }
 
@@ -230,7 +264,7 @@ export interface GameLogEntry {
   id: string;
   timestamp: number;
   message: string;
-  type: 'info' | 'system' | 'error' | 'combat' | 'magic' | 'loot' | 'rl';
+  type: 'info' | 'system' | 'error' | 'combat' | 'magic' | 'loot';
 }
 
 export interface Condition {
@@ -318,7 +352,7 @@ export interface CombatState {
         gold: number;
         items: InventoryItem[];
     };
-    aiIntention?: {
+    enemyIntention?: {
         sourceId: string;
         targetIds: string[];
         type: 'harm' | 'help';
@@ -341,11 +375,9 @@ export interface DiceRollRequest {
 export interface GameSettings {
     controlMode: 'swipe' | 'button' | 'hunter';
     eventMode: 'manual' | 'auto';
-    aiSpeed: 'fast' | 'normal' | 'slow';
     isMuted: boolean;
     isVibrationEnabled: boolean;
     fontSize: 'normal' | 'large' | 'huge';
-    useRLCombat: boolean; // Enable Q-Learning Experiment
 }
 
 export interface Recipe {
@@ -449,7 +481,4 @@ export interface SaveData {
   timestamp: number;
   questState?: PlayerQuestState;
 }
-
-// Q-Learning Table Type: StateKey -> { ActionID -> Q-Value }
-export type QTable = Record<string, Record<string, number>>;
 

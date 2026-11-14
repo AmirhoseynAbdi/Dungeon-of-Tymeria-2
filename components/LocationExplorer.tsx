@@ -236,8 +236,8 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
   const isDeckExhausted = !activeCardAgent || resolvedIndex >= deckIds.length;
 
   return (
-    <div className="relative w-full h-full flex flex-col justify-between overflow-hidden select-none bg-[#0d1c16]">
-      {/* Reference-Matched Top-Left Portrait/Stats Panel & Top-Right MENU Tablet */}
+    <div className="relative w-full h-full flex flex-col justify-between overflow-hidden select-none bg-[#0b0d0e]">
+      {/* Top-Left Hero Summary & Top-Right Menu */}
       {playerAgent && (
         <CharacterHeader
           agent={playerAgent}
@@ -272,19 +272,19 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
         ) : (
           <div className="relative w-full h-full flex items-center justify-center">
             <div
-              className="absolute inset-0 transition-all duration-700"
+              className="absolute inset-0 transition-all duration-700 opacity-55"
               style={assetService.getBackgroundStyle(location.backgroundImage)}
             />
-            <div className="relative z-30 w-full max-w-md mx-4 bg-[#38342e] border-[3px] border-[#6e675b] rounded-[6px] p-6 text-center shadow-2xl flex flex-col items-center gap-4">
-              <div className="w-12 h-12 rounded-full bg-amber-950/50 border border-rpg-gold/60 flex items-center justify-center text-rpg-gold">
-                <Layers size={22} />
+            <div className="relative z-30 w-full max-w-sm mx-4 bg-[#111316]/92 border border-white/12 rounded-2xl p-6 text-center shadow-2xl flex flex-col items-center gap-4">
+              <div className="w-11 h-11 rounded-xl bg-[#181c21] border border-white/10 flex items-center justify-center text-[#d9b664]">
+                <Layers size={20} />
               </div>
               <div>
-                <h3 className="text-lg font-serif font-bold text-[#e6c473]">
+                <h3 className="text-lg font-serif font-semibold text-stone-100">
                   {location.name} Cleared
                 </h3>
-                <p className="text-xs text-stone-300 mt-1 leading-relaxed">
-                  All encounters in <span className="text-amber-200 font-bold">{location.name}</span> have been resolved.
+                <p className="text-xs text-stone-400 mt-1 leading-relaxed">
+                  All encounters in <span className="text-stone-200 font-medium">{location.name}</span> have been resolved.
                 </p>
               </div>
 
@@ -292,7 +292,7 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
                 <button
                   type="button"
                   onClick={handleShuffleNextTurn}
-                  className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 rounded bg-rpg-gold hover:bg-amber-400 text-black font-bold text-xs uppercase tracking-wider shadow-lg transition-transform active:scale-95"
+                  className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-[#d9b664] hover:bg-[#e5c67a] text-[#0b0d0e] font-semibold text-xs transition-colors active:scale-95 cursor-pointer"
                 >
                   <Shuffle size={14} />
                   Next Turn
@@ -301,7 +301,7 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
                   <button
                     type="button"
                     onClick={onOpenMap}
-                    className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 rounded bg-stone-900 hover:bg-stone-800 text-stone-200 border border-stone-700 font-bold text-xs uppercase tracking-wider transition-transform active:scale-95"
+                    className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-[#191d22] hover:bg-[#232830] text-stone-200 border border-white/10 font-semibold text-xs transition-colors active:scale-95 cursor-pointer"
                   >
                     <Compass size={14} />
                     Open Map

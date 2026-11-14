@@ -105,13 +105,7 @@ export const useInventoryLogic = ({
         let updatedPlayer = { ...playerAgent };
         let used = false;
 
-        if (combatState.isActive) {
-            if (updatedPlayer.stats.concentration < 1) {
-                audioService.playUiSound('error');
-                return;
-            }
-            updatedPlayer.stats.concentration -= 1;
-        }
+        // Consumables are Instant (0 AP) in combat so players can heal or buff smoothly without stranding turns
 
         if (def.effect) {
             if (def.effect.hp) {

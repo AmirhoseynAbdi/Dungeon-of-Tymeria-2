@@ -28,9 +28,9 @@ export const statService = {
     updatedAgent.stats.ac = 10 + dexMod + armorAc;
 
     // 2. Max HP
-    // Updated Formula: 10 + (Level * 2) + (CON * 2)
-    const baseHpForClass = 10; 
-    let calculatedMaxHp = baseHpForClass + (stats.level * 2) + (stats.con * 2);
+    // Player Formula: 18 + (Level * 4) + (CON * 2)
+    const baseHpForClass = 18; 
+    let calculatedMaxHp = baseHpForClass + (stats.level * 4) + (stats.con * 2);
     
     // Apply Gear MaxHP Bonuses first to calc
     if (equipment) {
@@ -44,11 +44,11 @@ export const statService = {
 
     if (updatedAgent.type === 'PLAYER') {
         updatedAgent.stats.maxHp = calculatedMaxHp;
+    } else if (updatedAgent.type === 'CITY') {
+        updatedAgent.stats.maxHp = Math.max(agent.stats.maxHp || 0, Math.floor(calculatedMaxHp * 1.5));
     } else {
-        // For Mobs: Use the higher of Manual Config OR Calculated * Multiplier
-        // This allows agentData.ts values (e.g. 5000 HP City) to stick
-        const mobMultiplier = (updatedAgent.role === 'BOSS' || updatedAgent.type === 'CITY') ? 1.5 : 1.0;
-        updatedAgent.stats.maxHp = Math.max(agent.stats.maxHp, Math.floor(calculatedMaxHp * mobMultiplier));
+        // Respect tuned monster & NPC maxHp rather than inflating early enemies via player HP formula
+        updatedAgent.stats.maxHp = agent.stats.maxHp > 0 ? agent.stats.maxHp : calculatedMaxHp;
     }
     
     // Cap current HP
@@ -106,9 +106,21 @@ export const statService = {
     updatedAgent.stats.stamina = Math.min(updatedAgent.stats.stamina, updatedAgent.stats.maxStamina);
 
     // 5. Concentration (Action Points)
-    // Formula: 1 + Floor(WIS / 5)
-    updatedAgent.stats.maxConcentration = 1 + Math.floor(stats.wis / 5);
-    if (updatedAgent.stats.concentration === undefined) updatedAgent.stats.concentration = updatedAgent.stats.maxConcentration;
+    // Players start with 3+ AP for snappy combos; Monsters/NPCs keep 1 AP early and 2 AP at elite/boss tier
+    if (updatedAgent.type === 'PLAYER') {
+        updatedAgent.stats.maxConcentration = Math.max(3, 1 + Math.floor(stats.wis / 5));
+    } else if (updatedAgent.role === 'BOSS') {
+        updatedAgent.stats.maxConcentration = Math.min(2, Math.max(2, agent.stats.maxConcentration || 2));
+    } else {
+        const defaultEnemyAp = (updatedAgent.stats.level || 1) >= 5 ? 2 : 1;
+        const explicitAp = agent.stats.maxConcentration;
+        updatedAgent.stats.maxConcentration = explicitAp && explicitAp >= 1 && explicitAp <= 2 ? explicitAp : defaultEnemyAp;
+    }
+    if (updatedAgent.stats.concentration === undefined) {
+        updatedAgent.stats.concentration = updatedAgent.stats.maxConcentration;
+    } else {
+        updatedAgent.stats.concentration = Math.min(updatedAgent.stats.concentration, updatedAgent.stats.maxConcentration);
+    }
 
     return updatedAgent;
   },

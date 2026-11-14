@@ -22,141 +22,141 @@ export const ITEM_DEFINITIONS: Record<string, ItemDefinition> = {
   'bandit_insignia': { id: 'bandit_insignia', name: 'Bandit Insignia', description: 'Stolen crest used by highwaymen.', icon: 'badge_iron', type: 'QUEST', rarity: 'uncommon', value: 25, stackable: true },
   'orc_tusk': { id: 'orc_tusk', name: 'Orc Tusk', description: 'A massive, yellowed tooth.', icon: 'bone', type: 'RESOURCE', rarity: 'uncommon', value: 40, stackable: true },
   'ectoplasm_residue': { id: 'ectoplasm_residue', name: 'Spectral Residue', description: 'Fading ghost matter.', icon: 'dust_blue', type: 'RESOURCE', rarity: 'rare', value: 50, stackable: true },
-  'boss_trophy': { id: 'boss_trophy', name: 'Warlord Medallion', description: 'Symbol of a conquered leader.', icon: 'medal_gold', type: 'LUXURY', rarity: 'epic', value: 500, stackable: false },
+  'boss_trophy': { id: 'boss_trophy', name: 'Warlord Medallion', description: 'Symbol of a conquered leader.', icon: 'medal_gold', type: 'LUXURY', rarity: 'epic', value: 500, stackable: false, spawnable: false, craftableOnly: false },
 
   // --- HERBS & ORGANICS ---
-  'red_herb': { id: 'red_herb', name: 'Bloodroot', description: 'A common healing herb.', icon: 'herb_red', type: 'RESOURCE', rarity: 'common', value: 5, stackable: true },
-  'blue_herb': { id: 'blue_herb', name: 'Moonbell', description: 'Vibrates with faint mana.', icon: 'herb_blue', type: 'RESOURCE', rarity: 'common', value: 5, stackable: true },
-  'troll_blood': { id: 'troll_blood', name: 'Troll Blood', description: 'Regenerates rapidly.', icon: 'blood_vial', type: 'RESOURCE', rarity: 'uncommon', value: 25, stackable: true },
-  'viper_gland': { id: 'viper_gland', name: 'Viper Gland', description: 'Caustic venom sac.', icon: 'gland', type: 'RESOURCE', rarity: 'uncommon', value: 25, stackable: true },
-  'spider_silk': { id: 'spider_silk', name: 'Spider Silk', description: 'Sticky and strong.', icon: 'silk', type: 'RESOURCE', rarity: 'common', value: 10, stackable: true },
-  'ectoplasm': { id: 'ectoplasm', name: 'Ectoplasm', description: 'Residue from a ghost.', icon: 'slime_green', type: 'RESOURCE', rarity: 'uncommon', value: 30, stackable: true },
+  'red_herb': { id: 'red_herb', name: 'Bloodroot', description: 'A common healing herb.', icon: 'herb_red', type: 'RESOURCE', rarity: 'common', value: 5, stackable: true, spawnable: true },
+  'blue_herb': { id: 'blue_herb', name: 'Moonbell', description: 'Vibrates with faint mana.', icon: 'herb_blue', type: 'RESOURCE', rarity: 'common', value: 5, stackable: true, spawnable: true },
+  'troll_blood': { id: 'troll_blood', name: 'Troll Blood', description: 'Regenerates rapidly.', icon: 'blood_vial', type: 'RESOURCE', rarity: 'uncommon', value: 25, stackable: true, spawnable: true },
+  'viper_gland': { id: 'viper_gland', name: 'Viper Gland', description: 'Caustic venom sac.', icon: 'gland', type: 'RESOURCE', rarity: 'uncommon', value: 25, stackable: true, spawnable: true },
+  'spider_silk': { id: 'spider_silk', name: 'Spider Silk', description: 'Sticky and strong.', icon: 'silk', type: 'RESOURCE', rarity: 'common', value: 10, stackable: true, spawnable: true },
+  'ectoplasm': { id: 'ectoplasm', name: 'Ectoplasm', description: 'Residue from a ghost.', icon: 'slime_green', type: 'RESOURCE', rarity: 'uncommon', value: 30, stackable: true, spawnable: true },
   
   // --- RARE REAGENTS ---
-  'magma_heart': { id: 'magma_heart', name: 'Magma Heart', description: 'Still warm to the touch.', icon: 'heart_fire', type: 'RESOURCE', rarity: 'rare', value: 100, stackable: true },
-  'lich_dust': { id: 'lich_dust', name: 'Lich Dust', description: 'Radiates freezing death.', icon: 'dust_purple', type: 'RESOURCE', rarity: 'rare', value: 120, stackable: true },
-  'angel_feather': { id: 'angel_feather', name: 'Angel Feather', description: 'Burns the unworthy.', icon: 'feather_gold', type: 'RESOURCE', rarity: 'epic', value: 300, stackable: true },
-  'dragon_scale': { id: 'dragon_scale', name: 'Dragon Scale', description: 'Harder than steel.', icon: 'scale_red', type: 'RESOURCE', rarity: 'epic', value: 400, stackable: true },
-  'obsidian_shard': { id: 'obsidian_shard', name: 'Obsidian Shard', description: 'Volcanic glass.', icon: 'shard', type: 'RESOURCE', rarity: 'uncommon', value: 15, stackable: true },
-  'crystalline_dust': { id: 'crystalline_dust', name: 'Crystalline Dust', description: 'Magical residue.', icon: 'dust', type: 'RESOURCE', rarity: 'rare', value: 20, stackable: true },
-  'monster_viscera': { id: 'monster_viscera', name: 'Monster Viscera', description: 'Organ meat.', icon: 'meat', type: 'RESOURCE', rarity: 'uncommon', value: 10, stackable: true },
-  'sludge': { id: 'sludge', name: 'Alchemical Sludge', description: 'A failure.', icon: 'potion_sludge', type: 'RESOURCE', rarity: 'common', value: 1, stackable: true },
-  'alchemy_kit': { id: 'alchemy_kit', name: 'Alchemy Kit', description: 'Required for brewing.', icon: 'lab', type: 'RESOURCE', rarity: 'uncommon', value: 50, stackable: false },
+  'magma_heart': { id: 'magma_heart', name: 'Magma Heart', description: 'Still warm to the touch.', icon: 'heart_fire', type: 'RESOURCE', rarity: 'rare', value: 100, stackable: true, spawnable: true },
+  'lich_dust': { id: 'lich_dust', name: 'Lich Dust', description: 'Radiates freezing death.', icon: 'dust_purple', type: 'RESOURCE', rarity: 'rare', value: 120, stackable: true, spawnable: true },
+  'angel_feather': { id: 'angel_feather', name: 'Angel Feather', description: 'Burns the unworthy.', icon: 'feather_gold', type: 'RESOURCE', rarity: 'epic', value: 300, stackable: true, spawnable: true },
+  'dragon_scale': { id: 'dragon_scale', name: 'Dragon Scale', description: 'Harder than steel.', icon: 'scale_red', type: 'RESOURCE', rarity: 'epic', value: 400, stackable: true, spawnable: true },
+  'obsidian_shard': { id: 'obsidian_shard', name: 'Obsidian Shard', description: 'Volcanic glass.', icon: 'shard', type: 'RESOURCE', rarity: 'uncommon', value: 15, stackable: true, spawnable: true },
+  'crystalline_dust': { id: 'crystalline_dust', name: 'Crystalline Dust', description: 'Magical residue.', icon: 'dust', type: 'RESOURCE', rarity: 'rare', value: 20, stackable: true, spawnable: true },
+  'monster_viscera': { id: 'monster_viscera', name: 'Monster Viscera', description: 'Organ meat.', icon: 'meat', type: 'RESOURCE', rarity: 'uncommon', value: 10, stackable: true, spawnable: true },
+  'sludge': { id: 'sludge', name: 'Alchemical Sludge', description: 'A failure.', icon: 'potion_sludge', type: 'RESOURCE', rarity: 'common', value: 1, stackable: true, spawnable: false, craftableOnly: true },
+  'alchemy_kit': { id: 'alchemy_kit', name: 'Alchemy Kit', description: 'Required for brewing.', icon: 'lab', type: 'RESOURCE', rarity: 'uncommon', value: 50, stackable: false, spawnable: true },
 
   // --- HEALING POTIONS ---
   'potion_heal_minor': {
     id: 'potion_heal_minor', name: 'Minor Healing Potion', description: 'Restores 15 HP.', icon: 'potion_red_small', type: 'CONSUMABLE', 
-    rarity: 'common', value: 20, stackable: true, consumeOnUse: true, effect: { hp: 15 }, vfx: 'heal'
+    rarity: 'common', value: 20, stackable: true, consumeOnUse: true, effect: { hp: 15 }, vfx: 'heal', spawnable: true
   },
   'potion_heal': {
     id: 'potion_heal', name: 'Healing Potion', description: 'Restores 40 HP.', icon: 'potion_red', type: 'CONSUMABLE', 
-    rarity: 'uncommon', value: 50, stackable: true, consumeOnUse: true, effect: { hp: 40 }, vfx: 'heal'
+    rarity: 'uncommon', value: 50, stackable: true, consumeOnUse: true, effect: { hp: 40 }, vfx: 'heal', spawnable: true
   },
   'potion_heal_greater': {
     id: 'potion_heal_greater', name: 'Greater Healing Potion', description: 'Restores 100 HP.', icon: 'potion_red_large', type: 'CONSUMABLE', 
-    rarity: 'rare', value: 150, stackable: true, consumeOnUse: true, effect: { hp: 100 }, vfx: 'heal'
+    rarity: 'rare', value: 150, stackable: true, consumeOnUse: true, effect: { hp: 100 }, vfx: 'heal', spawnable: true
   },
   'potion_heal_superior': {
     id: 'potion_heal_superior', name: 'Superior Healing Potion', description: 'Restores 999 HP (Full Heal).', icon: 'potion_red_epic', type: 'CONSUMABLE', 
-    rarity: 'epic', value: 500, stackable: true, consumeOnUse: true, effect: { hp: 999 }, vfx: 'heal'
+    rarity: 'epic', value: 500, stackable: true, consumeOnUse: true, effect: { hp: 999 }, vfx: 'heal', spawnable: false, craftableOnly: true
   },
 
   // --- MANA POTIONS ---
   'potion_mana_minor': {
     id: 'potion_mana_minor', name: 'Minor Mana Potion', description: 'Restores 10 MP.', icon: 'potion_blue_small', type: 'CONSUMABLE', 
-    rarity: 'common', value: 20, stackable: true, consumeOnUse: true, effect: { mana: 10 }, vfx: 'buff'
+    rarity: 'common', value: 20, stackable: true, consumeOnUse: true, effect: { mana: 10 }, vfx: 'buff', spawnable: true
   },
   'potion_mana': {
     id: 'potion_mana', name: 'Mana Potion', description: 'Restores 30 MP.', icon: 'potion_blue', type: 'CONSUMABLE', 
-    rarity: 'uncommon', value: 60, stackable: true, consumeOnUse: true, effect: { mana: 30 }, vfx: 'buff'
+    rarity: 'uncommon', value: 60, stackable: true, consumeOnUse: true, effect: { mana: 30 }, vfx: 'buff', spawnable: true
   },
   'potion_mana_greater': {
     id: 'potion_mana_greater', name: 'Greater Mana Potion', description: 'Restores 80 MP.', icon: 'potion_blue_large', type: 'CONSUMABLE', 
-    rarity: 'rare', value: 200, stackable: true, consumeOnUse: true, effect: { mana: 80 }, vfx: 'buff'
+    rarity: 'rare', value: 200, stackable: true, consumeOnUse: true, effect: { mana: 80 }, vfx: 'buff', spawnable: false, craftableOnly: true
   },
 
   // --- BUFF POTIONS ---
   'potion_stoneskin': {
     id: 'potion_stoneskin', name: 'Stoneskin Tonic', description: 'Grants +4 AC for 5 turns.', icon: 'potion_gray', type: 'CONSUMABLE',
-    rarity: 'uncommon', value: 80, stackable: true, consumeOnUse: true, buff: { attribute: 'ac', amount: 4, duration: 5 }, vfx: 'stone'
+    rarity: 'uncommon', value: 80, stackable: true, consumeOnUse: true, buff: { attribute: 'ac', amount: 4, duration: 5 }, vfx: 'stone', spawnable: true
   },
   'potion_strength': {
     id: 'potion_strength', name: 'Elixir of Giant Strength', description: 'Grants +4 STR for 5 turns.', icon: 'potion_gold', type: 'CONSUMABLE',
-    rarity: 'rare', value: 120, stackable: true, consumeOnUse: true, buff: { attribute: 'str', amount: 4, duration: 5 }, vfx: 'strength'
+    rarity: 'rare', value: 120, stackable: true, consumeOnUse: true, buff: { attribute: 'str', amount: 4, duration: 5 }, vfx: 'strength', spawnable: false, craftableOnly: true
   },
   'potion_speed': {
     id: 'potion_speed', name: 'Potion of Speed', description: 'Grants +4 DEX for 5 turns.', icon: 'potion_cyan', type: 'CONSUMABLE',
-    rarity: 'uncommon', value: 100, stackable: true, consumeOnUse: true, buff: { attribute: 'dex', amount: 4, duration: 5 }, vfx: 'speed'
+    rarity: 'uncommon', value: 100, stackable: true, consumeOnUse: true, buff: { attribute: 'dex', amount: 4, duration: 5 }, vfx: 'speed', spawnable: true
   },
   'potion_invisibility': {
     id: 'potion_invisibility', name: 'Potion of Invisibility', description: 'Become invisible for 3 turns. High miss chance for enemies.', icon: 'potion_clear', type: 'CONSUMABLE',
-    rarity: 'rare', value: 250, stackable: true, consumeOnUse: true, buff: { specialEffect: 'invisibility', duration: 3 }, vfx: 'invisibility'
+    rarity: 'rare', value: 250, stackable: true, consumeOnUse: true, buff: { specialEffect: 'invisibility', duration: 3 }, vfx: 'invisibility', spawnable: false, craftableOnly: true
   },
 
   // --- OFFENSIVE (THROWABLES) ---
   'alchemist_fire': {
     id: 'alchemist_fire', name: "Alchemist's Fire", description: 'Throw at enemy. Deals 2d6 Fire damage.', icon: 'flask_fire', type: 'CONSUMABLE',
     rarity: 'common', value: 40, stackable: true, consumeOnUse: true, 
-    damageDice: '2d6', damageType: 'fire', vfx: 'fire', attackAttribute: 'dex' 
+    damageDice: '2d6', damageType: 'fire', vfx: 'fire', attackAttribute: 'dex', spawnable: true
   },
   'acid_vial': {
     id: 'acid_vial', name: "Acid Vial", description: 'Throw at enemy. Deals 2d4 Poison damage.', icon: 'flask_acid', type: 'CONSUMABLE',
     rarity: 'common', value: 30, stackable: true, consumeOnUse: true, 
-    damageDice: '2d4', damageType: 'poison', vfx: 'acid', attackAttribute: 'dex'
+    damageDice: '2d4', damageType: 'poison', vfx: 'acid', attackAttribute: 'dex', spawnable: true
   },
   'holy_water': {
     id: 'holy_water', name: "Holy Water", description: 'Burns the unholy. Deals 3d6 Radiant damage.', icon: 'flask_holy', type: 'CONSUMABLE',
     rarity: 'uncommon', value: 80, stackable: true, consumeOnUse: true, 
-    damageDice: '3d6', damageType: 'radiant', vfx: 'divine_fire', attackAttribute: 'dex'
+    damageDice: '3d6', damageType: 'radiant', vfx: 'divine_fire', attackAttribute: 'dex', spawnable: true
   },
   'void_flask': {
     id: 'void_flask', name: "Void Flask", description: 'Unleashes pure darkness. 4d8 Necrotic damage.', icon: 'flask_void', type: 'CONSUMABLE',
     rarity: 'epic', value: 600, stackable: true, consumeOnUse: true, 
-    damageDice: '4d8', damageType: 'necrotic', vfx: 'necrotic', attackAttribute: 'int' 
+    damageDice: '4d8', damageType: 'necrotic', vfx: 'necrotic', attackAttribute: 'int', spawnable: false, craftableOnly: true
   },
   'thunderstone': {
     id: 'thunderstone', name: "Thunderstone", description: 'Deals 1d8 damage and Stuns target for 1 turn.', icon: 'stone_blue', type: 'CONSUMABLE',
     rarity: 'rare', value: 150, stackable: true, consumeOnUse: true, 
     damageDice: '1d8', damageType: 'lightning', vfx: 'chain_lightning', attackAttribute: 'dex',
-    buff: { specialEffect: 'stun', duration: 1 } 
+    buff: { specialEffect: 'stun', duration: 1 }, spawnable: false, craftableOnly: true
   },
 
   // --- QUEST & SPECIAL ---
-  'rusty_key': { id: 'rusty_key', name: 'Rusty Key', description: 'Opens basic locks.', icon: 'key', type: 'QUEST', rarity: 'common', value: 5, stackable: true },
-  'blighted_tome': { id: 'blighted_tome', name: 'Blighted Tome', description: 'Humming with corrupt energy.', icon: 'book_evil', type: 'QUEST', rarity: 'epic', value: 0, stackable: false },
+  'rusty_key': { id: 'rusty_key', name: 'Rusty Key', description: 'Opens basic locks.', icon: 'key', type: 'QUEST', rarity: 'common', value: 5, stackable: true, spawnable: false, craftableOnly: false },
+  'blighted_tome': { id: 'blighted_tome', name: 'Blighted Tome', description: 'Humming with corrupt energy.', icon: 'book_evil', type: 'QUEST', rarity: 'epic', value: 0, stackable: false, spawnable: false, craftableOnly: false },
   
   // --- GEAR ---
   'rusty_sword': { 
-      id: 'rusty_sword', name: 'Rusty Sword', description: '1d6 Slashing.', icon: 'sword', type: 'WEAPON', 
-      rarity: 'common', value: 10, stackable: false, damageDice: '1d6', damageType: 'slashing', 
-      equipSlot: 'mainHand', vfx: 'slash', tags: ['sword', 'melee', 'light']
+      id: 'rusty_sword', name: 'Rusty Sword', description: '1d6+1 Slashing.', icon: 'sword', type: 'WEAPON', 
+      rarity: 'common', value: 10, stackable: false, damageDice: '1d6+1', damageType: 'slashing', 
+      equipSlot: 'mainHand', vfx: 'slash', tags: ['sword', 'melee', 'light'], spawnable: true
   },
   'iron_greatsword': { 
       id: 'iron_greatsword', name: 'Iron Greatsword', description: '2d6 Slashing. Heavy.', icon: 'sword_great', type: 'WEAPON', 
       rarity: 'uncommon', value: 50, stackable: false, damageDice: '2d6', damageType: 'slashing', 
-      isTwoHanded: true, equipSlot: 'mainHand', vfx: 'greatsword_swing', tags: ['sword', 'melee', 'heavy', '2h']
+      isTwoHanded: true, equipSlot: 'mainHand', vfx: 'greatsword_swing', tags: ['sword', 'melee', 'heavy', '2h'], spawnable: true
   },
   'warhammer': { 
       id: 'warhammer', name: 'Warhammer', description: '1d8 Bludgeoning.', icon: 'hammer', type: 'WEAPON', 
       rarity: 'uncommon', value: 45, stackable: false, damageDice: '1d8', damageType: 'bludgeoning', 
-      equipSlot: 'mainHand', vfx: 'hammer_smash', tags: ['mace', 'hammer', 'melee', 'heavy']
+      equipSlot: 'mainHand', vfx: 'hammer_smash', tags: ['mace', 'hammer', 'melee', 'heavy'], spawnable: true
   },
   'shortbow': { 
       id: 'shortbow', name: 'Shortbow', description: '1d6 Piercing. Ranged.', icon: 'bow', type: 'WEAPON', 
       rarity: 'common', value: 25, stackable: false, damageDice: '1d6', damageType: 'piercing', 
-      isTwoHanded: true, equipSlot: 'mainHand', vfx: 'bow_shot', tags: ['bow', 'ranged', '2h']
+      isTwoHanded: true, equipSlot: 'mainHand', vfx: 'bow_shot', tags: ['bow', 'ranged', '2h'], spawnable: true
   },
   'dagger': { 
       id: 'dagger', name: 'Steel Dagger', description: '1d4 Piercing. Fast.', icon: 'dagger', type: 'WEAPON', 
       rarity: 'common', value: 15, stackable: false, damageDice: '1d4', damageType: 'piercing', 
-      equipSlot: 'mainHand', vfx: 'dagger_slash', tags: ['dagger', 'melee', 'light']
+      equipSlot: 'mainHand', vfx: 'dagger_slash', tags: ['dagger', 'melee', 'light'], spawnable: true
   },
   'leather_armor': { 
       id: 'leather_armor', name: 'Leather Armor', description: '+1 AC.', icon: 'armor_leather', type: 'ARMOR', 
-      rarity: 'common', value: 15, stackable: false, bonuses: { ac: 1 }, equipSlot: 'body', tags: ['light_armor']
+      rarity: 'common', value: 15, stackable: false, bonuses: { ac: 1 }, equipSlot: 'body', tags: ['light_armor'], spawnable: true
   },
   'wooden_shield': { 
       id: 'wooden_shield', name: 'Wooden Shield', description: '+2 AC.', icon: 'shield', type: 'ARMOR', 
-      rarity: 'common', value: 10, stackable: false, bonuses: { ac: 2 }, equipSlot: 'offHand', tags: ['shield']
+      rarity: 'common', value: 10, stackable: false, bonuses: { ac: 2 }, equipSlot: 'offHand', tags: ['shield'], spawnable: true
   },
 };

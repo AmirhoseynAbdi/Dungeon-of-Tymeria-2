@@ -1,6 +1,5 @@
 import React from 'react';
 import { Agent, WorldNode, GameSettings } from '../../types';
-import { economyService } from '../../services/economyService';
 import { spawnService } from '../../services/spawnService';
 import { spellService } from '../../services/spellService';
 import { mapService } from '../../services/mapService';
@@ -31,30 +30,8 @@ export const useTurnLogic = ({
         const nextNodes = { ...currentNodes };
         const turnLogs: string[] = [];
 
-        Object.keys(nextAgents).forEach(agentId => {
-            const agent = nextAgents[agentId];
-            if (agent.id === playerAgentId) return;
-
-            if (agent.type === 'CITY') {
-                const result = economyService.processCityTurn(agentId, nextAgents, nextNodes);
-                if (result) nextAgents[agentId] = result.updatedCity;
-            }
-
-            if (agent.type === 'NPC' && (agent.role === 'MERCHANT' || agent.role === 'ALCHEMIST')) {
-                const result = economyService.processMerchantTurn(agentId, nextAgents, nextNodes);
-                if (result) {
-                    nextAgents[agentId] = result.updatedMerchant;
-                    if (result.newLocationId !== agent.locationId) {
-                        const oldLoc = nextNodes[agent.locationId];
-                        const newLoc = nextNodes[result.newLocationId];
-                        if (oldLoc) nextNodes[oldLoc.id] = { ...oldLoc, presentAgentIds: oldLoc.presentAgentIds.filter(id => id !== agentId) };
-                        if (newLoc && !newLoc.presentAgentIds.includes(agentId)) nextNodes[newLoc.id] = { ...newLoc, presentAgentIds: [...newLoc.presentAgentIds, agentId] };
-                    }
-                    if (result.updatedCity) nextAgents[result.updatedCity.id] = result.updatedCity;
-                }
-            }
-        });
-
+        // All NPCs stay stationary in their assigned cities/locations.
+        // Only refresh location monster encounters and tick active player effects.
         Object.values(nextNodes).forEach(node => {
             const spawnResult = spawnService.processSpawns(node, nextAgents);
             if (spawnResult.logs.length > 0) {

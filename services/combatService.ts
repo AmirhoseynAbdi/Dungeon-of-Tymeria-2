@@ -129,7 +129,7 @@ class CombatService {
                 damageType: def.damageType || 'physical',
                 description: def.description,
                 sourceItemId: inv.itemId,
-                costs: { concentration: 1 }
+                costs: {}
             });
         }
     });
@@ -320,13 +320,25 @@ class CombatService {
                   }
               }
               const isHeal = action.effects && action.effects.hp && action.effects.hp > 0;
-              if (isHeal && criticalTarget) {
+              if (isHeal && criticalTarget && (criticalTarget.stats.hp / Math.max(1, criticalTarget.stats.maxHp)) < 0.5) {
                   score = highestUrgency; 
                   targetIds = [criticalTarget.id];
               } else if (!isHeal) {
-                  score = 45; 
+                  score = 35; 
                   const randAlly = potentialTargets[Math.floor(Math.random() * potentialTargets.length)];
                   targetIds = [randAlly.id];
+              } else {
+                  score = 5;
+                  targetIds = [ai.id];
+              }
+              if (ai.behaviorProfile) {
+                  const hpPct = (ai.stats.hp / Math.max(1, ai.stats.maxHp)) * 100;
+                  if (ai.behaviorProfile.fleeThresholdPct > 0 && hpPct <= ai.behaviorProfile.fleeThresholdPct) {
+                      score += 45;
+                  }
+                  if (ai.behaviorProfile.combatTactic === 'TANK' || ai.behaviorProfile.aggression === 'DEFENSIVE') {
+                      score += 30;
+                  }
               }
           } else {
               let bestTarget = livingEnemies[0];
@@ -334,6 +346,9 @@ class CombatService {
               for (const enemy of livingEnemies) {
                   let tScore = 0;
                   if (enemy.stats.hp < enemy.stats.maxHp * 0.2) tScore += 50;
+                  if (ai.behaviorProfile?.preferWeakestTarget) {
+                      tScore += Math.round((1 - enemy.stats.hp / Math.max(1, enemy.stats.maxHp)) * 60);
+                  }
                   if (enemy.type === 'PLAYER') tScore += 10;
                   if (tScore > bestTargetScore) {
                       bestTargetScore = tScore;
@@ -354,6 +369,14 @@ class CombatService {
               if (action.status && action.status.length > 0) score += 20;
               if (action.effects && Object.values(action.effects).some((val: any) => typeof val === 'number' && val < 0)) {
                   score += 20; 
+              }
+              if (ai.behaviorProfile) {
+                  if (ai.behaviorProfile.preferSpellcasting && action.type === 'spell') score += 30;
+                  if (ai.behaviorProfile.combatTactic === 'SPELLCASTER' && action.type === 'spell') score += 35;
+                  if (ai.behaviorProfile.combatTactic === 'MELEE_RUSH' && (action.type === 'attack' || action.type === 'ability')) score += 25;
+                  if (ai.behaviorProfile.combatTactic === 'DEBUFFER' && ((action.status && action.status.length > 0) || (action.effects && Object.values(action.effects).some((val: any) => Number(val) < 0)))) score += 40;
+                  if (ai.behaviorProfile.combatTactic === 'EXECUTIONER' && bestTarget.stats.hp <= bestTarget.stats.maxHp * 0.4) score += 45;
+                  if (ai.behaviorProfile.aggression === 'BERSERK') score += 25;
               }
               score += Math.random() * 20;
           }
@@ -376,7 +399,7 @@ class CombatService {
   public getEstimatedHitChance(attacker: Agent, target: Agent | undefined, action: AgentAction): number {
     if (!target) return 100;
     const intent = this.determineActionIntent(action);
-    if (intent === 'help' || attacker.id === target.id) return 100;
+    if (intent === 'help' || attacker.id === target.id || action.id === 'magic_missile') return 100;
 
     let hitMod = 0;
     if (action.type === 'spell') {
@@ -384,7 +407,7 @@ class CombatService {
     } else {
       hitMod = Math.floor((attacker.stats.str - 10) / 2);
     }
-    hitMod += Math.floor(attacker.level / 4) + 2;
+    hitMod += attacker.type === 'PLAYER' ? Math.floor(attacker.level / 2) + 4 : Math.floor(attacker.level / 3) + 1;
 
     const isBlind = attacker.activeBuffs && attacker.activeBuffs.some(b => b.status?.includes('blind'));
     if (isBlind) hitMod -= 5;
@@ -421,7 +444,7 @@ class CombatService {
         }
     }
 
-    hitMod += Math.floor(attacker.level / 4) + 2;
+    hitMod += attacker.type === 'PLAYER' ? Math.floor(attacker.level / 2) + 4 : Math.floor(attacker.level / 3) + 1;
     const isBlind = attacker.activeBuffs && attacker.activeBuffs.some(b => b.status?.includes('blind'));
     if (isBlind) {
         hitMod -= 5;
@@ -430,8 +453,9 @@ class CombatService {
 
     const d20 = Math.floor(Math.random() * 20) + 1;
     let hitRoll = d20 + hitMod;
+    const isAutoHit = action.id === 'magic_missile';
     const targetInvisible = target.activeBuffs && target.activeBuffs.some(b => b.status?.includes('invisible'));
-    if (targetInvisible) {
+    if (targetInvisible && !isAutoHit) {
         if (Math.random() < 0.5) {
             logs.push(`${attacker.name} misses invisible ${target.name}!`);
             if (!floatingTexts[target.id]) floatingTexts[target.id] = [];
@@ -444,7 +468,7 @@ class CombatService {
     const isCritical = d20 === 20;
     const isMiss = d20 === 1;
 
-    if (!isSelfTarget && !isCritical && (isMiss || hitRoll < target.stats.ac)) {
+    if (!isSelfTarget && !isAutoHit && !isCritical && (isMiss || hitRoll < target.stats.ac)) {
       logs.push(`${attacker.name} used ${action.name} on ${target.name} — Missed (🎲 ${hitRoll} vs AC ${target.stats.ac})!`);
       if (!floatingTexts[target.id]) floatingTexts[target.id] = [];
       floatingTexts[target.id].push({ id: Math.random().toString(), text: 'MISS', color: 'text-stone-400' });

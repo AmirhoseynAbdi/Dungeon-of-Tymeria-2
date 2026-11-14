@@ -27,9 +27,9 @@ export const SPELLS: Record<string, Spell> = {
 
     // --- LEVEL 1 (5-10 Mana) ---
     MINOR_HEAL: {
-        id: 'minor_heal', name: 'Cure Wounds', description: 'Restores 1d8 + INT health.', icon: '🩹', 
-        costs: { mana: 8 },
-        effects: { hp: 12 }, duration: 0,
+        id: 'minor_heal', name: 'Cure Wounds', description: 'Restores 18 HP.', icon: '🩹', 
+        costs: { mana: 6 },
+        effects: { hp: 18 }, duration: 0,
         targetType: 'single', vfx: 'heal'
     },
     MAGE_ARMOR: {
@@ -58,13 +58,13 @@ export const SPELLS: Record<string, Spell> = {
         costs: { mana: 18 },
         damage: '6d6', damageType: 'fire', 
         status: ['burn'], duration: 3,
-        targetType: 'single', vfx: 'fire'
+        targetType: 'single', vfx: 'scorch'
     },
     HOLD_PERSON: {
         id: 'hold_person', name: 'Hold Person', description: 'Paralyzes a humanoid target.', icon: '✋', 
         costs: { mana: 25 },
         status: ['stun'], duration: 2,
-        targetType: 'single', vfx: 'force'
+        targetType: 'single', vfx: 'psychic'
     },
 
     // --- LEVEL 3+ (30+ Mana) ---

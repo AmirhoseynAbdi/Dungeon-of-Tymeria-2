@@ -19,52 +19,58 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({ player, onRevive, 
   const canAffordRevive = player.gold >= 10;
 
   return (
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/90 backdrop-blur-xl p-6">
-      <MotionDiv 
-        initial={{ opacity: 0, scale: 0.9, y: 20 }}
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/85 backdrop-blur-md p-6">
+      <MotionDiv
+        initial={{ opacity: 0, scale: 0.96, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        className="w-full max-w-md bg-stone-900 border-2 border-red-900/50 rounded-2xl p-8 flex flex-col items-center text-center shadow-[0_0_100px_rgba(127,29,29,0.3)]"
+        className="w-full max-w-md bg-[#111316] border border-white/12 rounded-2xl p-8 flex flex-col items-center text-center shadow-2xl"
       >
-        <div className="w-24 h-24 bg-red-900/20 rounded-full flex items-center justify-center mb-6 border border-red-900/50 animate-pulse">
-          <Skull size={48} className="text-red-600" />
+        <div className="w-16 h-16 bg-rose-950/35 rounded-2xl flex items-center justify-center mb-5 border border-rose-500/30">
+          <Skull size={30} className="text-rose-400" />
         </div>
 
-        <h2 className="text-4xl font-serif font-black text-white uppercase tracking-[0.2em] mb-2 drop-shadow-lg">You Have Fallen</h2>
-        <p className="text-stone-400 text-sm italic mb-8 px-4">Your journey was cut short, but the soul lingers in the void...</p>
-        
-        <div className="w-full space-y-4">
-          <button 
+        <h2 className="text-3xl font-serif font-semibold text-[#f3efe7] tracking-tight mb-2">
+          You Have Fallen
+        </h2>
+        <p className="text-stone-400 text-xs sm:text-sm mb-7 leading-relaxed">
+          Your journey was cut short, yet your ember still lingers.
+        </p>
+
+        <div className="w-full space-y-2.5">
+          <button
             onClick={() => {
-                if (canAffordRevive) {
-                    audioService.playUiSound('success');
-                    onRevive();
-                } else {
-                    audioService.playUiSound('error');
-                }
+              if (canAffordRevive) {
+                audioService.playUiSound('success');
+                onRevive();
+              } else {
+                audioService.playUiSound('error');
+              }
             }}
             disabled={!canAffordRevive}
-            className={`w-full py-4 rounded-xl font-bold uppercase tracking-widest text-sm flex items-center justify-center gap-3 transition-all border-b-4 active:border-b-0 active:translate-y-1
-                ${canAffordRevive 
-                    ? 'bg-rpg-gold text-black border-yellow-700 hover:bg-white' 
-                    : 'bg-stone-800 text-stone-600 border-stone-950 cursor-not-allowed'}
-            `}
+            className={`w-full py-3.5 rounded-xl font-semibold uppercase tracking-wider text-xs flex items-center justify-center gap-2.5 transition-colors ${
+              canAffordRevive
+                ? 'bg-[#d9b664] text-[#0b0d0e] hover:bg-[#e5c77e]'
+                : 'bg-[#16191e] text-stone-600 border border-white/8 cursor-not-allowed'
+            }`}
           >
-            <RefreshCw size={18} /> Revive Full (10 Gold)
+            <RefreshCw size={15} /> Revive Full (10 Gold)
           </button>
 
-          <button 
+          <button
             onClick={() => {
-                audioService.playUiSound('click');
-                onNewGame();
+              audioService.playUiSound('click');
+              onNewGame();
             }}
-            className="w-full py-4 bg-stone-800 text-stone-300 rounded-xl font-bold uppercase tracking-widest text-sm flex items-center justify-center gap-3 border-b-4 border-stone-950 hover:bg-stone-700 transition-all active:border-b-0 active:translate-y-1"
+            className="w-full py-3.5 bg-[#16191e] hover:bg-[#1e2229] text-stone-200 rounded-xl font-medium uppercase tracking-wider text-xs flex items-center justify-center gap-2.5 border border-white/10 transition-colors"
           >
-            <LogIn size={18} /> Relinquish Soul (New Game)
+            <LogIn size={15} /> Relinquish Soul
           </button>
         </div>
 
         {!canAffordRevive && (
-            <p className="mt-6 text-xs text-red-500 font-bold uppercase">Not enough gold to return to life.</p>
+          <p className="mt-5 text-[11px] text-rose-400 font-medium">
+            Not enough gold to revive.
+          </p>
         )}
       </MotionDiv>
     </div>

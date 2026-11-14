@@ -37,6 +37,7 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
     const quests = modService.getMergedQuests(mods).length;
     const spells = Object.keys(modService.getMergedSpells(mods)).length;
     const skills = Object.keys(modService.getMergedAbilities(mods)).length;
+    const bestiary = Object.keys(modService.getMergedMobs(mods)).length;
     const spawnLocations = Object.keys(modService.getMergedSpawnTable(mods)).length;
 
     return {
@@ -48,12 +49,20 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
       quests,
       spells,
       skills,
+      bestiary,
       spawnLocations,
-      total: agents + items + world + actions + events + quests + spells + skills
+      total: agents + items + world + actions + events + quests + spells + skills + bestiary
     };
   }, []);
 
   const categories = [
+    {
+      id: 'bestiary',
+      label: 'Bestiary',
+      count: counts.bestiary,
+      icon: <Skull size={28} />,
+      desc: 'View, edit & create monster templates with custom stats, loot tables & combat behaviors'
+    },
     {
       id: 'quests',
       label: 'Quests & Campaigns',
@@ -120,23 +129,23 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
   ];
 
   return (
-    <div className="h-full bg-stone-950 flex flex-col">
+    <div className="h-full bg-[#0b0d0e] flex flex-col">
       {/* Header */}
-      <div className="p-4 md:p-6 border-b border-stone-800 flex justify-between items-center bg-stone-900 sticky top-0 z-10">
+      <div className="px-4 py-4 md:px-6 border-b border-white/10 flex justify-between items-center bg-[#111316] sticky top-0 z-10">
         <div>
-          <h1 className="text-xl md:text-2xl font-serif font-bold text-rpg-gold tracking-widest">
-            REALM EDITOR & ENTITY MANAGER
+          <h1 className="text-lg md:text-xl font-serif font-semibold text-[#f3efe7] tracking-tight">
+            Realm Editor
           </h1>
-          <p className="text-[10px] md:text-xs text-stone-400 uppercase tracking-wide">
-            View, Add, Edit & Remove Any Card, Option, NPC, Item or Location
+          <p className="text-[11px] text-stone-400">
+            Manage quests, bestiary, items, cards, and locations
           </p>
         </div>
         <button
           type="button"
           onClick={onExit}
-          className="flex items-center gap-2 text-stone-300 hover:text-white transition-colors bg-stone-800 hover:bg-stone-700 px-3 py-2 md:px-4 md:py-2 rounded-lg border border-stone-700 active:scale-95 text-xs font-bold uppercase tracking-wider"
+          className="flex items-center gap-2 text-stone-200 hover:text-white transition-colors bg-[#16191e] hover:bg-[#1e2229] px-3.5 py-2 rounded-xl border border-white/10 text-xs font-medium"
         >
-          <ArrowLeft size={16} /> <span>Return to Menu</span>
+          <ArrowLeft size={15} /> <span>Return to Menu</span>
         </button>
       </div>
 
@@ -146,59 +155,59 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
         <button
           type="button"
           onClick={() => onSelectCategory('manager')}
-          className="w-full bg-gradient-to-r from-stone-900 via-stone-900 to-amber-950/30 border-2 border-rpg-gold/60 hover:border-rpg-gold p-5 md:p-6 rounded-2xl text-left transition-all group shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
+          className="w-full bg-[#111316] border border-[#d9b664]/45 hover:border-[#d9b664] p-5 md:p-6 rounded-2xl text-left transition-colors group flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
         >
           <div className="flex items-start md:items-center gap-4">
-            <div className="p-3.5 bg-stone-950 rounded-xl text-rpg-gold border border-rpg-gold/40 shadow-inner shrink-0">
-              <Layers size={32} />
+            <div className="p-3 bg-[#16191e] rounded-xl text-[#d9b664] border border-white/10 shrink-0">
+              <Layers size={26} />
             </div>
             <div>
               <div className="flex items-center gap-2 mb-1">
-                <span className="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded bg-rpg-gold/20 text-rpg-gold border border-rpg-gold/40">
+                <span className="text-[10px] font-semibold uppercase tracking-widest px-2 py-0.5 rounded bg-[#16191e] text-[#d9b664] border border-[#d9b664]/30">
                   Master Registry
                 </span>
-                <span className="text-xs font-mono text-stone-400">
-                  {counts.total} Active Entities
+                <span className="text-xs font-mono tabular-nums text-stone-400">
+                  {counts.total} Entities
                 </span>
               </div>
-              <h2 className="text-lg md:text-xl font-serif font-bold text-white group-hover:text-rpg-gold transition-colors">
-                Manage All Entities, Cards & Swipe Options
+              <h2 className="text-lg font-serif font-semibold text-[#f3efe7] group-hover:text-[#d9b664] transition-colors">
+                Manage All Entities, Cards &amp; Swipe Options
               </h2>
-              <p className="text-xs md:text-sm text-stone-400 mt-0.5">
-                Inspect all existing cards, NPCs, monsters, card options, location decks, items, spells, and skills — add new entities or remove existing ones in one place.
+              <p className="text-xs text-stone-400 mt-0.5 max-w-2xl">
+                Inspect all existing cards, NPCs, monsters, options, locations, items, spells, and skills in one place.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rpg-gold text-stone-950 font-bold text-xs uppercase tracking-wider shrink-0 self-end md:self-center group-hover:bg-amber-400 transition-colors">
-            <span>Open Entity Manager</span>
-            <ChevronRight size={16} />
+          <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#d9b664] group-hover:bg-[#e5c77e] text-[#0b0d0e] font-semibold text-xs uppercase tracking-wider shrink-0 self-end md:self-center transition-colors">
+            <span>Open Manager</span>
+            <ChevronRight size={15} />
           </div>
         </button>
 
         {/* Individual Category Editors Grid */}
         <div>
-          <h3 className="text-xs font-bold uppercase tracking-widest text-stone-500 mb-3">
-            Dedicated Entity Editors (Create, Inspect, Modify & Delete)
+          <h3 className="text-[10px] font-semibold uppercase tracking-widest text-stone-500 mb-3">
+            Category Editors
           </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             {categories.map(cat => (
               <button
                 key={cat.id}
                 type="button"
                 onClick={() => onSelectCategory(cat.id)}
-                className="bg-stone-900 border border-stone-800 p-5 rounded-xl text-left hover:border-rpg-gold hover:bg-stone-800/80 transition-all group shadow-lg flex flex-col justify-between gap-4 active:scale-[0.99]"
+                className="bg-[#111316] border border-white/8 p-4 rounded-xl text-left hover:border-[#d9b664]/50 hover:bg-[#16191e] transition-colors group flex flex-col justify-between gap-4"
               >
                 <div className="flex items-center justify-between w-full">
-                  <div className="p-2.5 bg-stone-950 rounded-lg text-stone-400 group-hover:text-rpg-gold border border-stone-800 group-hover:border-stone-600 transition-colors">
+                  <div className="p-2.5 bg-[#0b0d0e] rounded-lg text-stone-400 group-hover:text-[#d9b664] border border-white/8 transition-colors">
                     {cat.icon}
                   </div>
-                  <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-md bg-stone-950 text-stone-300 border border-stone-800 group-hover:border-rpg-gold/40 group-hover:text-rpg-gold">
-                    {cat.count} existing
+                  <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded bg-[#0b0d0e] text-stone-400 border border-white/8 group-hover:text-[#d9b664]">
+                    {cat.count}
                   </span>
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-stone-200 group-hover:text-white mb-1">
+                  <h3 className="text-sm font-semibold text-[#f3efe7] mb-1">
                     {cat.label}
                   </h3>
                   <p className="text-xs text-stone-400 leading-relaxed">{cat.desc}</p>

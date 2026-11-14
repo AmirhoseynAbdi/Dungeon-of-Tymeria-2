@@ -31,6 +31,7 @@ import {
 import { useGame } from '../../context/GameContext';
 import { VFXLayer } from '../VFXLayer';
 import { modService } from '../../services/modService';
+import { getVfxProfile } from '../../services/vfxService';
 
 interface SpellEditorProps {
   onBack: () => void;
@@ -39,35 +40,43 @@ interface SpellEditorProps {
 
 const VFX_OPTIONS: VFXType[] = [
   'fire',
+  'scorch',
+  'meteor',
+  'divine_fire',
+  'frost_ray',
   'ice',
+  'cold',
+  'blizzard',
   'lightning',
   'chain_lightning',
-  'heal',
-  'poison',
-  'blood',
-  'buff',
   'force',
-  'shield',
   'mage_armor',
-  'divine_fire',
+  'teleport',
+  'clairvoyance',
+  'invisibility',
+  'slow',
+  'charm',
+  'psychic',
+  'silence',
+  'heal',
+  'buff',
+  'shield',
+  'blood_lance',
+  'blood',
+  'crimson_pact',
+  'hemorrhage',
+  'drain',
+  'necrotic',
+  'hex',
+  'bane',
+  'blind',
+  'poison',
+  'acid',
+  'entangle',
   'stone',
   'strength',
   'speed',
-  'frenzy',
-  'hex',
-  'drain',
-  'slow',
-  'charm',
-  'scorch',
-  'cold',
-  'hemorrhage',
-  'necrotic',
-  'psychic',
-  'entangle',
-  'frost_ray',
-  'silence',
-  'blind',
-  'teleport'
+  'frenzy'
 ];
 
 const SPECIAL_EFFECTS = ['invisibility', 'charm', 'stun', 'root', 'silence', 'blind', 'regen', 'burn'];
@@ -684,29 +693,79 @@ export const SpellEditor: React.FC<SpellEditorProps> = ({ onBack, initialSelecte
           </div>
 
           {/* VISUALS */}
-          <div className="p-4 bg-slate-900/50 rounded-lg border border-slate-800 flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase">Visual Effects</span>
-            <div className="flex items-center gap-2">
-              <select
-                value={spell.vfx || 'force'}
-                onChange={e => setSpell({ ...spell, vfx: e.target.value as VFXType })}
-                className="bg-slate-900 border border-slate-700 rounded p-1 text-xs text-slate-300 outline-none capitalize"
-              >
-                {VFX_OPTIONS.map(v => (
-                  <option key={v} value={v}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => actions.setCurrentVfx(spell.vfx)}
-                className="p-2 bg-blue-600 rounded text-white hover:bg-blue-500 active:scale-95 transition-transform"
-              >
-                <Play size={12} fill="currentColor" />
-              </button>
-            </div>
-          </div>
+          {(() => {
+            const vfxProfile = getVfxProfile(spell.vfx || 'force');
+            return (
+              <div className="p-4 bg-slate-900/50 rounded-xl border border-slate-800 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <Sparkles size={16} style={{ color: vfxProfile.primaryColor }} />
+                    <span className="text-xs font-bold text-slate-300 uppercase tracking-wider">
+                      Spell Visual Choreography
+                    </span>
+                    <span
+                      className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest border"
+                      style={{
+                        color: vfxProfile.primaryColor,
+                        borderColor: vfxProfile.primaryColor,
+                        backgroundColor: vfxProfile.glowColor
+                      }}
+                    >
+                      {vfxProfile.school}
+                    </span>
+                    <span className="text-[10px] font-mono text-slate-500">
+                      {vfxProfile.durationMs}ms
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1 pr-1">
+                      <span
+                        className="w-3 h-3 rounded-full border border-white/20"
+                        style={{ backgroundColor: vfxProfile.primaryColor }}
+                        title={`Primary: ${vfxProfile.primaryColor}`}
+                      />
+                      <span
+                        className="w-3 h-3 rounded-full border border-white/20"
+                        style={{ backgroundColor: vfxProfile.secondaryColor }}
+                        title={`Secondary: ${vfxProfile.secondaryColor}`}
+                      />
+                      <span
+                        className="w-3 h-3 rounded-full border border-white/20"
+                        style={{ backgroundColor: vfxProfile.accentColor }}
+                        title={`Accent: ${vfxProfile.accentColor}`}
+                      />
+                    </div>
+                    <select
+                      aria-label="Spell Visual Effect"
+                      value={spell.vfx || 'force'}
+                      onChange={e => setSpell({ ...spell, vfx: e.target.value as VFXType })}
+                      className="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-200 outline-none"
+                    >
+                      {VFX_OPTIONS.map(v => {
+                        const prof = getVfxProfile(v);
+                        return (
+                          <option key={v || 'force'} value={v || 'force'}>
+                            [{prof.school}] {prof.label} ({v})
+                          </option>
+                        );
+                      })}
+                    </select>
+                    <button
+                      type="button"
+                      data-testid="spell-editor-test-vfx-btn"
+                      onClick={() => actions.setCurrentVfx(spell.vfx || 'force')}
+                      className="px-3 py-1.5 bg-blue-600 rounded-lg text-white text-xs font-bold flex items-center gap-1.5 hover:bg-blue-500 active:scale-95 transition-transform shadow-lg"
+                    >
+                      <Play size={12} fill="currentColor" />
+                      Test Cast VFX
+                    </button>
+                  </div>
+                </div>
+                <p className="text-[11px] text-slate-400 italic">{vfxProfile.description}</p>
+              </div>
+            );
+          })()}
         </div>
       </div>
     </div>

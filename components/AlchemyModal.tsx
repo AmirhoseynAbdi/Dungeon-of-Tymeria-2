@@ -114,183 +114,211 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
   const validIngredients = alchemyService.getValidIngredients(player);
 
   return (
-    <div className="fixed inset-0 z-[160] flex items-center justify-center p-4 bg-black/90 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-lg bg-stone-950 rounded-xl shadow-2xl border border-stone-700 flex flex-col h-[85vh] overflow-hidden">
-        
+    <div className="fixed inset-0 z-[160] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+      <div className="relative w-full max-w-lg bg-[#111316] rounded-2xl shadow-2xl border border-white/12 flex flex-col h-[85vh] overflow-hidden">
+
         {/* Header Tabs */}
-        <div className="flex border-b border-stone-800 bg-stone-900">
-            <button 
-                onClick={() => setActiveTab('LAB')}
-                className={`flex-1 py-3 flex items-center justify-center gap-2 text-sm font-bold uppercase tracking-wider transition-colors ${activeTab === 'LAB' ? 'bg-stone-800 text-stone-200 border-b-2 border-rpg-gold' : 'text-stone-500 hover:text-stone-300'}`}
-            >
-                <Beaker size={16} /> Laboratory
-            </button>
-            <button 
-                onClick={() => setActiveTab('RECIPES')}
-                className={`flex-1 py-3 flex items-center justify-center gap-2 text-sm font-bold uppercase tracking-wider transition-colors ${activeTab === 'RECIPES' ? 'bg-stone-800 text-stone-200 border-b-2 border-rpg-gold' : 'text-stone-500 hover:text-stone-300'}`}
-            >
-                <BookOpen size={16} /> Recipes
-            </button>
-            <button onClick={handleClose} className="p-3 text-stone-500 hover:text-stone-200 bg-stone-900 border-l border-stone-800"><X size={20} /></button>
+        <div className="flex border-b border-white/10 bg-[#16191e]">
+          <button
+            onClick={() => setActiveTab('LAB')}
+            className={`flex-1 py-3.5 flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-wider transition-colors ${
+              activeTab === 'LAB'
+                ? 'bg-[#111316] text-[#f3efe7] border-b-2 border-[#d9b664]'
+                : 'text-stone-400 hover:text-stone-200'
+            }`}
+          >
+            <Beaker size={15} /> Laboratory
+          </button>
+          <button
+            onClick={() => setActiveTab('RECIPES')}
+            className={`flex-1 py-3.5 flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-wider transition-colors ${
+              activeTab === 'RECIPES'
+                ? 'bg-[#111316] text-[#f3efe7] border-b-2 border-[#d9b664]'
+                : 'text-stone-400 hover:text-stone-200'
+            }`}
+          >
+            <BookOpen size={15} /> Recipes
+          </button>
+          <button
+            onClick={handleClose}
+            aria-label="Close Alchemy"
+            className="px-4 text-stone-400 hover:text-white border-l border-white/10 transition-colors"
+          >
+            <X size={18} />
+          </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto bg-stone-950">
-            
-            {/* --- TAB: LAB --- */}
-            {activeTab === 'LAB' && (
-                <div className="p-4 flex flex-col items-center h-full">
-                    
-                    {/* Top Work Area */}
-                    <div className="w-full bg-stone-900/50 rounded-xl p-4 border border-stone-800 mb-4 flex items-center justify-between gap-4">
-                        
-                        {/* 3x3 Input Grid */}
-                        <div className="grid grid-cols-3 gap-2">
-                            {slots.map((itemId, idx) => {
-                                const def = itemId ? ITEM_DEFINITIONS[itemId] : null;
-                                return (
-                                    <div 
-                                        key={idx} 
-                                        onClick={() => removeFromSlot(idx)}
-                                        className={`
-                                            w-14 h-14 rounded-lg border flex items-center justify-center cursor-pointer relative transition-all shadow-inner
-                                            ${def ? 'bg-stone-800 border-stone-600' : 'bg-stone-950 border-stone-800 border-dashed'}
-                                        `}
-                                    >
-                                        {def && <img src={assetService.getItemUrl(def.icon)} className="w-9 h-9" />}
-                                    </div>
-                                );
-                            })}
-                        </div>
+        <div className="flex-1 overflow-y-auto bg-[#0b0d0e]">
 
-                        {/* Action Arrow */}
-                        <div className="flex flex-col items-center gap-2">
-                            <button 
-                                onClick={handleBrewClick}
-                                disabled={isBrewing || activeIngredients.length === 0}
-                                className={`
-                                    w-14 h-14 rounded-full flex items-center justify-center border-4 transition-all shadow-lg
-                                    ${isBrewing 
-                                        ? 'bg-yellow-900 border-yellow-600 animate-pulse' 
-                                        : activeIngredients.length > 0 
-                                            ? 'bg-stone-700 border-rpg-gold hover:bg-stone-600 hover:scale-105 active:scale-95' 
-                                            : 'bg-stone-900 border-stone-800 opacity-50 cursor-not-allowed'}
-                                `}
-                            >
-                                <ArrowRight size={24} className={isBrewing ? 'text-yellow-400' : 'text-stone-300'} />
-                            </button>
-                            <span className="text-[10px] uppercase font-bold text-stone-500">{isBrewing ? 'Brewing...' : 'Brew'}</span>
-                        </div>
+          {/* --- TAB: LAB --- */}
+          {activeTab === 'LAB' && (
+            <div className="p-4 sm:p-5 flex flex-col items-center h-full">
 
-                        {/* Result Output */}
-                        <div className={`
-                            w-24 h-24 rounded-xl border-2 flex items-center justify-center relative overflow-hidden transition-all
-                            ${brewedResult 
-                                ? 'bg-green-900/20 border-green-500/50 shadow-[0_0_20px_rgba(34,197,94,0.2)]' 
-                                : predictionId 
-                                    ? 'bg-blue-900/10 border-blue-500/30'
-                                    : 'bg-stone-900 border-stone-800'}
-                        `}>
-                            {brewedResult ? (
-                                <MotionImg 
-                                    initial={{ scale: 0.5, opacity: 0 }}
-                                    animate={{ scale: 1, opacity: 1 }}
-                                    src={assetService.getItemUrl(ITEM_DEFINITIONS[brewedResult]?.icon)} 
-                                    className="w-16 h-16 drop-shadow-lg" 
-                                />
-                            ) : predictionId ? (
-                                <div className="opacity-40 grayscale flex flex-col items-center">
-                                    <img src={assetService.getItemUrl(ITEM_DEFINITIONS[predictionId]?.icon)} className="w-12 h-12 mb-1" />
-                                    <span className="text-[9px] uppercase font-bold text-blue-300">Preview</span>
-                                </div>
-                            ) : (
-                                <HelpCircle size={32} className="text-stone-800" />
-                            )}
-                        </div>
-                    </div>
+              {/* Top Work Area */}
+              <div className="w-full bg-[#111316] rounded-xl p-4 border border-white/8 mb-5 flex items-center justify-between gap-4">
 
-                    {/* Inventory Selection */}
-                    <div className="w-full flex-1 overflow-hidden flex flex-col">
-                        <h3 className="text-stone-500 font-bold uppercase tracking-widest text-xs mb-2 px-1">Ingredients</h3>
-                        <div className="flex-1 overflow-y-auto p-1">
-                            <div className="grid grid-cols-4 gap-2"> 
-                                {validIngredients.map((item, idx) => {
-                                    const def = ITEM_DEFINITIONS[item.itemId];
-                                    const count = getAvailableCount(item.itemId);
-                                    const isDisabled = count <= 0;
-
-                                    return (
-                                        <button 
-                                            key={idx}
-                                            onClick={() => addToSlot(item.itemId)}
-                                            disabled={isDisabled}
-                                            className={`
-                                                flex flex-col items-center bg-stone-900 border border-stone-800 rounded-lg p-2 transition-all
-                                                ${isDisabled ? 'opacity-30 cursor-not-allowed' : 'hover:border-stone-600 active:bg-stone-800'}
-                                            `}
-                                        >
-                                            <div className="relative">
-                                                <img src={assetService.getItemUrl(def.icon)} className="w-10 h-10 mb-1" />
-                                                <span className="absolute -bottom-1 -right-1 text-[9px] font-mono bg-black/80 px-1.5 rounded-full border border-stone-700 text-stone-300">{count}</span>
-                                            </div>
-                                            <span className="text-[9px] text-stone-400 font-bold truncate w-full text-center mt-1">{def.name}</span>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                            {validIngredients.length === 0 && (
-                                <div className="text-center text-stone-600 text-sm italic py-10">Empty Pockets</div>
-                            )}
-                        </div>
-                    </div>
+                {/* 3x3 Input Grid */}
+                <div className="grid grid-cols-3 gap-2">
+                  {slots.map((itemId, idx) => {
+                    const def = itemId ? ITEM_DEFINITIONS[itemId] : null;
+                    return (
+                      <div
+                        key={idx}
+                        onClick={() => removeFromSlot(idx)}
+                        className={`w-13 h-13 sm:w-14 sm:h-14 rounded-xl border flex items-center justify-center cursor-pointer relative transition-colors ${
+                          def
+                            ? 'bg-[#16191e] border-white/20 hover:border-rose-400/50'
+                            : 'bg-[#0b0d0e] border-white/8 border-dashed'
+                        }`}
+                      >
+                        {def && <img src={assetService.getItemUrl(def.icon)} className="w-8 h-8 object-contain" />}
+                      </div>
+                    );
+                  })}
                 </div>
-            )}
 
-            {/* --- TAB: RECIPES --- */}
-            {activeTab === 'RECIPES' && (
-                <div className="p-4 space-y-3">
-                    {RECIPES.map((recipe, idx) => {
-                        const resultDef = ITEM_DEFINITIONS[recipe.result];
-                        
-                        // Check if player has the ingredients
-                        const missingIngredients = recipe.ingredients.filter(reqId => {
-                            const inBag = player.inventory.find(i => i.itemId === reqId)?.quantity || 0;
-                            return inBag < 1;
-                        });
-                        const canMake = missingIngredients.length === 0;
+                {/* Action Arrow */}
+                <div className="flex flex-col items-center gap-2">
+                  <button
+                    onClick={handleBrewClick}
+                    disabled={isBrewing || activeIngredients.length === 0}
+                    className={`w-12 h-12 rounded-full flex items-center justify-center border transition-colors ${
+                      isBrewing
+                        ? 'bg-amber-950/60 border-[#d9b664] text-[#d9b664]'
+                        : activeIngredients.length > 0
+                        ? 'bg-[#d9b664] border-[#d9b664] text-[#0b0d0e] hover:bg-[#e5c77e] active:scale-95'
+                        : 'bg-[#16191e] border-white/10 text-stone-600 cursor-not-allowed'
+                    }`}
+                  >
+                    <ArrowRight size={20} />
+                  </button>
+                  <span className="text-[10px] uppercase font-medium tracking-wider text-stone-500">
+                    {isBrewing ? 'Brewing' : 'Brew'}
+                  </span>
+                </div>
 
-                        return (
-                            <div key={idx} className="bg-stone-900 border border-stone-800 rounded-lg p-3 flex items-center justify-between group hover:border-stone-600 transition-colors">
-                                <div className="flex items-center gap-3">
-                                    <div className="w-12 h-12 bg-stone-950 rounded border border-stone-800 flex items-center justify-center shrink-0">
-                                        <img src={assetService.getItemUrl(resultDef.icon)} className="w-8 h-8" />
-                                    </div>
-                                    <div>
-                                        <div className="font-bold text-stone-200 text-sm">{resultDef.name}</div>
-                                        <div className="flex gap-1 mt-1">
-                                            {recipe.ingredients.map((ing, i) => (
-                                                <div key={i} className="w-5 h-5 bg-stone-800 rounded-full flex items-center justify-center border border-stone-700" title={ITEM_DEFINITIONS[ing]?.name}>
-                                                    <img src={assetService.getItemUrl(ITEM_DEFINITIONS[ing]?.icon)} className="w-3 h-3" />
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </div>
-                                </div>
-                                <button 
-                                    onClick={() => handleAutoFill(recipe)}
-                                    disabled={!canMake}
-                                    className={`
-                                        px-3 py-1.5 rounded text-xs font-bold uppercase tracking-wide border transition-all
-                                        ${canMake ? 'bg-stone-800 text-rpg-gold border-stone-600 hover:bg-stone-700' : 'bg-transparent text-stone-600 border-stone-800 cursor-not-allowed'}
-                                    `}
-                                >
-                                    {canMake ? 'Fill' : 'Missing'}
-                                </button>
-                            </div>
-                        );
+                {/* Result Output */}
+                <div
+                  className={`w-22 h-22 sm:w-24 sm:h-24 rounded-xl border flex items-center justify-center relative overflow-hidden transition-colors ${
+                    brewedResult
+                      ? 'bg-emerald-950/25 border-emerald-500/50'
+                      : predictionId
+                      ? 'bg-sky-950/20 border-sky-500/35'
+                      : 'bg-[#0b0d0e] border-white/8'
+                  }`}
+                >
+                  {brewedResult ? (
+                    <MotionImg
+                      initial={{ scale: 0.5, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      src={assetService.getItemUrl(ITEM_DEFINITIONS[brewedResult]?.icon)}
+                      className="w-14 h-14 object-contain"
+                    />
+                  ) : predictionId ? (
+                    <div className="opacity-50 flex flex-col items-center">
+                      <img src={assetService.getItemUrl(ITEM_DEFINITIONS[predictionId]?.icon)} className="w-11 h-11 mb-1 object-contain" />
+                      <span className="text-[9px] uppercase font-semibold text-sky-300">Preview</span>
+                    </div>
+                  ) : (
+                    <HelpCircle size={26} className="text-stone-700" />
+                  )}
+                </div>
+              </div>
+
+              {/* Inventory Selection */}
+              <div className="w-full flex-1 overflow-hidden flex flex-col">
+                <h3 className="text-stone-500 font-semibold uppercase tracking-widest text-[10px] mb-2.5 px-1">
+                  Ingredients
+                </h3>
+                <div className="flex-1 overflow-y-auto p-1">
+                  <div className="grid grid-cols-4 gap-2">
+                    {validIngredients.map((item, idx) => {
+                      const def = ITEM_DEFINITIONS[item.itemId];
+                      const count = getAvailableCount(item.itemId);
+                      const isDisabled = count <= 0;
+
+                      return (
+                        <button
+                          key={idx}
+                          onClick={() => addToSlot(item.itemId)}
+                          disabled={isDisabled}
+                          className={`flex flex-col items-center bg-[#111316] border border-white/8 rounded-xl p-2 transition-colors ${
+                            isDisabled ? 'opacity-30 cursor-not-allowed' : 'hover:border-white/25 hover:bg-[#16191e]'
+                          }`}
+                        >
+                          <div className="relative">
+                            <img src={assetService.getItemUrl(def.icon)} className="w-10 h-10 mb-1 object-contain" />
+                            <span className="absolute -bottom-1 -right-1 text-[9px] font-mono tabular-nums bg-[#0b0d0e] px-1.5 rounded border border-white/10 text-stone-300">
+                              {count}
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-stone-300 font-medium truncate w-full text-center mt-1">
+                            {def.name}
+                          </span>
+                        </button>
+                      );
                     })}
+                  </div>
+                  {validIngredients.length === 0 && (
+                    <div className="text-center text-stone-500 text-xs py-10">No ingredients carried.</div>
+                  )}
                 </div>
-            )}
+              </div>
+            </div>
+          )}
 
+          {/* --- TAB: RECIPES --- */}
+          {activeTab === 'RECIPES' && (
+            <div className="p-4 space-y-2.5">
+              {RECIPES.map((recipe, idx) => {
+                const resultDef = ITEM_DEFINITIONS[recipe.result];
+
+                const missingIngredients = recipe.ingredients.filter(reqId => {
+                  const inBag = player.inventory.find(i => i.itemId === reqId)?.quantity || 0;
+                  return inBag < 1;
+                });
+                const canMake = missingIngredients.length === 0;
+
+                return (
+                  <div
+                    key={idx}
+                    className="bg-[#111316] border border-white/8 rounded-xl p-3 flex items-center justify-between hover:border-white/20 transition-colors"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-11 h-11 bg-[#0b0d0e] rounded-xl border border-white/8 flex items-center justify-center shrink-0">
+                        <img src={assetService.getItemUrl(resultDef.icon)} className="w-8 h-8 object-contain" />
+                      </div>
+                      <div>
+                        <div className="font-semibold text-[#f3efe7] text-sm">{resultDef.name}</div>
+                        <div className="flex gap-1 mt-1">
+                          {recipe.ingredients.map((ing, i) => (
+                            <div
+                              key={i}
+                              className="w-5 h-5 bg-[#16191e] rounded-full flex items-center justify-center border border-white/10"
+                              title={ITEM_DEFINITIONS[ing]?.name}
+                            >
+                              <img src={assetService.getItemUrl(ITEM_DEFINITIONS[ing]?.icon)} className="w-3 h-3 object-contain" />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => handleAutoFill(recipe)}
+                      disabled={!canMake}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wide border transition-colors ${
+                        canMake
+                          ? 'bg-[#16191e] text-[#d9b664] border-[#d9b664]/45 hover:bg-[#d9b664] hover:text-[#0b0d0e]'
+                          : 'bg-transparent text-stone-600 border-white/8 cursor-not-allowed'
+                      }`}
+                    >
+                      {canMake ? 'Fill' : 'Missing'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -152,154 +152,195 @@ export const TradeModal: React.FC<TradeModalProps> = ({
       );
 
       return (
-        <div className="flex-1 overflow-y-auto p-2 space-y-2">
-            {filteredInventory.map((item, idx) => { // Use idx for unique key if duplicate itemIds exist
-                const def = ITEM_DEFINITIONS[item.itemId];
-                if (!def) return null; // Safety check
+        <div className="flex-1 overflow-y-auto p-3 space-y-2">
+          {filteredInventory.map((item, idx) => {
+            const def = ITEM_DEFINITIONS[item.itemId];
+            if (!def) return null;
 
-                const price = Math.floor(getPrice(item.itemId) * currentMultiplier);
-                
-                // Logic: Consume staged count from this specific row
-                const stagedForThisRow = Math.min(item.quantity, localStaged[item.itemId] || 0);
-                if (localStaged[item.itemId]) {
-                    localStaged[item.itemId] -= stagedForThisRow;
-                }
-                const remaining = item.quantity - stagedForThisRow;
+            const price = Math.floor(getPrice(item.itemId) * currentMultiplier);
 
-                // For Player Selling to Merchant: Check if Merchant buys it (already filtered by service above mostly)
-                // Actually the service filteredInventory handles the visibility.
-                // We just need to check if we can click it.
-                // Re-check logic here is redundant if service did its job well, but safe.
-                const allowed = true; 
+            const stagedForThisRow = Math.min(item.quantity, localStaged[item.itemId] || 0);
+            if (localStaged[item.itemId]) {
+              localStaged[item.itemId] -= stagedForThisRow;
+            }
+            const remaining = item.quantity - stagedForThisRow;
 
-                return (
-                    <button 
-                        key={`${item.itemId}-${idx}`}
-                        disabled={remaining <= 0 || !allowed}
-                        onClick={() => addItemToStage(source, item.itemId, item.quantity)}
-                        className={`w-full flex justify-between items-center p-2 rounded border text-left transition-all 
-                            ${remaining > 0 ? 'bg-gray-800 border-gray-700 hover:border-rpg-gold' : 'bg-gray-900 border-transparent opacity-40'}
-                        `}
+            const allowed = true;
+
+            return (
+              <button
+                key={`${item.itemId}-${idx}`}
+                disabled={remaining <= 0 || !allowed}
+                onClick={() => addItemToStage(source, item.itemId, item.quantity)}
+                className={`w-full flex justify-between items-center p-2.5 rounded-xl border text-left transition-colors ${
+                  remaining > 0
+                    ? 'bg-[#111316] border-white/8 hover:border-[#d9b664]/50 hover:bg-[#16191e]'
+                    : 'bg-[#0b0d0e] border-transparent opacity-35'
+                }`}
+              >
+                <div className="min-w-0 flex-1 pr-2">
+                  <div className="font-medium text-xs sm:text-sm text-[#f3efe7] truncate">{def.name}</div>
+                  <div className="flex gap-2 items-baseline mt-0.5">
+                    <div
+                      className={`text-xs font-mono tabular-nums ${
+                        currentMultiplier < 1 && source === 'merchant'
+                          ? 'text-[#46b978]'
+                          : currentMultiplier > 1 && source === 'player'
+                          ? 'text-[#46b978]'
+                          : 'text-[#d9b664]'
+                      }`}
                     >
-                        <div className="min-w-0 flex-1 pr-2">
-                            <div className="font-bold text-sm truncate">{def.name}</div>
-                            <div className="flex gap-2 items-baseline">
-                                <div className={`text-xs ${currentMultiplier < 1 && source === 'merchant' ? 'text-green-400' : currentMultiplier > 1 && source === 'player' ? 'text-green-400' : 'text-rpg-gold'}`}>
-                                    {price} GP
-                                </div>
-                                {currentMultiplier !== 1.0 && (
-                                    <div className="text-[9px] text-gray-500 line-through">{getPrice(item.itemId)}</div>
-                                )}
-                            </div>
-                        </div>
-                        <div className="font-mono text-gray-400 whitespace-nowrap text-xs">
-                            {stagedForThisRow > 0 && <span className="text-green-400">+{stagedForThisRow} </span>}
-                            x{remaining}
-                        </div>
-                    </button>
-                );
-            })}
+                      {price} GP
+                    </div>
+                    {currentMultiplier !== 1.0 && (
+                      <div className="text-[10px] font-mono tabular-nums text-stone-500 line-through">
+                        {getPrice(item.itemId)}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <div className="font-mono tabular-nums text-stone-400 whitespace-nowrap text-xs">
+                  {stagedForThisRow > 0 && <span className="text-[#46b978]">+{stagedForThisRow} </span>}
+                  x{remaining}
+                </div>
+              </button>
+            );
+          })}
         </div>
       );
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-2 bg-black/95 backdrop-blur animate-in fade-in duration-200">
-      <div className="w-full max-w-2xl bg-rpg-slate rounded-lg shadow-2xl border border-gray-600 flex flex-col h-[90vh] relative">
-        
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 bg-black/80 backdrop-blur-md">
+      <div className="w-full max-w-2xl bg-[#111316] rounded-2xl shadow-2xl border border-white/12 flex flex-col h-[90vh] relative overflow-hidden">
+
         {/* DICE ROLLER OVERLAY */}
         {showDice && (
-            <div className="absolute inset-0 z-[150] rounded-lg overflow-hidden">
-                <D20Roller 
-                    attribute="CHA" 
-                    modifier={Math.floor((player.stats.cha - 10) / 2)} 
-                    dc={15} 
-                    onComplete={onHaggleComplete} 
-                />
-            </div>
+          <div className="absolute inset-0 z-[150] rounded-2xl overflow-hidden">
+            <D20Roller
+              attribute="CHA"
+              modifier={Math.floor((player.stats.cha - 10) / 2)}
+              dc={15}
+              onComplete={onHaggleComplete}
+            />
+          </div>
         )}
 
-        <div className="flex justify-between items-center p-3 border-b border-gray-700 bg-gray-800">
+        <div className="flex justify-between items-center px-5 py-4 border-b border-white/10 bg-[#16191e]">
           <div>
-            <h2 className="text-rpg-gold font-serif font-bold tracking-widest uppercase">Trading with {merchant.name}</h2>
-            <div className="text-xs text-gray-400">Location Stability: {location.stability}%</div>
+            <h2 className="text-base sm:text-lg font-serif text-[#f3efe7] font-semibold tracking-tight">
+              Trading with {merchant.name}
+            </h2>
+            <div className="text-[11px] font-mono text-stone-400 tabular-nums">
+              Stability {location.stability}%
+            </div>
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-white">Close</button>
+          <button
+            onClick={onClose}
+            className="px-3 py-1.5 rounded-lg bg-[#0b0d0e] border border-white/10 text-xs text-stone-300 hover:text-white transition-colors"
+          >
+            Close
+          </button>
         </div>
 
-        <div className="flex-1 flex overflow-hidden">
-          <div className="flex-1 border-r border-gray-700 flex flex-col min-w-0">
-             <div className="p-2 bg-gray-900/50 text-center font-bold text-gray-300 text-sm flex justify-between items-center px-4">
-                 <span>Your Bag ({player.gold} GP)</span>
-                 {sellMultiplier !== 1 && <span className={sellMultiplier > 1 ? 'text-green-400 text-xs' : 'text-red-400 text-xs'}>{Math.round(sellMultiplier * 100)}% Val</span>}
-             </div>
-             {renderInventoryList(player, playerStagedCounts, 'player', true)}
+        <div className="flex-1 flex overflow-hidden bg-[#0b0d0e]">
+          <div className="flex-1 border-r border-white/10 flex flex-col min-w-0">
+            <div className="px-4 py-2.5 bg-[#111316] border-b border-white/8 text-xs font-medium text-stone-300 flex justify-between items-center">
+              <span>Your Bag (<span className="font-mono tabular-nums text-[#d9b664]">{player.gold}g</span>)</span>
+              {sellMultiplier !== 1 && (
+                <span className={`font-mono text-[10px] ${sellMultiplier > 1 ? 'text-[#46b978]' : 'text-rose-400'}`}>
+                  {Math.round(sellMultiplier * 100)}% Val
+                </span>
+              )}
+            </div>
+            {renderInventoryList(player, playerStagedCounts, 'player', true)}
           </div>
 
           <div className="flex-1 flex flex-col min-w-0">
-             <div className="p-2 bg-gray-900/50 text-center font-bold text-gray-300 text-sm flex justify-between items-center px-4">
-                 <span>{merchant.name}'s Wares</span>
-                 {buyMultiplier !== 1 && <span className={buyMultiplier < 1 ? 'text-green-400 text-xs' : 'text-red-400 text-xs'}>{Math.round(buyMultiplier * 100)}% Cost</span>}
-             </div>
-             {renderInventoryList(merchant, merchantStagedCounts, 'merchant', false)}
+            <div className="px-4 py-2.5 bg-[#111316] border-b border-white/8 text-xs font-medium text-stone-300 flex justify-between items-center">
+              <span className="truncate">{merchant.name}&apos;s Wares</span>
+              {buyMultiplier !== 1 && (
+                <span className={`font-mono text-[10px] ${buyMultiplier < 1 ? 'text-[#46b978]' : 'text-rose-400'}`}>
+                  {Math.round(buyMultiplier * 100)}% Cost
+                </span>
+              )}
+            </div>
+            {renderInventoryList(merchant, merchantStagedCounts, 'merchant', false)}
           </div>
         </div>
 
-        <div className="p-4 bg-gray-900 border-t border-gray-700 shrink-0">
-           <div className="flex justify-between text-xs text-gray-400 mb-4 px-2">
-              <div className="w-1/2 pr-2">
-                 <span className="uppercase font-bold mb-1 block">Offering:</span>
-                 <div className="flex flex-wrap gap-1">
-                    {playerOffer.map((i, idx) => (
-                       <span key={idx} onClick={() => removeItemFromStage('player', i.itemId)} className="cursor-pointer px-2 py-0.5 rounded bg-gray-800 border border-gray-600 hover:bg-red-900 truncate max-w-[100px]">{ITEM_DEFINITIONS[i.itemId]?.name || 'Unknown'}</span>
-                    ))}
-                 </div>
-              </div>
-              <div className="w-1/2 pl-2 text-right">
-                 <span className="uppercase font-bold mb-1 block">Requesting:</span>
-                 <div className="flex flex-wrap gap-1 justify-end">
-                    {merchantOffer.map((i, idx) => (
-                       <span key={idx} onClick={() => removeItemFromStage('merchant', i.itemId)} className="cursor-pointer px-2 py-0.5 rounded bg-gray-800 border border-gray-600 hover:bg-red-900 truncate max-w-[100px]">{ITEM_DEFINITIONS[i.itemId]?.name || 'Unknown'}</span>
-                    ))}
-                 </div>
-              </div>
-           </div>
-
-           <div className="flex items-center justify-between bg-gray-800 p-3 rounded-lg">
-              <div className="text-center">
-                 <div className="text-xs text-gray-400 uppercase">Net Cost</div>
-                 <div className={`text-xl font-bold font-mono ${goldDifference > 0 ? 'text-red-400' : 'text-green-400'}`}>
-                    {goldDifference > 0 ? `-${goldDifference} GP` : `+${Math.abs(goldDifference)} GP`}
-                 </div>
-              </div>
-
-              <div className="flex flex-col items-center">
-                  <button 
-                    onClick={handleHaggleClick} 
-                    disabled={hasHaggled}
-                    className={`text-xs px-3 py-1.5 rounded mb-1 border font-bold uppercase tracking-wider transition-all
-                        ${hasHaggled 
-                            ? 'opacity-50 cursor-not-allowed border-transparent text-gray-500' 
-                            : 'border-rpg-gold text-rpg-gold hover:bg-rpg-gold hover:text-black active:scale-95 shadow-lg'}
-                    `}
+        <div className="p-4 bg-[#16191e] border-t border-white/10 shrink-0">
+          <div className="flex justify-between text-xs text-stone-400 mb-3 px-1">
+            <div className="w-1/2 pr-2">
+              <span className="text-[10px] uppercase tracking-wider font-semibold text-stone-500 mb-1.5 block">Offering</span>
+              <div className="flex flex-wrap gap-1">
+                {playerOffer.map((i, idx) => (
+                  <span
+                    key={idx}
+                    onClick={() => removeItemFromStage('player', i.itemId)}
+                    className="cursor-pointer px-2 py-0.5 rounded-md bg-[#0b0d0e] border border-white/10 hover:border-rose-500/60 text-stone-200 truncate max-w-[110px]"
                   >
-                     {hasHaggled ? 'Deal Set' : 'Haggle (CHA)'}
-                  </button>
-                  <span className={`text-[10px] ${hasHaggled && buyMultiplier < 1 ? 'text-green-400' : hasHaggled ? 'text-red-400' : 'text-gray-500'}`}>
-                      {haggleMessage}
+                    {ITEM_DEFINITIONS[i.itemId]?.name || 'Unknown'}
                   </span>
+                ))}
               </div>
+            </div>
+            <div className="w-1/2 pl-2 text-right">
+              <span className="text-[10px] uppercase tracking-wider font-semibold text-stone-500 mb-1.5 block">Requesting</span>
+              <div className="flex flex-wrap gap-1 justify-end">
+                {merchantOffer.map((i, idx) => (
+                  <span
+                    key={idx}
+                    onClick={() => removeItemFromStage('merchant', i.itemId)}
+                    className="cursor-pointer px-2 py-0.5 rounded-md bg-[#0b0d0e] border border-white/10 hover:border-rose-500/60 text-stone-200 truncate max-w-[110px]"
+                  >
+                    {ITEM_DEFINITIONS[i.itemId]?.name || 'Unknown'}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
 
-              <button 
-                onClick={handleConfirmTrade}
-                disabled={player.gold < goldDifference}
-                className={`px-6 py-2 rounded font-bold uppercase tracking-wider transition-colors ${player.gold < goldDifference ? 'bg-gray-700 text-gray-500 cursor-not-allowed' : 'bg-rpg-gold text-black hover:bg-white'}`}
+          <div className="flex items-center justify-between bg-[#111316] border border-white/8 px-4 py-3 rounded-xl">
+            <div>
+              <div className="text-[10px] text-stone-500 uppercase tracking-wider">Net</div>
+              <div className={`text-lg font-bold font-mono tabular-nums ${goldDifference > 0 ? 'text-rose-400' : 'text-[#46b978]'}`}>
+                {goldDifference > 0 ? `-${goldDifference} GP` : `+${Math.abs(goldDifference)} GP`}
+              </div>
+            </div>
+
+            <div className="flex flex-col items-center">
+              <button
+                onClick={handleHaggleClick}
+                disabled={hasHaggled}
+                className={`text-xs px-3 py-1.5 rounded-lg mb-1 border font-semibold uppercase tracking-wider transition-colors ${
+                  hasHaggled
+                    ? 'opacity-45 cursor-not-allowed border-white/8 text-stone-500'
+                    : 'border-[#d9b664]/50 text-[#d9b664] hover:bg-[#d9b664] hover:text-[#0b0d0e]'
+                }`}
               >
-                 {player.gold < goldDifference ? 'No Gold' : 'Trade'}
+                {hasHaggled ? 'Deal Set' : 'Haggle (CHA)'}
               </button>
-           </div>
-        </div>
+              {haggleMessage && (
+                <span className={`text-[10px] ${hasHaggled && buyMultiplier < 1 ? 'text-[#46b978]' : 'text-rose-400'}`}>
+                  {haggleMessage}
+                </span>
+              )}
+            </div>
 
+            <button
+              onClick={handleConfirmTrade}
+              disabled={player.gold < goldDifference}
+              className={`px-5 py-2 rounded-lg font-semibold text-xs uppercase tracking-wider transition-colors ${
+                player.gold < goldDifference
+                  ? 'bg-[#16191e] text-stone-500 border border-white/8 cursor-not-allowed'
+                  : 'bg-[#d9b664] text-[#0b0d0e] hover:bg-[#e5c77e]'
+              }`}
+            >
+              {player.gold < goldDifference ? 'No Gold' : 'Trade'}
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -21,9 +21,16 @@ import {
   Trash2,
   Search,
   Package,
-  CheckCircle2
+  CheckCircle2,
+  Hammer,
+  Lock
 } from 'lucide-react';
 import { modService } from '../../services/modService';
+import {
+  RARITY_SPAWN_WEIGHTS,
+  isItemSpawnableInNpcInventory,
+  getItemSpawnChance
+} from '../../services/spawnService';
 import { useGame } from '../../context/GameContext';
 
 interface ItemEditorProps {
@@ -41,6 +48,13 @@ const ITEM_TYPES: ItemType[] = [
   'LUXURY'
 ];
 const RARITIES: ItemRarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+const RARITY_COLOR_CLASSES: Record<ItemRarity, string> = {
+  common: 'text-stone-300 border-stone-600 bg-stone-800/70',
+  uncommon: 'text-emerald-300 border-emerald-600/60 bg-emerald-950/60',
+  rare: 'text-sky-300 border-sky-600/60 bg-sky-950/60',
+  epic: 'text-purple-300 border-purple-600/60 bg-purple-950/60',
+  legendary: 'text-amber-300 border-amber-500/70 bg-amber-950/60'
+};
 const DAMAGE_TYPES: DamageType[] = [
   'slashing',
   'piercing',
@@ -65,6 +79,8 @@ const createBlankItem = (): ItemDefinition => ({
   value: 50,
   icon: 'default_item.png',
   rarity: 'common',
+  spawnable: true,
+  craftableOnly: false,
   equipSlot: 'mainHand',
   damageDice: '1d6',
   damageType: 'slashing',
@@ -81,6 +97,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({ onBack, initialSelectedI
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('ALL');
+  const [spawnFilter, setSpawnFilter] = useState<'ALL' | 'SPAWNABLE' | 'CRAFTABLE_ONLY' | 'NOT_SPAWNABLE'>('ALL');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const [item, setItem] = useState<ItemDefinition>(createBlankItem());
@@ -101,6 +118,12 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({ onBack, initialSelectedI
     if (!copy.bonuses) copy.bonuses = {};
     if (!copy.effect) copy.effect = {};
     if (!copy.buff) copy.buff = { duration: 3 };
+    if (copy.spawnable === undefined) {
+      copy.spawnable = copy.craftableOnly ? false : copy.type !== 'QUEST';
+    }
+    if (copy.craftableOnly === undefined) {
+      copy.craftableOnly = false;
+    }
     setItem(copy);
 
     if (copy.damageDice) {
@@ -170,8 +193,13 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({ onBack, initialSelectedI
     const cleanItem: ItemDefinition = {
       ...item,
       id: item.id.trim(),
-      name: item.name.trim()
+      name: item.name.trim(),
+      spawnable: item.craftableOnly ? false : item.spawnable !== false,
+      craftableOnly: Boolean(item.craftableOnly)
     };
+    if (!cleanItem.spawnable) {
+      delete cleanItem.spawnChance;
+    }
     if (Object.keys(cleanItem.bonuses || {}).length === 0) delete cleanItem.bonuses;
     if (Object.keys(cleanItem.effect || {}).length === 0) delete cleanItem.effect;
     if (!cleanItem.buff?.attribute && !cleanItem.buff?.specialEffect) delete cleanItem.buff;
@@ -213,16 +241,30 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({ onBack, initialSelectedI
   const filteredItems = useMemo(() => {
     return (Object.values(itemsMap) as ItemDefinition[])
       .filter(i => (typeFilter === 'ALL' ? true : i.type === typeFilter))
+      .filter(i => {
+        if (spawnFilter === 'ALL') return true;
+        const spawnable = isItemSpawnableInNpcInventory(i);
+        if (spawnFilter === 'SPAWNABLE') return spawnable;
+        if (spawnFilter === 'CRAFTABLE_ONLY') return Boolean(i.craftableOnly);
+        if (spawnFilter === 'NOT_SPAWNABLE') return !spawnable && !i.craftableOnly;
+        return true;
+      })
       .filter(
         i =>
           i.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
           i.id.toLowerCase().includes(searchTerm.toLowerCase())
       );
-  }, [itemsMap, typeFilter, searchTerm]);
+  }, [itemsMap, typeFilter, spawnFilter, searchTerm]);
 
   const isGear = ['WEAPON', 'ARMOR', 'ACCESSORY'].includes(item.type);
   const isWeapon = item.type === 'WEAPON';
   const isConsumable = item.type === 'CONSUMABLE';
+  const isSpawnableActive = item.spawnable !== false && !item.craftableOnly;
+  const effectiveSpawnChance = isSpawnableActive
+    ? typeof item.spawnChance === 'number'
+      ? item.spawnChance
+      : RARITY_SPAWN_WEIGHTS[item.rarity] ?? 25
+    : 0;
 
   return (
     <div className="flex flex-col h-full bg-stone-950 text-stone-200 overflow-hidden">
@@ -300,23 +342,38 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({ onBack, initialSelectedI
                 className="w-full bg-stone-950 border border-stone-800 rounded-lg pl-7 pr-2 py-1.5 text-xs text-white outline-none focus:border-rpg-gold"
               />
             </div>
-            <select
-              value={typeFilter}
-              onChange={e => setTypeFilter(e.target.value)}
-              className="w-full bg-stone-950 border border-stone-800 rounded-lg px-2 py-1 text-xs text-stone-300"
-            >
-              <option value="ALL">All Item Types</option>
-              {ITEM_TYPES.map(t => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
+            <div className="grid grid-cols-2 gap-1.5">
+              <select
+                value={typeFilter}
+                onChange={e => setTypeFilter(e.target.value)}
+                className="w-full bg-stone-950 border border-stone-800 rounded-lg px-2 py-1 text-[11px] text-stone-300"
+              >
+                <option value="ALL">All Types</option>
+                {ITEM_TYPES.map(t => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={spawnFilter}
+                onChange={e => setSpawnFilter(e.target.value as any)}
+                data-testid="item-spawn-filter"
+                className="w-full bg-stone-950 border border-stone-800 rounded-lg px-2 py-1 text-[11px] text-stone-300"
+              >
+                <option value="ALL">All Spawn Rules</option>
+                <option value="SPAWNABLE">Spawnable Only</option>
+                <option value="CRAFTABLE_ONLY">Craftable Only</option>
+                <option value="NOT_SPAWNABLE">Not Spawnable</option>
+              </select>
+            </div>
           </div>
 
           <div className="flex-1 overflow-y-auto p-2 space-y-1">
             {filteredItems.map(entry => {
               const isSelected = selectedId === entry.id || item.id === entry.id;
+              const entrySpawnable = isItemSpawnableInNpcInventory(entry);
+              const entryChance = getItemSpawnChance(entry);
               return (
                 <div
                   key={entry.id}
@@ -330,10 +387,27 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({ onBack, initialSelectedI
                       : 'border-transparent text-stone-400 hover:bg-stone-800/50 hover:text-stone-200'
                   }`}
                 >
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold truncate">{entry.name}</div>
-                    <div className="text-[10px] text-stone-500 flex items-center gap-1.5">
+                  <div className="min-w-0 flex-1 pr-2">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <div className="text-xs font-bold truncate">{entry.name}</div>
+                      {entry.craftableOnly ? (
+                        <span className="shrink-0 text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-950/90 text-amber-300 border border-amber-700/60">
+                          Craft Only
+                        </span>
+                      ) : entrySpawnable ? (
+                        <span className="shrink-0 text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-700/50">
+                          Spawn {entryChance}%
+                        </span>
+                      ) : (
+                        <span className="shrink-0 text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-stone-800 text-stone-400 border border-stone-700">
+                          No Spawn
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[10px] text-stone-500 flex items-center gap-1.5 mt-0.5">
                       <span className="uppercase">{entry.type}</span>
+                      <span>•</span>
+                      <span className="capitalize text-stone-400">{entry.rarity}</span>
                       <span>•</span>
                       <span className="text-amber-400 font-mono">{entry.value}g</span>
                     </div>
@@ -344,7 +418,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({ onBack, initialSelectedI
                       e.stopPropagation();
                       handleDelete(entry.id);
                     }}
-                    className="opacity-70 group-hover:opacity-100 p-1 text-stone-500 hover:text-red-400"
+                    className="opacity-70 group-hover:opacity-100 p-1 text-stone-500 hover:text-red-400 shrink-0"
                     title="Delete item"
                   >
                     <Trash2 size={13} />
@@ -437,7 +511,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({ onBack, initialSelectedI
                 >
                   {RARITIES.map(r => (
                     <option key={r} value={r}>
-                      {r}
+                      {r} ({RARITY_SPAWN_WEIGHTS[r]}% base spawn)
                     </option>
                   ))}
                 </select>
@@ -453,14 +527,35 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({ onBack, initialSelectedI
                   className="w-full bg-stone-950 border border-stone-700 rounded p-2 text-sm text-yellow-500 font-mono"
                 />
               </div>
-              <div className="flex items-center gap-2 pt-6">
-                <input
-                  type="checkbox"
-                  checked={item.stackable}
-                  onChange={e => setItem({ ...item, stackable: e.target.checked })}
-                  className="w-4 h-4 bg-stone-900 border-stone-700 rounded"
-                />
-                <label className="text-xs font-bold text-stone-400 uppercase">Stackable</label>
+              <div className="flex flex-col justify-center gap-2 pt-4">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={item.stackable}
+                    onChange={e => setItem({ ...item, stackable: e.target.checked })}
+                    className="w-4 h-4 bg-stone-900 border-stone-700 rounded"
+                  />
+                  <span className="text-xs font-bold text-stone-400 uppercase">Stackable</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    data-testid="item-spawnable-checkbox"
+                    checked={isSpawnableActive}
+                    onChange={e => {
+                      const checked = e.target.checked;
+                      setItem({
+                        ...item,
+                        spawnable: checked,
+                        craftableOnly: checked ? false : item.craftableOnly
+                      });
+                    }}
+                    className="w-4 h-4 accent-emerald-500 bg-stone-900 border-stone-700 rounded"
+                  />
+                  <span className="text-xs font-bold text-emerald-400 uppercase">
+                    Spawnable in NPCs
+                  </span>
+                </label>
               </div>
 
               <div className="col-span-2 md:col-span-4">
@@ -474,6 +569,234 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({ onBack, initialSelectedI
                 />
               </div>
             </div>
+          </div>
+
+          {/* SECTION 1.5: NPC INVENTORY SPAWNING, RARITY & ACQUISITION RULES */}
+          <div className="bg-stone-900/60 p-4 md:p-6 rounded-xl border border-stone-800 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-3">
+              <div className="flex items-center gap-2">
+                <Dices size={20} className="text-emerald-400" />
+                <div>
+                  <h3 className="text-emerald-400 font-serif font-bold tracking-wider text-sm md:text-base">
+                    NPC Inventory Spawning & Acquisition Mode
+                  </h3>
+                  <p className="text-[11px] text-stone-400">
+                    Control whether this item spawns in NPC/Monster/City inventories by rarity, is craftable-only, or is non-spawnable.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {item.craftableOnly ? (
+                  <span className="px-2.5 py-1 rounded-lg bg-amber-950/90 border border-amber-600/60 text-amber-300 text-xs font-bold uppercase tracking-wider">
+                    Only Craftable (0% NPC Spawn)
+                  </span>
+                ) : isSpawnableActive ? (
+                  <span className="px-2.5 py-1 rounded-lg bg-emerald-950/90 border border-emerald-600/60 text-emerald-300 text-xs font-bold uppercase tracking-wider">
+                    Spawnable • {effectiveSpawnChance}% Roll Weight ({item.rarity})
+                  </span>
+                ) : (
+                  <span className="px-2.5 py-1 rounded-lg bg-stone-800 border border-stone-700 text-stone-300 text-xs font-bold uppercase tracking-wider">
+                    Not Spawnable (0% NPC Spawn)
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* 3-Mode Selector */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <button
+                type="button"
+                data-testid="acquisition-mode-spawnable"
+                onClick={() =>
+                  setItem({
+                    ...item,
+                    spawnable: true,
+                    craftableOnly: false
+                  })
+                }
+                className={`p-3.5 rounded-xl border text-left transition-all flex flex-col gap-1.5 ${
+                  isSpawnableActive
+                    ? 'bg-emerald-950/40 border-emerald-500/80 text-white shadow-md'
+                    : 'bg-stone-950/70 border-stone-800 text-stone-400 hover:border-stone-700'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                    <Dices size={14} /> Spawnable in NPCs
+                  </span>
+                  <input
+                    type="radio"
+                    readOnly
+                    checked={isSpawnableActive}
+                    className="accent-emerald-500"
+                  />
+                </div>
+                <p className="text-[11px] text-stone-400 leading-relaxed">
+                  Spawns dynamically in NPC, Monster, and Merchant inventories weighted by item rarity.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                data-testid="acquisition-mode-craftable"
+                onClick={() =>
+                  setItem({
+                    ...item,
+                    spawnable: false,
+                    craftableOnly: true
+                  })
+                }
+                className={`p-3.5 rounded-xl border text-left transition-all flex flex-col gap-1.5 ${
+                  item.craftableOnly
+                    ? 'bg-amber-950/40 border-amber-500/80 text-white shadow-md'
+                    : 'bg-stone-950/70 border-stone-800 text-stone-400 hover:border-stone-700'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                    <Hammer size={14} /> Only Craftable
+                  </span>
+                  <input
+                    type="radio"
+                    readOnly
+                    checked={Boolean(item.craftableOnly)}
+                    className="accent-amber-500"
+                  />
+                </div>
+                <p className="text-[11px] text-stone-400 leading-relaxed">
+                  Never spawns in NPC inventories. Can only be brewed or forged via Alchemy & Crafting recipes.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                data-testid="acquisition-mode-nospawn"
+                onClick={() =>
+                  setItem({
+                    ...item,
+                    spawnable: false,
+                    craftableOnly: false
+                  })
+                }
+                className={`p-3.5 rounded-xl border text-left transition-all flex flex-col gap-1.5 ${
+                  !isSpawnableActive && !item.craftableOnly
+                    ? 'bg-stone-800/80 border-stone-500 text-white shadow-md'
+                    : 'bg-stone-950/70 border-stone-800 text-stone-400 hover:border-stone-700'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-stone-300 flex items-center gap-1.5">
+                    <Lock size={14} /> Not Spawnable
+                  </span>
+                  <input
+                    type="radio"
+                    readOnly
+                    checked={!isSpawnableActive && !item.craftableOnly}
+                    className="accent-stone-400"
+                  />
+                </div>
+                <p className="text-[11px] text-stone-400 leading-relaxed">
+                  Excluded from random NPC spawning and market production. Reserved for quests or unique rewards.
+                </p>
+              </button>
+            </div>
+
+            {/* Rarity Spawn Weight & Custom Override Controls */}
+            {isSpawnableActive && (
+              <div className="bg-stone-950/80 p-4 rounded-xl border border-stone-800 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <label className="block text-xs font-bold text-stone-300 uppercase">
+                      Rarity Spawn Tier (Select Rarity to Set Default NPC Spawn Rate)
+                    </label>
+                    <p className="text-[11px] text-stone-500">
+                      Higher rarity items appear less frequently when rolling NPC & monster inventories.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  {RARITIES.map(r => {
+                    const active = item.rarity === r;
+                    const weight = RARITY_SPAWN_WEIGHTS[r];
+                    return (
+                      <button
+                        key={r}
+                        type="button"
+                        onClick={() => setItem({ ...item, rarity: r })}
+                        className={`p-2.5 rounded-lg border text-center transition-all ${
+                          active
+                            ? `${RARITY_COLOR_CLASSES[r]} ring-1 ring-current shadow`
+                            : 'bg-stone-900/60 border-stone-800 text-stone-400 hover:border-stone-700'
+                        }`}
+                      >
+                        <div className="text-xs font-bold capitalize">{r}</div>
+                        <div className="text-[11px] font-mono opacity-90">{weight}% Spawn</div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="pt-2 border-t border-stone-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={typeof item.spawnChance === 'number'}
+                      onChange={e => {
+                        if (e.target.checked) {
+                          setItem({
+                            ...item,
+                            spawnChance: RARITY_SPAWN_WEIGHTS[item.rarity] ?? 25
+                          });
+                        } else {
+                          const next = { ...item };
+                          delete next.spawnChance;
+                          setItem(next);
+                        }
+                      }}
+                      className="w-4 h-4 accent-emerald-500 rounded"
+                    />
+                    <span className="text-xs font-bold text-stone-300 uppercase">
+                      Override Rarity with Custom Spawn Chance (%)
+                    </span>
+                  </label>
+
+                  {typeof item.spawnChance === 'number' && (
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="range"
+                        min={1}
+                        max={100}
+                        value={item.spawnChance}
+                        onChange={e =>
+                          setItem({
+                            ...item,
+                            spawnChance: Math.max(1, Math.min(100, parseInt(e.target.value) || 1))
+                          })
+                        }
+                        className="w-36 accent-emerald-500"
+                      />
+                      <div className="flex items-center gap-1 bg-stone-900 border border-stone-700 rounded px-2 py-1">
+                        <input
+                          type="number"
+                          min={1}
+                          max={100}
+                          value={item.spawnChance}
+                          onChange={e =>
+                            setItem({
+                              ...item,
+                              spawnChance: Math.max(1, Math.min(100, parseInt(e.target.value) || 1))
+                            })
+                          }
+                          className="w-12 bg-transparent text-right font-mono text-xs font-bold text-emerald-400 outline-none"
+                        />
+                        <span className="text-xs text-stone-400 font-mono">%</span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* SECTION 2: GEAR STATS */}

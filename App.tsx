@@ -27,15 +27,16 @@ import { SpawnEditor } from './components/editor/SpawnEditor';
 import { ActionEditor } from './components/editor/ActionEditor';
 import { EventEditor } from './components/editor/EventEditor';
 import { QuestEditor } from './components/editor/QuestEditor';
-import { SimulationDashboard } from './components/simulation/SimulationDashboard';
+import { BestiaryEditor } from './components/editor/BestiaryEditor';
 import { useGame } from './context/GameContext';
 import { ActiveQuestProgress } from './types';
 import { X } from 'lucide-react';
 
-type ViewState = 'MENU' | 'GAME' | 'EDITOR' | 'SIMULATION';
+type ViewState = 'MENU' | 'GAME' | 'EDITOR';
 type EditorState =
   | 'DASHBOARD'
   | 'ENTITY_MANAGER'
+  | 'BESTIARY_EDITOR'
   | 'AGENT_EDITOR'
   | 'ITEM_EDITOR'
   | 'SPELL_EDITOR'
@@ -113,6 +114,7 @@ const App: React.FC = () => {
   const openCategoryEditor = (cat: string, targetId: string | null = null) => {
     setEditorTargetId(targetId);
     if (cat === 'manager') setEditorState('ENTITY_MANAGER');
+    else if (cat === 'bestiary') setEditorState('BESTIARY_EDITOR');
     else if (cat === 'quests') setEditorState('QUEST_EDITOR');
     else if (cat === 'agents') setEditorState('AGENT_EDITOR');
     else if (cat === 'items') setEditorState('ITEM_EDITOR');
@@ -127,17 +129,13 @@ const App: React.FC = () => {
   const renderContent = () => {
     if (isLoading) {
       return (
-        <div className="h-full bg-rpg-dark flex items-center justify-center flex-col gap-4">
-          <div className="w-10 h-10 border-2 border-rpg-gold border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-rpg-gold font-serif tracking-widest text-xs animate-pulse uppercase">
-            Shuffling Realm Deck...
+        <div className="h-full bg-[#0b0d0e] flex items-center justify-center flex-col gap-3">
+          <div className="w-7 h-7 border-2 border-[#d9b664] border-t-transparent rounded-full animate-spin" />
+          <p className="text-stone-400 text-xs font-medium tracking-wide">
+            Preparing realm...
           </p>
         </div>
       );
-    }
-
-    if (view === 'SIMULATION') {
-      return <SimulationDashboard onBack={() => setView('MENU')} />;
     }
 
     if (view === 'EDITOR') {
@@ -146,6 +144,14 @@ const App: React.FC = () => {
           <EntityManager
             onBack={() => setEditorState('DASHBOARD')}
             onOpenEditor={(cat, targetId) => openCategoryEditor(cat, targetId || null)}
+          />
+        );
+      }
+      if (editorState === 'BESTIARY_EDITOR') {
+        return (
+          <BestiaryEditor
+            initialSelectedId={editorTargetId}
+            onBack={() => setEditorState('DASHBOARD')}
           />
         );
       }
@@ -251,7 +257,6 @@ const App: React.FC = () => {
             setEditorState('DASHBOARD');
             setView('EDITOR');
           }}
-          onSimulation={() => setView('SIMULATION')}
         />
       );
     }
@@ -275,7 +280,7 @@ const App: React.FC = () => {
     ).filter((p) => !p.isCompleted).length;
 
     return (
-      <div className="h-full flex flex-col relative overflow-hidden bg-[#0d1c16]">
+      <div className="h-full flex flex-col relative overflow-hidden bg-[#0b0d0e]">
         <VFXLayer
           effect={currentVfx}
           hpPercentage={playerAgent ? (playerAgent.stats.hp / playerAgent.stats.maxHp) * 100 : 100}
@@ -316,48 +321,58 @@ const App: React.FC = () => {
             />
           </div>
 
-          {/* =================================================================
-              BOTTOM-RIGHT: STONE & PARCHMENT "log" BOX (VISIBLE ON MOBILE & DESKTOP)
-          ================================================================= */}
-          <div
+          {/* Mobile Compact Log Toggle (avoids colliding with full-width bottom encounter card) */}
+          <button
+            type="button"
             onClick={() => setShowLog(!showLog)}
-            title="Click to expand full Chronicle Log"
-            className="flex fixed bottom-2 right-2 sm:bottom-3.5 sm:right-3.5 z-40 w-[112px] sm:w-56 h-24 sm:h-28 rounded-[4px] border-[2px] sm:border-[3px] border-[#5e584e] bg-gradient-to-b from-[#bfb094] via-[#ab9c81] to-[#8c7e66] shadow-[0_10px_28px_rgba(0,0,0,0.95),inset_0_0_0_2px_#26221c] cursor-pointer overflow-hidden select-none"
+            title="Toggle Chronicle Log"
+            aria-label="Toggle Chronicle Log"
+            className="sm:hidden fixed top-[84px] right-2.5 z-30 flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-white/10 bg-[#111316]/88 hover:border-white/20 text-[11px] font-medium text-stone-300 shadow-lg cursor-pointer transition-colors"
           >
-            <div className="flex-1 p-1.5 sm:p-2 overflow-hidden flex flex-col">
-              <div className="font-serif font-bold text-[10px] sm:text-xs text-[#1c1712] border-b border-[#4a4033]/50 pb-0.5 mb-1 leading-none">
-                log
-              </div>
-              <div className="flex-1 overflow-y-auto space-y-1 pr-0.5 sm:pr-1">
-                {logs.slice(0, 4).map((entry, idx) => (
-                  <p
-                    key={entry.id || idx}
-                    className="font-serif text-[8.5px] sm:text-[10px] leading-tight text-[#1c1712]"
-                  >
-                    <span className="font-bold text-[#3b2f22]">[{entry.turn}]</span>{' '}
-                    {entry.message}
-                  </p>
-                ))}
-              </div>
+            <span>Log</span>
+            <span className="font-mono text-[10px] text-stone-500 tabular-nums">
+              {logs.length}
+            </span>
+          </button>
+
+          {/* Desktop Bottom-Right Minimalist Chronicle Log Dock */}
+          <button
+            type="button"
+            onClick={() => setShowLog(!showLog)}
+            title="Toggle Chronicle Log"
+            aria-label="Toggle Chronicle Log"
+            className="hidden sm:flex text-left fixed bottom-4 right-4 z-40 w-56 h-24 rounded-xl border border-white/10 bg-[#111316]/88 hover:border-white/20 p-2.5 shadow-lg cursor-pointer overflow-hidden flex-col transition-colors"
+          >
+            <div className="flex items-center justify-between text-[10px] font-medium text-stone-400 border-b border-white/10 pb-1 mb-1">
+              <span>Log</span>
+              <span className="font-mono text-[9px] text-stone-500 tabular-nums">
+                {logs.length}
+              </span>
             </div>
-            {/* Carved Stone Faux Scrollbar Track on Right Edge */}
-            <div className="w-2.5 sm:w-3.5 h-full bg-[#6e6454] border-l sm:border-l-2 border-[#3b342b] flex flex-col items-center justify-between py-1 shrink-0">
-              <div className="w-1.5 sm:w-2 h-1.5 sm:h-2 border border-[#2b251e] bg-[#8f8370]" />
-              <div className="w-1.5 sm:w-2 h-5 sm:h-6 border border-[#2b251e] bg-[#9e917c]" />
-              <div className="w-1.5 sm:w-2 h-1.5 sm:h-2 border border-[#2b251e] bg-[#8f8370]" />
+            <div className="flex-1 overflow-hidden space-y-1">
+              {logs.slice(0, 3).map((entry, idx) => (
+                <p
+                  key={entry.id || idx}
+                  className="text-[11px] leading-tight text-stone-300 truncate"
+                >
+                  <span className="font-mono text-stone-500 mr-1">{entry.turn}·</span>
+                  {entry.message}
+                </p>
+              ))}
             </div>
-          </div>
+          </button>
 
           {showLog && (
-            <div className="fixed bottom-32 right-3.5 w-80 sm:w-96 h-60 bg-stone-950/95 backdrop-blur-md border-2 border-[#6e685e] rounded-xl shadow-2xl z-50 flex flex-col overflow-hidden">
-              <div className="flex items-center justify-between px-3 py-2 border-b border-stone-800 bg-stone-900/60">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-rpg-gold">
+            <div className="fixed top-[118px] sm:top-auto sm:bottom-32 left-3 right-3 sm:left-auto sm:right-4 sm:w-96 h-60 bg-[#111316] border border-white/15 rounded-xl shadow-2xl z-50 flex flex-col overflow-hidden">
+              <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-white/10 bg-[#16191d]">
+                <span className="text-xs font-semibold text-stone-200">
                   Chronicle Log
                 </span>
                 <button
                   type="button"
                   onClick={() => setShowLog(false)}
-                  className="text-stone-400 hover:text-white"
+                  aria-label="Close Chronicle Log"
+                  className="text-stone-400 hover:text-white p-1 rounded-md hover:bg-white/5 transition-colors"
                 >
                   <X size={14} />
                 </button>

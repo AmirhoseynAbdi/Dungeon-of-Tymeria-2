@@ -4,7 +4,6 @@ import { Agent, AgentAction, CombatState, GameSettings } from '../../types';
 import { combatService } from '../../services/combatService';
 import { spellService } from '../../services/spellService';
 import { statService } from '../../services/statService';
-import { qLearningCombatService } from '../../services/qLearningCombatService';
 import { economyService } from '../../services/economyService';
 import { audioService } from '../../services/audioService';
 import { hapticService } from '../../services/hapticService';
@@ -105,7 +104,7 @@ export const useCombatLogic = ({
                 currentTurnIndex: nextIndex,
                 turnCount: nextTurnCount,
                 thinkingAgentId: undefined,
-                aiIntention: undefined
+                enemyIntention: undefined
             };
 
             setTimeout(() => processTurnLoop(nextAgentId, nextState), 100);
@@ -113,72 +112,48 @@ export const useCombatLogic = ({
         });
     };
 
-    const runAiTurn = (aiId: string, combatStateRef: CombatState) => {
+    const runEnemyTurn = (enemyId: string, combatStateRef: CombatState) => {
         const currentAgents = agentsRef.current;
-        const aiAgent = currentAgents[aiId];
-        const settings = gameSettingsRef.current;
+        const enemyAgent = currentAgents[enemyId];
         const player = currentAgents[playerAgentId];
 
         if (!player || player.stats.hp <= 0) return;
-        if (!aiAgent || aiAgent.stats.hp <= 0) { advanceTurn(); return; }
-        if (aiAgent.stats.concentration <= 0) { advanceTurn(); return; }
+        if (!enemyAgent || enemyAgent.stats.hp <= 0) { advanceTurn(); return; }
+        if (enemyAgent.stats.concentration <= 0) { advanceTurn(); return; }
 
-        const opponents = combatStateRef.opponentIds.includes(aiId)
+        const opponents = combatStateRef.opponentIds.includes(enemyId)
             ? [currentAgents[playerAgentId], ...combatStateRef.allyIds.map(id => currentAgents[id])]
             : combatStateRef.opponentIds.map(id => currentAgents[id]);
 
-        const allies = combatStateRef.opponentIds.includes(aiId)
-            ? combatStateRef.opponentIds.filter(id => id !== aiId).map(id => currentAgents[id])
-            : [currentAgents[playerAgentId], ...combatStateRef.allyIds.filter(id => id !== aiId).map(id => currentAgents[id])];
+        const allies = combatStateRef.opponentIds.includes(enemyId)
+            ? combatStateRef.opponentIds.filter(id => id !== enemyId).map(id => currentAgents[id])
+            : [currentAgents[playerAgentId], ...combatStateRef.allyIds.filter(id => id !== enemyId).map(id => currentAgents[id])];
 
         const validOpponents = opponents.filter(Boolean);
         const validAllies = allies.filter(Boolean);
 
-        let plannedAction;
-        let intentionType;
-
-        if (settings.useRLCombat) {
-            plannedAction = qLearningCombatService.getDecision(aiAgent, validOpponents, validAllies);
-            intentionType = combatService.determineActionIntent(plannedAction);
-        } else {
-            plannedAction = combatService.getAiDecision(aiAgent, validOpponents, validAllies);
-            intentionType = combatService.determineActionIntent(plannedAction);
-        }
+        const plannedAction = combatService.getAiDecision(enemyAgent, validOpponents, validAllies);
+        const intentionType = combatService.determineActionIntent(plannedAction);
 
         setCombatState(prev => ({
             ...prev,
-            thinkingAgentId: aiId,
-            aiIntention: {
-                sourceId: aiId,
+            thinkingAgentId: enemyId,
+            enemyIntention: {
+                sourceId: enemyId,
                 targetIds: plannedAction.targetIds || [],
                 type: intentionType as any
             }
         }));
 
-        let thinkDelay = 480;
-        if (settings.aiSpeed === 'fast') thinkDelay = 280;
-        if (settings.aiSpeed === 'slow') thinkDelay = 750;
-
         setTimeout(() => {
             const freshAgents = agentsRef.current;
-            const freshAi = freshAgents[aiId];
+            const freshEnemy = freshAgents[enemyId];
             const freshPlayer = freshAgents[playerAgentId];
 
             if (!freshPlayer || freshPlayer.stats.hp <= 0) { return; }
-            if (!freshAi || freshAi.stats.hp <= 0) { advanceTurn(); return; }
+            if (!freshEnemy || freshEnemy.stats.hp <= 0) { advanceTurn(); return; }
 
-            const result = combatService.processAiTurn(freshAi, validOpponents, validAllies, false, plannedAction);
-
-            if (settings.useRLCombat) {
-                const freshOpponentsAfter = validOpponents.map(o => result.updatedOpponents[o.id] || o);
-                const freshAlliesAfter = validAllies.map(a => result.updatedAllies[a.id] || a);
-                const freshAiAfter = result.updatedAllies[aiId] || freshAi;
-
-                qLearningCombatService.learn(
-                    freshAi, freshAiAfter, validOpponents, freshOpponentsAfter,
-                    validAllies, freshAlliesAfter, plannedAction.id
-                );
-            }
+            const result = combatService.processAiTurn(freshEnemy, validOpponents, validAllies, false, plannedAction);
 
             const applyResults = () => {
                 if (result.combatStatus === 'DEFEAT' || (result.updatedPlayer && result.updatedPlayer.stats.hp <= 0)) {
@@ -210,7 +185,7 @@ export const useCombatLogic = ({
                     return {
                         ...prev,
                         thinkingAgentId: undefined,
-                        aiIntention: undefined,
+                        enemyIntention: undefined,
                         combatLog: [...prev.combatLog, ...result.logs],
                         vfxQueue: result.vfx ? [result.vfx] : [],
                         vfxTimestamp: Date.now(),
@@ -234,14 +209,14 @@ export const useCombatLogic = ({
                     return;
                 }
 
-                const freshSelf = result.updatedAllies[aiId] || result.updatedOpponents[aiId];
+                const freshSelf = result.updatedAllies[enemyId] || result.updatedOpponents[enemyId];
                 setTimeout(() => {
                     if (freshSelf && freshSelf.stats.concentration > 0) {
-                        runAiTurn(aiId, combatStateRef);
+                        runEnemyTurn(enemyId, combatStateRef);
                     } else {
                         advanceTurn();
                     }
-                }, 360);
+                }, 320);
             };
 
             if (result.vfx) {
@@ -253,7 +228,7 @@ export const useCombatLogic = ({
                 applyResults();
             }
 
-        }, thinkDelay);
+        }, 320);
     };
 
     const processTurnLoop = (activeAgentId: string, currentState: CombatState) => {
@@ -304,7 +279,7 @@ export const useCombatLogic = ({
         prepareTurn(activeAgentId);
 
         if (activeAgentId !== playerAgentId) {
-            runAiTurn(activeAgentId, currentState);
+            runEnemyTurn(activeAgentId, currentState);
         } else {
             addLog(`Your turn!`, 'combat');
         }

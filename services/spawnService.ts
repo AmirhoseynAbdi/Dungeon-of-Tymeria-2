@@ -1,14 +1,65 @@
-import { Agent, WorldNode } from '../types';
+import { Agent, InventoryItem, ItemDefinition, ItemRarity, WorldNode } from '../types';
 import { MOB_SPAWN_TABLE, MOB_TEMPLATES } from '../static/mobData';
+import { ITEM_DEFINITIONS } from '../static/itemData';
 import { statService } from './statService';
+
+export const RARITY_SPAWN_WEIGHTS: Record<ItemRarity, number> = {
+  common: 50,
+  uncommon: 25,
+  rare: 12,
+  epic: 5,
+  legendary: 2
+};
+
+export function isItemSpawnableInNpcInventory(item: ItemDefinition | undefined): boolean {
+  if (!item) return false;
+  if (item.craftableOnly === true) return false;
+  if (item.spawnable === false) return false;
+  if (item.type === 'QUEST' && item.spawnable !== true) return false;
+  if (item.id === 'gold') return false;
+  return true;
+}
+
+export function getItemSpawnChance(item: ItemDefinition): number {
+  if (!isItemSpawnableInNpcInventory(item)) return 0;
+  if (typeof item.spawnChance === 'number' && !Number.isNaN(item.spawnChance)) {
+    return Math.max(0, Math.min(100, item.spawnChance));
+  }
+  return RARITY_SPAWN_WEIGHTS[item.rarity] ?? 25;
+}
+
+export function rollNpcSpawnItems(
+  allItems: Record<string, ItemDefinition>,
+  maxItems: number = 2,
+  rng: () => number = Math.random
+): InventoryItem[] {
+  const eligible = Object.values(allItems).filter(isItemSpawnableInNpcInventory);
+  if (eligible.length === 0 || maxItems <= 0) return [];
+
+  const spawned: InventoryItem[] = [];
+  // Shuffle eligible candidates deterministically with rng so each item gets a fair rarity roll
+  const pool = [...eligible].sort(() => rng() - 0.5);
+
+  for (const item of pool) {
+    if (spawned.length >= maxItems) break;
+    const chancePct = getItemSpawnChance(item);
+    if (rng() * 100 < chancePct) {
+      spawned.push({ itemId: item.id, quantity: 1 });
+    }
+  }
+
+  return spawned;
+}
 
 class SpawnService {
   public processSpawns(
     node: WorldNode,
-    currentAgents: Record<string, Agent>
+    currentAgents: Record<string, Agent>,
+    customItems?: Record<string, ItemDefinition>
   ): { updatedNode: WorldNode; updatedAgents: Record<string, Agent>; logs: string[] } {
     const logs: string[] = [];
     const updatedAgents: Record<string, Agent> = {};
+    const itemsCatalog = customItems || ITEM_DEFINITIONS;
 
     // Filter out dead monsters from the location's presentAgentIds
     const livingPresentIds = node.presentAgentIds.filter(id => {
@@ -36,6 +87,26 @@ class SpawnService {
           id: newId,
           locationId: node.id
         };
+
+        // Filter out any non-spawnable or craftable-only items from base template inventory
+        rawMob.inventory = (rawMob.inventory || []).filter(inv => {
+          if (inv.itemId === 'gold') return true;
+          const def = itemsCatalog[inv.itemId];
+          return def ? isItemSpawnableInNpcInventory(def) : true;
+        });
+
+        // Roll rarity-weighted bonus spawnable items for NPC inventory
+        const rolledItems = rollNpcSpawnItems(itemsCatalog, 2);
+        rolledItems.forEach(rolled => {
+          const existing = rawMob.inventory.find(i => i.itemId === rolled.itemId);
+          const def = itemsCatalog[rolled.itemId];
+          if (existing && def?.stackable) {
+            existing.quantity += rolled.quantity;
+          } else if (!existing) {
+            rawMob.inventory.push({ ...rolled });
+          }
+        });
+
         const hydratedMob = statService.recalculateDerivedStats(rawMob);
         updatedAgents[newId] = hydratedMob;
         livingPresentIds.push(newId);

@@ -56,13 +56,13 @@ export const BOSS_WARLORD: Agent = {
     name: 'Warlord Grok',
     class: 'Warlord',
     level: 5,
-    hp: 65, maxHp: 65,
+    hp: 58, maxHp: 58,
     mana: 20, maxMana: 20,
     stamina: 20, maxStamina: 20,
-    concentration: 3, maxConcentration: 3,
-    ac: 15,
+    concentration: 2, maxConcentration: 2,
+    ac: 14,
     xp: 300, maxXp: 500,
-    str: 18, dex: 12, con: 16, int: 10, wis: 12, cha: 14
+    str: 15, dex: 12, con: 14, int: 10, wis: 12, cha: 14
   },
   inventory: [
     { itemId: 'boss_trophy', quantity: 1 },
@@ -76,7 +76,7 @@ export const BOSS_WARLORD: Agent = {
   activeBuffs: [],
   knownSpells: [],
   knownAbilities: ['heavy_blow', 'cleave'],
-  resistances: ['physical'],
+  resistances: ['fire', 'poison'],
   weaknesses: ['radiant'],
   factions: ['HORDE', 'BLIGHT'],
   relationships: [],
@@ -97,13 +97,13 @@ export const NPC_KING_ALARIC: Agent = {
     name: 'High King Alaric',
     class: 'Monarch',
     level: 6,
-    hp: 80, maxHp: 80,
+    hp: 75, maxHp: 75,
     mana: 30, maxMana: 30,
     stamina: 20, maxStamina: 20,
-    concentration: 3, maxConcentration: 3,
-    ac: 16,
+    concentration: 2, maxConcentration: 2,
+    ac: 15,
     xp: 250, maxXp: 500,
-    str: 16, dex: 12, con: 16, int: 14, wis: 16, cha: 18
+    str: 15, dex: 12, con: 15, int: 14, wis: 14, cha: 18
   },
   inventory: [
     { itemId: 'potion_heal_greater', quantity: 2 },
@@ -259,9 +259,9 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     power: 18,
     stats: {
       name: 'Merchant Eldric', class: 'Trader', level: 3,
-      hp: 40, maxHp: 40, mana: 10, maxMana: 10, stamina: 12, maxStamina: 12,
-      concentration: 2, maxConcentration: 2, ac: 13, xp: 50, maxXp: 100,
-      str: 11, dex: 13, con: 12, int: 15, wis: 14, cha: 16
+      hp: 28, maxHp: 28, mana: 10, maxMana: 10, stamina: 12, maxStamina: 12,
+      concentration: 1, maxConcentration: 1, ac: 12, xp: 50, maxXp: 100,
+      str: 11, dex: 12, con: 12, int: 15, wis: 12, cha: 16
     },
     inventory: [
       { itemId: 'potion_heal_minor', quantity: 6 },
@@ -295,9 +295,9 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     power: 24,
     stats: {
       name: 'Alchemist Elara', class: 'Apothecary', level: 4,
-      hp: 38, maxHp: 38, mana: 35, maxMana: 35, stamina: 10, maxStamina: 10,
-      concentration: 3, maxConcentration: 3, ac: 12, xp: 75, maxXp: 100,
-      str: 9, dex: 14, con: 12, int: 18, wis: 16, cha: 15
+      hp: 30, maxHp: 30, mana: 35, maxMana: 35, stamina: 10, maxStamina: 10,
+      concentration: 1, maxConcentration: 1, ac: 12, xp: 75, maxXp: 100,
+      str: 9, dex: 13, con: 12, int: 15, wis: 14, cha: 15
     },
     inventory: [
       { itemId: 'red_herb', quantity: 8 },
@@ -331,9 +331,9 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     power: 32,
     stats: {
       name: 'Captain Gorim', class: 'Sentinel', level: 4,
-      hp: 52, maxHp: 52, mana: 0, maxMana: 0, stamina: 16, maxStamina: 16,
-      concentration: 3, maxConcentration: 3, ac: 16, xp: 90, maxXp: 100,
-      str: 16, dex: 12, con: 16, int: 10, wis: 13, cha: 12
+      hp: 45, maxHp: 45, mana: 0, maxMana: 0, stamina: 16, maxStamina: 16,
+      concentration: 1, maxConcentration: 1, ac: 15, xp: 90, maxXp: 100,
+      str: 14, dex: 11, con: 14, int: 10, wis: 12, cha: 12
     },
     inventory: [
       { itemId: 'potion_heal', quantity: 2 },
@@ -343,7 +343,7 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     activeBuffs: [],
     knownSpells: [],
     knownAbilities: ['heavy_blow', 'shield_bash'],
-    resistances: ['physical'],
+    resistances: [],
     weaknesses: [],
     factions: ['DWARVES', 'KINGDOM'],
     relationships: [],
@@ -361,9 +361,9 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     power: 22,
     stats: {
       name: 'Silas the Broker', class: 'Merchant', level: 4,
-      hp: 42, maxHp: 42, mana: 15, maxMana: 15, stamina: 12, maxStamina: 12,
-      concentration: 2, maxConcentration: 2, ac: 13, xp: 60, maxXp: 100,
-      str: 10, dex: 15, con: 12, int: 16, wis: 14, cha: 17
+      hp: 30, maxHp: 30, mana: 15, maxMana: 15, stamina: 12, maxStamina: 12,
+      concentration: 1, maxConcentration: 1, ac: 12, xp: 60, maxXp: 100,
+      str: 10, dex: 13, con: 12, int: 14, wis: 12, cha: 17
     },
     inventory: [
       { itemId: 'elven_silk', quantity: 4 },
@@ -627,9 +627,9 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     power: 20,
     stats: {
       name: 'Innkeeper Bram', class: 'Tavern Keeper', level: 3,
-      hp: 45, maxHp: 45, mana: 10, maxMana: 10, stamina: 14, maxStamina: 14,
-      concentration: 2, maxConcentration: 2, ac: 13, xp: 50, maxXp: 100,
-      str: 14, dex: 12, con: 15, int: 13, wis: 14, cha: 16
+      hp: 30, maxHp: 30, mana: 10, maxMana: 10, stamina: 14, maxStamina: 14,
+      concentration: 1, maxConcentration: 1, ac: 12, xp: 50, maxXp: 100,
+      str: 12, dex: 12, con: 13, int: 13, wis: 12, cha: 16
     },
     inventory: [
       { itemId: 'dwarven_ale', quantity: 12 },
@@ -659,9 +659,9 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     power: 38,
     stats: {
       name: 'Watch Captain Varn', class: 'Royal Watch', level: 5,
-      hp: 62, maxHp: 62, mana: 10, maxMana: 10, stamina: 18, maxStamina: 18,
-      concentration: 3, maxConcentration: 3, ac: 17, xp: 100, maxXp: 150,
-      str: 17, dex: 13, con: 16, int: 12, wis: 14, cha: 15
+      hp: 50, maxHp: 50, mana: 10, maxMana: 10, stamina: 18, maxStamina: 18,
+      concentration: 2, maxConcentration: 2, ac: 15, xp: 100, maxXp: 150,
+      str: 15, dex: 12, con: 14, int: 12, wis: 12, cha: 15
     },
     inventory: [
       { itemId: 'potion_heal', quantity: 3 },
@@ -670,8 +670,8 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     equipment: { mainHand: 'iron_greatsword', body: 'leather_armor' },
     activeBuffs: [],
     knownSpells: [],
-    knownAbilities: ['heavy_blow', 'shield_bash'],
-    resistances: ['physical'],
+    knownAbilities: ['heavy_blow', 'power_strike'],
+    resistances: [],
     weaknesses: [],
     factions: ['KINGDOM'],
     relationships: [],

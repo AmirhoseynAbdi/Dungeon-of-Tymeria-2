@@ -103,6 +103,7 @@ class SpellService {
                     sourceId: spell.id,
                     name: spell.name,
                     remainingTurns: spell.duration,
+                    maxTurns: spell.duration,
                     effects: spell.effects || {},
                     status: spell.status || [],
                     isDot: isDot
@@ -234,6 +235,7 @@ class SpellService {
             sourceId,
             name: sourceName,
             remainingTurns: buff.duration,
+            maxTurns: buff.duration,
             effects,
             status,
             isDot

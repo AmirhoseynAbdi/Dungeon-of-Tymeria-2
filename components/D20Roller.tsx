@@ -122,23 +122,23 @@ export const D20Roller: React.FC<DiceRollerProps> = ({
   }, []);
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 perspective-[1000px] font-sans">
-      <motion.div 
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 backdrop-blur-md p-4 perspective-[1000px] font-sans">
+      <motion.div
         {...{
-          initial:{ opacity: 0, scale: 0.8 },
-          animate:{ opacity: 1, scale: 1 },
-          exit:{ opacity: 0, scale: 0.8 }
+          initial: { opacity: 0, scale: 0.9 },
+          animate: { opacity: 1, scale: 1 },
+          exit: { opacity: 0, scale: 0.9 },
         }}
-        className="bg-stone-900/90 border-2 border-stone-600 rounded-2xl p-6 md:p-12 max-w-sm w-full text-center shadow-2xl backdrop-blur-lg relative overflow-hidden"
+        className="bg-[#111316] border border-white/12 rounded-2xl p-6 md:p-10 max-w-sm w-full text-center shadow-2xl relative overflow-hidden"
       >
-        <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-stone-500 to-transparent opacity-50"></div>
-
-        <h2 className="text-3xl font-serif text-stone-200 mb-2 tracking-wider">
+        <h2 className="text-2xl font-serif text-[#f3efe7] font-semibold mb-2 tracking-tight">
           {attribute} Check
         </h2>
-        <div className="text-stone-400 text-sm mb-12 uppercase tracking-[0.2em] flex justify-center items-center gap-2">
+        <div className="text-stone-400 text-xs mb-10 uppercase tracking-widest flex justify-center items-center gap-2">
           <span>DC</span>
-          <span className="bg-stone-800 px-2 py-0.5 rounded text-white font-bold border border-stone-600">{dc}</span>
+          <span className="bg-[#16191e] px-2 py-0.5 rounded-md font-mono tabular-nums text-[#f3efe7] font-semibold border border-white/10">
+            {dc}
+          </span>
         </div>
 
         {/* 3D Scene Container */}

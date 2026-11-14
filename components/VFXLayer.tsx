@@ -1,7 +1,7 @@
-
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { VFXType } from '../types';
-import { Skull, MicOff, EyeOff, XOctagon } from 'lucide-react';
+import { getVfxProfile, VFXProfile } from '../services/vfxService';
 
 interface VFXLayerProps {
   effect: VFXType;
@@ -9,532 +9,984 @@ interface VFXLayerProps {
   onEffectComplete: () => void;
 }
 
-export const VFXLayer: React.FC<VFXLayerProps> = ({ effect, hpPercentage, onEffectComplete }) => {
+interface ParticleSeed {
+  id: number;
+  angle: number;
+  distance: number;
+  size: number;
+  delay: number;
+  duration: number;
+  xOffset: number;
+  yOffset: number;
+}
+
+/**
+ *Rotating Arcane / Elemental Runic Circle rendered for spell invocations
+ */
+const ArcaneSigil: React.FC<{ profile: VFXProfile; size?: number }> = ({
+  profile,
+  size = 280
+}) => {
+  return (
+    <motion.svg
+      viewBox="0 0 200 200"
+      style={{ width: size, height: size }}
+      initial={{ opacity: 0, scale: 0.35, rotate: -45 }}
+      animate={{
+        opacity: [0, 0.9, 0.75, 0],
+        scale: [0.35, 1.08, 1.16, 1.28],
+        rotate: [-45, 25, 95]
+      }}
+      transition={{ duration: profile.durationMs / 1000, ease: 'easeOut' }}
+      className="pointer-events-none select-none overflow-visible"
+    >
+      <defs>
+        <radialGradient id={`sigil-glow-${profile.vfx}`} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor={profile.primaryColor} stopOpacity="0.45" />
+          <stop offset="65%" stopColor={profile.secondaryColor} stopOpacity="0.18" />
+          <stop offset="100%" stopColor={profile.secondaryColor} stopOpacity="0" />
+        </radialGradient>
+      </defs>
+
+      {/* Ambient Core Glow */}
+      <circle cx="100" cy="100" r="88" fill={`url(#sigil-glow-${profile.vfx})`} />
+
+      {/* Outer Runic Ring */}
+      <circle
+        cx="100"
+        cy="100"
+        r="86"
+        fill="none"
+        stroke={profile.primaryColor}
+        strokeWidth="2.5"
+        strokeDasharray="12 6 4 6"
+      />
+      <circle
+        cx="100"
+        cy="100"
+        r="76"
+        fill="none"
+        stroke={profile.accentColor}
+        strokeWidth="1.2"
+        strokeOpacity="0.75"
+      />
+
+      {/* Inscribed Hexagram / Octagram Geometry */}
+      <polygon
+        points="100,18 171,141 29,141"
+        fill="none"
+        stroke={profile.primaryColor}
+        strokeWidth="2"
+        strokeOpacity="0.85"
+      />
+      <polygon
+        points="100,182 171,59 29,59"
+        fill="none"
+        stroke={profile.secondaryColor}
+        strokeWidth="2"
+        strokeOpacity="0.85"
+      />
+
+      {/* Inner Astrolabe Ring */}
+      <circle
+        cx="100"
+        cy="100"
+        r="44"
+        fill="none"
+        stroke={profile.accentColor}
+        strokeWidth="2"
+        strokeDasharray="6 4"
+      />
+
+      {/* Cardinal Arcane Nodes */}
+      {[0, 60, 120, 180, 240, 300].map(deg => {
+        const rad = (deg * Math.PI) / 180;
+        const cx = 100 + Math.cos(rad) * 76;
+        const cy = 100 + Math.sin(rad) * 76;
+        return (
+          <g key={deg}>
+            <circle
+              cx={cx}
+              cy={cy}
+              r="4.5"
+              fill={profile.accentColor}
+              stroke={profile.primaryColor}
+              strokeWidth="2"
+            />
+          </g>
+        );
+      })}
+    </motion.svg>
+  );
+};
+
+export const VFXLayer: React.FC<VFXLayerProps> = ({
+  effect,
+  hpPercentage,
+  onEffectComplete
+}) => {
   const [activeAnim, setActiveAnim] = useState<VFXType>(null);
+  const [castKey, setCastKey] = useState(0);
+
+  const profile = useMemo(() => getVfxProfile(activeAnim || effect), [activeAnim, effect]);
+
+  // Deterministic particle seeds per cast so renders are smooth and jitter-free
+  const particles = useMemo<ParticleSeed[]>(() => {
+    return Array.from({ length: 22 }).map((_, i) => {
+      const angle = (i / 22) * Math.PI * 2 + (i % 3) * 0.2;
+      const distance = 70 + ((i * 37) % 160);
+      return {
+        id: i,
+        angle,
+        distance,
+        size: 5 + ((i * 13) % 10),
+        delay: (i % 6) * 0.035,
+        duration: 0.45 + (i % 5) * 0.08,
+        xOffset: ((i * 29) % 84) + 8,
+        yOffset: ((i * 43) % 76) + 12
+      };
+    });
+  }, [castKey]);
 
   useEffect(() => {
     if (effect) {
       setActiveAnim(effect);
-      const duration = 500;
+      setCastKey(prev => prev + 1);
+      const vfxProfile = getVfxProfile(effect);
       const timer = setTimeout(() => {
         setActiveAnim(null);
         onEffectComplete();
-      }, duration);
+      }, vfxProfile.durationMs);
       return () => clearTimeout(timer);
     }
   }, [effect, onEffectComplete]);
 
-  // --- PARTICLES HELPER ---
-  const Particles = ({ count, color, type = 'rise' }: { count: number, color: string, type?: 'rise' | 'fall' | 'explode' | 'converge' }) => (
-      <>
-        {Array.from({ length: count }).map((_, i) => {
-            const left = Math.random() * 100 + '%';
-            const size = Math.random() * 8 + 4 + 'px';
-            const delay = Math.random() * 0.5 + 's';
-            const dur = Math.random() * 1 + 0.5 + 's';
-            
-            let animClass = 'animate-float-up';
-            let style: any = { left, width: size, height: size, animationDelay: delay, animationDuration: dur };
-
-            if (type === 'fall') {
-                style = { ...style, top: Math.random() * 50 + '%', animationName: 'fall' }; 
-                animClass = 'animate-bounce'; 
-            }
-            if (type === 'explode') {
-                // Fix for transform conflict: Use Top/Left for positioning instead of translate so scale transform works
-                const angle = Math.random() * Math.PI * 2;
-                const dist = Math.random() * 150;
-                const tx = Math.cos(angle) * dist;
-                const ty = Math.sin(angle) * dist;
-                
-                style = { 
-                    left: `calc(50% + ${tx}px)`, 
-                    top: `calc(50% + ${ty}px)`,
-                    opacity: 0,
-                    animationDuration: '0.6s',
-                    animationDelay: i * 0.02 + 's'
-                };
-                // Use a simple fade out scale animation instead of shockwave which adds borders
-                animClass = 'animate-[ping_0.6s_ease-out_forwards]'; 
-            }
-            if (type === 'converge') {
-                style = {
-                    left: Math.random() * 100 + '%',
-                    top: Math.random() * 100 + '%',
-                };
-                animClass = 'animate-pulse';
-            }
-
-            return (
-                <div 
-                    key={i} 
-                    className={`absolute rounded-full ${color} ${animClass} opacity-70`}
-                    style={style}
-                />
-            );
-        })}
-      </>
-  );
-
-  // --- WEAPON SPECIFIC ---
-
-  const BloodSplash = () => {
-      return (
-        <div className="absolute inset-0 pointer-events-none flex items-end justify-center overflow-hidden z-[210]">
-            <style>
-                {`
-                @keyframes blood-surge {
-                    0% { transform: translateY(100%) scaleX(0.8); opacity: 0.6; }
-                    20% { transform: translateY(0%) scaleX(1.1); opacity: 1; }
-                    40% { transform: translateY(-5%) scaleX(1); }
-                    100% { transform: translateY(0%) scale(1.05); opacity: 0; }
-                }
-                `}
-            </style>
-            
-            {/* Screen Tint Impact */}
-            <div className="absolute inset-0 bg-red-900/30 mix-blend-multiply animate-[flash_0.3s_ease-out_forwards]"></div>
-
-            {/* Main Splash Image - No Particles, No Alt Text Artifacts */}
-            <img 
-                src="/assets/blood1.png" 
-                alt=""
-                className="w-full max-w-2xl object-contain origin-bottom animate-[blood-surge_1.2s_cubic-bezier(0.1,0.6,0.2,1)_forwards]"
-                style={{ 
-                    filter: 'drop-shadow(0 0 15px rgba(100,0,0,0.6))',
-                    marginBottom: '-5%' 
-                }}
-            />
-        </div>
-      );
-  };
-
-  const BowShot = () => (
-      <div className="absolute inset-0 pointer-events-none flex items-center justify-center overflow-hidden">
-          {/* Arrow */}
-          <div className="w-[100vw] h-1 bg-stone-300 shadow-[0_0_10px_white] absolute top-1/2 left-[-100vw] animate-[slideRight_0.3s_ease-out_forwards]" 
-               style={{ animationFillMode: 'forwards' }}>
-             <div className="absolute right-0 top-1/2 -translate-y-1/2 w-4 h-4 border-t-2 border-r-2 border-stone-300 rotate-45 transform"></div>
-          </div>
-          <div className="absolute w-[50px] h-[50px] border-4 border-white/50 rounded-full top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 animate-[shockwave_0.3s_ease-out_forwards] delay-200"></div>
-      </div>
-  );
-
-  const DaggerSlash = () => (
-      <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-          <div className="absolute w-[60%] h-1 bg-stone-200 rotate-45 shadow-[0_0_15px_white] animate-[flash_0.1s_ease-out_forwards] translate-x-10 -translate-y-10"></div>
-          <div className="absolute w-[60%] h-1 bg-stone-200 -rotate-45 shadow-[0_0_15px_white] animate-[flash_0.1s_ease-out_forwards] -translate-x-10 translate-y-10 delay-75"></div>
-      </div>
-  );
-
-  const GreatswordSwing = () => (
-      <div className="absolute inset-0 pointer-events-none flex items-center justify-center overflow-hidden">
-          <div className="w-[200%] h-[200%] border-t-[60px] border-white/90 rounded-[100%] shadow-[0_0_40px_white] absolute top-[20%] animate-[spin_0.6s_ease-out]"></div>
-          <div className="absolute inset-0 bg-white/10 mix-blend-overlay animate-[flash_0.4s_ease-out]"></div>
-      </div>
-  );
-
-  const HammerSmash = () => (
-      <div className="absolute inset-0 pointer-events-none flex items-center justify-center animate-shake">
-          <div className="w-[300px] h-[300px] bg-stone-500/40 rounded-full animate-[shockwave_0.5s_ease-out_forwards] border-[40px] border-stone-300 blur-sm"></div>
-          {/* Cracks */}
-          <div className="absolute inset-0 flex items-center justify-center">
-              <div className="w-1 h-[80%] bg-black/60 rotate-45 animate-[flash_0.2s_ease-out]"></div>
-              <div className="w-[80%] h-1 bg-black/60 -rotate-12 animate-[flash_0.2s_ease-out]"></div>
-          </div>
-      </div>
-  );
-
-  // --- PHYSICAL ---
-  
-  const Slash = () => (
-     <div className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden">
-         <div className="w-[150%] h-4 bg-white shadow-[0_0_20px_rgba(255,255,255,0.8)] -rotate-45 animate-[shockwave_0.2s_ease-out_forwards] origin-center translate-x-[-20%]"></div>
-     </div>
-  );
-
-  const Pierce = () => (
-     <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-         <div className="w-[200%] h-[2px] bg-white shadow-[0_0_30px_white] animate-[flash_0.2s_ease-out_forwards] origin-center scale-x-0 animate-[scaleX_0.2s_ease-out_forwards]"></div>
-         <div className="absolute w-[50px] h-[50px] bg-white rounded-full blur-xl animate-ping"></div>
-     </div>
-  );
-
-  const Blunt = () => (
-     <div className="absolute inset-0 flex items-center justify-center pointer-events-none animate-shake">
-         <div className="w-[250px] h-[250px] border-[30px] border-stone-400 rounded-full opacity-0 animate-[shockwave_0.4s_ease-out_forwards]"></div>
-     </div>
-  );
-
-  // --- ELEMENTAL ---
-
-  const Fire = () => (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-orange-600/60 to-transparent animate-pulse"></div>
-        <Particles count={30} color="bg-orange-400" type="rise" />
-        <div className="absolute inset-0 bg-orange-500/10 mix-blend-overlay"></div>
-    </div>
-  );
-
-  const Meteor = () => (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden flex items-center justify-center">
-        {/* Sky darkening */}
-        <div className="absolute inset-0 bg-red-950/40 mix-blend-multiply animate-[flash_1s_ease-out_forwards]"></div>
-        
-        {/* The Meteor */}
-        <div 
-            className="absolute w-40 h-40 bg-gradient-to-br from-yellow-100 via-orange-500 to-transparent rounded-full blur-sm shadow-[0_0_100px_orange]"
-            style={{ 
-                top: '-20%', 
-                right: '-20%',
-                animation: 'meteor-fall 0.6s cubic-bezier(0.25, 1, 0.5, 1) forwards'
-            }}
-        ></div>
-        <style>{`
-            @keyframes meteor-fall {
-                0% { transform: translate(0, 0) scale(1); opacity: 1; }
-                80% { transform: translate(-50vw, 50vh) scale(1.5); opacity: 1; }
-                100% { transform: translate(-60vw, 60vh) scale(2); opacity: 0; }
-            }
-        `}</style>
-
-        {/* Impact Flash (Delayed) */}
-        <div className="absolute inset-0 bg-orange-500/50 mix-blend-screen animate-[flash_0.3s_ease-out_0.5s_forwards] opacity-0"></div>
-        <div className="absolute inset-0 border-[50px] border-orange-500 rounded-full animate-[shockwave_0.5s_ease-out_0.5s_forwards] opacity-0"></div>
-    </div>
-  );
-
-  const DivineFire = () => (
-    <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-        <div className="w-[100px] h-[200vh] bg-yellow-100/50 blur-xl animate-[flash_0.8s_ease-out_forwards]"></div>
-        <div className="absolute inset-0 bg-white/30 mix-blend-overlay animate-pulse"></div>
-        <Particles count={20} color="bg-yellow-200" type="explode" />
-    </div>
-  );
-
-  const Ice = () => (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute inset-0 border-[40px] border-cyan-200/30 rounded-lg animate-[pulse_2s_infinite]"></div>
-        <div className="absolute inset-0 bg-cyan-900/20 mix-blend-overlay"></div>
-        {Array.from({length: 10}).map((_, i) => (
-            <div key={i} className="absolute text-cyan-200 text-4xl animate-bounce" style={{ left: Math.random()*80+10+'%', top: Math.random()*80+10+'%', animationDelay: i*0.1+'s' }}>❄</div>
-        ))}
-    </div>
-  );
-
-  const Blizzard = () => (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute inset-0 bg-blue-900/30 mix-blend-multiply animate-pulse"></div>
-        {Array.from({length: 40}).map((_, i) => (
-            <div key={i} className="absolute text-white text-2xl animate-spin" 
-                 style={{ 
-                     left: Math.random()*100+'%', 
-                     top: -20+'px', 
-                     animationName: 'fall-spin',
-                     animationDuration: (Math.random()*1 + 0.5)+'s',
-                     opacity: Math.random()
-                 }}>
-                 ❄
-            </div>
-        ))}
-        <style>{`
-            @keyframes fall-spin {
-                0% { transform: translateY(0) rotate(0deg); }
-                100% { transform: translateY(110vh) rotate(360deg); }
-            }
-        `}</style>
-    </div>
-  );
-
-  const FrostRay = () => (
-    <div className="absolute inset-0 pointer-events-none flex items-center justify-center overflow-hidden">
-        <div className="absolute w-[200vw] h-10 bg-cyan-200 shadow-[0_0_40px_cyan] rotate-[-45deg] origin-center animate-[flash_0.3s_ease-out_forwards]"></div>
-        <div className="absolute w-[200vw] h-4 bg-white rotate-[-45deg] origin-center animate-[flash_0.2s_ease-out_forwards]"></div>
-        <div className="absolute inset-0 bg-cyan-500/10 mix-blend-screen animate-pulse"></div>
-        <Particles count={30} color="bg-cyan-100" type="fall" />
-    </div>
-  );
-
-  const Lightning = () => (
-    <div className="absolute inset-0 pointer-events-none bg-white/20 animate-[flash_0.1s_ease-in-out_infinite]">
-        <div className="absolute top-0 left-1/2 w-8 h-full bg-blue-100 blur-md skew-x-12 animate-[flash_0.1s_infinite]"></div>
-        <div className="absolute top-0 left-1/2 w-2 h-full bg-white blur-sm skew-x-12 animate-[flash_0.1s_infinite]"></div>
-    </div>
-  );
-
-  const ChainLightning = () => (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute inset-0 bg-blue-900/30 mix-blend-overlay"></div>
-        {/* Branching bolts */}
-        <div className="absolute top-0 left-1/4 w-1 h-full bg-blue-200 rotate-12 blur-[1px] animate-[flash_0.2s_infinite]"></div>
-        <div className="absolute top-0 right-1/4 w-1 h-full bg-blue-200 -rotate-12 blur-[1px] animate-[flash_0.25s_infinite]"></div>
-        <div className="absolute top-1/2 left-0 w-full h-1 bg-white blur-[2px] rotate-45 animate-[flash_0.15s_infinite]"></div>
-    </div>
-  );
-
-  const ShockwaveAOE = () => (
-      <div className="absolute inset-0 pointer-events-none flex items-center justify-center overflow-hidden">
-          <div className="w-[10px] h-[10px] bg-white/50 rounded-full animate-[shockwave_0.6s_ease-out_infinite] border-[20px] border-blue-400 blur-sm"></div>
-          <div className="w-[10px] h-[10px] bg-white/50 rounded-full animate-[shockwave_0.6s_ease-out_0.2s_infinite] border-[20px] border-purple-400 blur-sm"></div>
-      </div>
-  );
-
-  const Poison = () => (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden">
-       <div className="absolute inset-0 bg-green-900/40 mix-blend-multiply animate-pulse"></div>
-       {Array.from({length: 20}).map((_, i) => (
-           <div key={i} className="absolute w-4 h-8 bg-green-500 rounded-full opacity-60 animate-[float-up_3s_infinite_reverse]" 
-                style={{ left: Math.random()*100+'%', top: -20+'px', animationDuration: Math.random()+1+'s' }}></div>
-       ))}
-    </div>
-  );
-
-  const Acid = () => (
-      <div className="absolute inset-0 pointer-events-none flex items-end justify-center">
-          <div className="w-full h-20 bg-green-400 blur-xl opacity-50 animate-pulse"></div>
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-green-500/30 to-transparent animate-pulse"></div>
-      </div>
-  );
-
-  // --- BIO / DARK ---
-
-  const Blood = () => (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute inset-0 bg-red-900/30 mix-blend-multiply"></div>
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 bg-red-600 rounded-full shadow-[0_0_100px_60px_rgba(220,38,38,0.8)] animate-[shockwave_0.5s_ease-out_forwards]"></div>
-    </div>
-  );
-
-  const BloodLance = () => (
-    <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-        <div className="h-[200vh] w-4 bg-red-700 shadow-[0_0_20px_red] rotate-45 animate-[flash_0.2s_ease-out_forwards]"></div>
-        <div className="absolute w-20 h-20 bg-red-600 rounded-full blur-xl animate-ping"></div>
-    </div>
-  );
-
-  const CrimsonPact = () => (
-    <div className="absolute inset-0 pointer-events-none flex items-center justify-center overflow-hidden">
-        <div className="w-[120%] h-[120%] border-[20px] border-red-900 rounded-full animate-[spin_4s_linear_infinite] opacity-60"></div>
-        <div className="w-[90%] h-[90%] border-[5px] border-red-500 rounded-full animate-[spin_2s_linear_infinite_reverse] opacity-80"></div>
-        <div className="absolute inset-0 bg-red-900/30 mix-blend-multiply animate-pulse"></div>
-        <Particles count={30} color="bg-red-500" type="converge" />
-        <div className="absolute text-red-500 text-6xl animate-bounce">🩸</div>
-    </div>
-  );
-
-  const Dark = () => (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden flex items-center justify-center">
-        <div className="w-[150%] h-[150%] bg-black/80 rounded-full animate-[shockwave_2s_ease-in_reverse] opacity-0"></div>
-        <div className="absolute inset-0 bg-purple-900/20 mix-blend-multiply"></div>
-        <Particles count={15} color="bg-purple-950" type="rise" />
-    </div>
-  );
-
-  const Hex = () => (
-      <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-          <div className="w-[80%] h-[80%] border-4 border-purple-500 rounded-full border-dashed animate-[spin_10s_linear_infinite] opacity-50"></div>
-          <div className="absolute w-[60%] h-[60%] border-4 border-purple-800 rounded-full border-dashed animate-[spin_5s_linear_infinite_reverse] opacity-50"></div>
-          <div className="text-6xl animate-pulse text-purple-400"><Skull size={100} /></div>
-      </div>
-  );
-
-  const Bane = () => (
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-          <div className="absolute inset-0 bg-gray-900/50 mix-blend-multiply"></div>
-          {Array.from({length: 10}).map((_, i) => (
-              <div key={i} className="absolute text-4xl text-purple-900 animate-bounce" style={{ left: Math.random()*80+10+'%', top: Math.random()*50+'%', animationDelay: i*0.2+'s' }}>
-                  ▼
-              </div>
-          ))}
-      </div>
-  );
-
-  // --- BUFFS & UTILITY ---
-
-  const Heal = () => (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute inset-0 bg-green-400/10 mix-blend-overlay animate-pulse"></div>
-        {Array.from({length: 15}).map((_, i) => (
-            <div key={i} className="absolute text-green-300 font-bold text-xl animate-float-up" 
-                 style={{ left: Math.random()*100+'%', bottom: 0, animationDelay: Math.random()+'s' }}>+</div>
-        ))}
-    </div>
-  );
-
-  const Buff = () => (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden flex items-end justify-center">
-        <div className="w-full h-[150%] bg-gradient-to-t from-yellow-500/20 to-transparent animate-[riseFade_1s_ease-out_forwards]"></div>
-        <Particles count={20} color="bg-yellow-300" type="rise" />
-    </div>
-  );
-
-  const Strength = () => (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden flex items-end justify-center">
-        <div className="absolute inset-0 bg-red-500/10 mix-blend-overlay"></div>
-        {Array.from({length: 10}).map((_, i) => (
-            <div key={i} className="absolute text-red-400 text-4xl font-black animate-float-up" style={{ left: Math.random()*100+'%', bottom: 0, animationDuration: '1s' }}>↑</div>
-        ))}
-    </div>
-  );
-
-  const Speed = () => (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute inset-0 bg-cyan-400/5 mix-blend-overlay"></div>
-        {Array.from({length: 5}).map((_, i) => (
-            <div key={i} className="absolute h-2 w-full bg-white/30 blur-sm animate-[flash_0.5s_infinite]" style={{ top: Math.random()*100+'%', animationDelay: i*0.1+'s' }}></div>
-        ))}
-    </div>
-  );
-
-  const Clairvoyance = () => (
-    <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-        <div className="w-10 h-10 border-2 border-blue-300 rounded-full animate-[shockwave_2s_ease-out_infinite]"></div>
-        <div className="w-10 h-10 border-2 border-blue-300 rounded-full animate-[shockwave_2s_ease-out_infinite]" style={{animationDelay: '0.5s'}}></div>
-        <div className="absolute text-blue-200 opacity-50">👁️</div>
-    </div>
-  );
-
-  const Invisibility = () => (
-    <div className="absolute inset-0 pointer-events-none backdrop-blur-sm transition-all duration-1000 animate-pulse bg-white/5">
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-white/10 to-transparent skew-y-12"></div>
-    </div>
-  );
-
-  const Teleport = () => (
-    <div className="absolute inset-0 pointer-events-none flex items-center justify-center overflow-hidden">
-        <div className="absolute inset-0 bg-cyan-500/10 mix-blend-screen animate-[flash_0.3s_ease-out]"></div>
-        <div className="absolute w-[2px] h-[200vh] bg-white shadow-[0_0_30px_cyan] animate-[scaleY_0.2s_ease-out_reverse]"></div>
-        <Particles count={25} color="bg-cyan-200" type="converge" />
-    </div>
-  );
-
-  // --- DEFENSE & CONTROL ---
-
-  const ShieldAnim = () => (
-    <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-        <div className="absolute w-[90%] h-[90%] border-4 border-yellow-400 rounded-full shadow-[0_0_30px_rgba(250,204,21,0.5)] animate-[shockwave_0.5s_ease-out_reverse]"></div>
-        <div className="absolute inset-0 bg-yellow-500/10 rounded-full"></div>
-    </div>
-  );
-
-  const MageArmor = () => (
-    <div className="absolute inset-0 pointer-events-none flex items-center justify-center overflow-hidden">
-        <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/hexellence.png')] opacity-20 animate-pulse"></div>
-        <div className="absolute w-[95%] h-[95%] border-2 border-blue-500/50 rounded-xl shadow-[inset_0_0_50px_rgba(59,130,246,0.3)]"></div>
-    </div>
-  );
-
-  const Entangle = () => (
-    <div className="absolute inset-0 pointer-events-none">
-        <div className="absolute bottom-0 left-0 w-32 h-32 border-r-8 border-t-8 border-green-700 rounded-tr-full bg-green-900/30 animate-[riseFade_0.5s_ease-out_forwards]"></div>
-        <div className="absolute bottom-0 right-0 w-32 h-32 border-l-8 border-t-8 border-green-700 rounded-tl-full bg-green-900/30 animate-[riseFade_0.5s_ease-out_forwards]"></div>
-    </div>
-  );
-
-  const Frenzy = () => (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden bg-red-500/10 mix-blend-overlay animate-shake">
-        <div className="absolute inset-0 shadow-[inset_0_0_50px_red] animate-pulse"></div>
-    </div>
-  );
-
-  const Slow = () => (
-    <div className="absolute inset-0 pointer-events-none bg-blue-900/30 mix-blend-multiply backdrop-blur-[2px]">
-        <div className="absolute inset-0 flex items-center justify-center">
-            <span className="text-6xl text-blue-200 opacity-50 animate-pulse">⏳</span>
-        </div>
-    </div>
-  );
-
-  const Blind = () => (
-    <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle,transparent_20%,black_100%)] animate-[pulse_3s_infinite]">
-        <div className="absolute inset-0 flex items-center justify-center">
-            <EyeOff size={100} className="text-stone-800 opacity-50" />
-        </div>
-    </div>
-  );
-
-  const Silence = () => (
-    <div className="absolute inset-0 pointer-events-none flex items-center justify-center bg-purple-900/20">
-        <MicOff size={120} className="text-purple-400 opacity-80 animate-ping" />
-        <div className="absolute inset-0 border-4 border-purple-500 rounded-full w-40 h-40 m-auto animate-spin border-t-transparent"></div>
-    </div>
-  );
-
-  const Miss = () => (
-    <div className="absolute inset-0 pointer-events-none flex items-center justify-center backdrop-blur-[1px]">
-        <div className="text-4xl font-black text-stone-400 uppercase tracking-widest animate-[float-up_0.8s_ease-out_forwards] drop-shadow-md border-2 border-stone-500/50 rounded-lg px-4 py-2 bg-black/40 rotate-[-10deg]">
-            MISS
-        </div>
-    </div>
-  );
-
-  // --- LOW HP ---
-  const lowHpOpacity = hpPercentage < 30 ? ((30 - hpPercentage) / 30) * 0.6 : 0;
+  const isCritical = hpPercentage <= 25 && hpPercentage > 0;
+  const isBloodied = hpPercentage <= 50 && hpPercentage > 25;
+  const durSec = profile.durationMs / 1000;
 
   return (
-    <>
-      <div 
-        className="fixed inset-0 z-[190] pointer-events-none transition-opacity duration-500 ease-in-out"
-        style={{ opacity: lowHpOpacity }}
-      >
-         <div className="absolute inset-0 shadow-[inset_0_0_150px_50px_rgba(100,0,0,0.8)] mix-blend-multiply animate-pulse"></div>
-      </div>
+    <div
+      className="fixed inset-0 pointer-events-none z-[75] overflow-hidden"
+      data-testid="vfx-layer"
+      data-active-vfx={activeAnim || 'none'}
+    >
+      {/* 1. PERSISTENT HEALTH VIGNETTE */}
+      <div
+        className={`absolute inset-0 transition-opacity duration-700 ${
+          isCritical ? 'opacity-90 animate-pulse' : isBloodied ? 'opacity-45' : 'opacity-0'
+        }`}
+        style={{
+          background:
+            'radial-gradient(circle, transparent 52%, rgba(127, 29, 29, 0.45) 82%, rgba(69, 10, 10, 0.85) 100%)'
+        }}
+      />
 
-      <div className="fixed inset-0 z-[200] pointer-events-none">
-         {activeAnim === 'miss' && <Miss />}
-         {activeAnim === 'slash' && <Slash />}
-         {activeAnim === 'pierce' && <Pierce />}
-         {activeAnim === 'blunt' && <Blunt />}
-         {activeAnim === 'force' && <div className="absolute inset-0 bg-white/30 animate-flash"></div>}
-         
-         {activeAnim === 'blood_splash' && <BloodSplash />}
-         {activeAnim === 'bow_shot' && <BowShot />}
-         {activeAnim === 'dagger_slash' && <DaggerSlash />}
-         {activeAnim === 'greatsword_swing' && <GreatswordSwing />}
-         {activeAnim === 'hammer_smash' && <HammerSmash />}
+      {/* 2. ACTIVE SPELL & COMBAT CHOREOGRAPHY */}
+      <AnimatePresence mode="wait">
+        {activeAnim && (
+          <motion.div
+            key={`${activeAnim}-${castKey}`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.12 }}
+            className="absolute inset-0 flex items-center justify-center"
+          >
+            {/* Atmospheric Screen-Space Elemental Flash */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: [0, 0.42, 0.18, 0] }}
+              transition={{ duration: durSec, ease: 'easeOut' }}
+              className="absolute inset-0"
+              style={{
+                background: `radial-gradient(circle at 50% 50%, ${profile.glowColor} 0%, transparent 68%)`
+              }}
+            />
 
-         {(activeAnim === 'fire' || activeAnim === 'scorch') && <Fire />}
-         {activeAnim === 'meteor' && <Meteor />}
-         {activeAnim === 'divine_fire' && <DivineFire />}
-         {(activeAnim === 'ice' || activeAnim === 'cold') && <Ice />}
-         {activeAnim === 'blizzard' && <Blizzard />}
-         {activeAnim === 'frost_ray' && <FrostRay />}
-         
-         {activeAnim === 'lightning' && <Lightning />}
-         {activeAnim === 'chain_lightning' && <ChainLightning />}
-         {activeAnim === 'shockwave_aoe' && <ShockwaveAOE />}
-         
-         {activeAnim === 'poison' && <Poison />}
-         {activeAnim === 'acid' && <Acid />}
-         
-         {activeAnim === 'blood' && <Blood />}
-         {activeAnim === 'blood_lance' && <BloodLance />}
-         {activeAnim === 'crimson_pact' && <CrimsonPact />}
-         {activeAnim === 'hemorrhage' && <div className="absolute inset-0 bg-red-500/20 animate-pulse"></div>}
+            {/* Spell School Invocation Header Banner */}
+            {profile.isSpell && (
+              <motion.div
+                initial={{ opacity: 0, y: -18, scale: 0.9 }}
+                animate={{ opacity: [0, 1, 1, 0], y: [-18, 0, 0, -10], scale: [0.9, 1, 1, 0.96] }}
+                transition={{ duration: durSec, times: [0, 0.18, 0.78, 1] }}
+                className="absolute top-14 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-stone-950/90 border shadow-2xl"
+                style={{
+                  borderColor: profile.primaryColor,
+                  boxShadow: `0 0 24px ${profile.glowColor}`
+                }}
+              >
+                <span
+                  className="w-2 h-2 rounded-full animate-ping"
+                  style={{ backgroundColor: profile.accentColor }}
+                />
+                <span
+                  className="text-[10px] font-black tracking-[0.25em] uppercase"
+                  style={{ color: profile.primaryColor }}
+                >
+                  {profile.school}
+                </span>
+                <span className="text-stone-600">•</span>
+                <span className="text-xs font-serif font-bold tracking-wider text-stone-100">
+                  {profile.label}
+                </span>
+              </motion.div>
+            )}
 
-         {(activeAnim === 'drain' || activeAnim === 'necrotic') && <Dark />}
-         {activeAnim === 'hex' && <Hex />}
-         {activeAnim === 'bane' && <Bane />}
-         
-         {(activeAnim === 'charm' || activeAnim === 'psychic') && <div className="absolute inset-0 bg-pink-500/20 mix-blend-overlay animate-pulse flex items-center justify-center text-6xl">💖</div>}
-         
-         {activeAnim === 'shield' && <ShieldAnim />}
-         {activeAnim === 'mage_armor' && <MageArmor />}
-         {activeAnim === 'entangle' && <Entangle />}
-         {activeAnim === 'stone' && <div className="absolute inset-0 bg-stone-600/30 border-[50px] border-stone-800 animate-pulse"></div>}
-         {activeAnim === 'frenzy' && <Frenzy />}
-         {activeAnim === 'blind' && <Blind />}
-         {activeAnim === 'silence' && <Silence />}
-         {activeAnim === 'slow' && <Slow />}
-         
-         {activeAnim === 'heal' && <Heal />}
-         {activeAnim === 'buff' && <Buff />}
-         {activeAnim === 'strength' && <Strength />}
-         {activeAnim === 'speed' && <Speed />}
-         {activeAnim === 'clairvoyance' && <Clairvoyance />}
-         {activeAnim === 'invisibility' && <Invisibility />}
-         {activeAnim === 'teleport' && <Teleport />}
-      </div>
-    </>
+            {/* Rotating Arcane Invocation Sigil Behind Spell Effects */}
+            {profile.isSpell && (
+              <div className="absolute inset-0 flex items-center justify-center">
+                <ArcaneSigil
+                  profile={profile}
+                  size={
+                    activeAnim === 'meteor' ||
+                    activeAnim === 'chain_lightning' ||
+                    activeAnim === 'blizzard'
+                      ? 390
+                      : 300
+                  }
+                />
+              </div>
+            )}
+
+            {/* =================================================================
+                PYROMANCY: FIRE / SCORCH / METEOR / DIVINE_FIRE
+               ================================================================= */}
+            {activeAnim === 'fire' && (
+              <div className="relative w-full h-full flex items-center justify-center">
+                {/* Streaking Fire Bolt Projectile -> Core Detonation */}
+                <motion.svg viewBox="0 0 800 500" className="w-full h-full max-w-5xl max-h-[600px]">
+                  <defs>
+                    <radialGradient id="fireball-grad" cx="50%" cy="50%" r="50%">
+                      <stop offset="0%" stopColor="#ffffff" />
+                      <stop offset="35%" stopColor="#fef08a" />
+                      <stop offset="70%" stopColor="#f97316" />
+                      <stop offset="100%" stopColor="#dc2626" stopOpacity="0" />
+                    </radialGradient>
+                  </defs>
+                  {/* Comet Trail */}
+                  <motion.path
+                    d="M 140 330 Q 280 240 400 250"
+                    fill="none"
+                    stroke="url(#fireball-grad)"
+                    strokeWidth="26"
+                    strokeLinecap="round"
+                    initial={{ pathLength: 0, opacity: 0 }}
+                    animate={{ pathLength: [0, 1, 1], opacity: [0, 1, 0] }}
+                    transition={{ duration: durSec * 0.55, ease: 'easeOut' }}
+                  />
+                  {/* Expanding Solar Fireball Core */}
+                  <motion.circle
+                    cx="400"
+                    cy="250"
+                    r="95"
+                    fill="url(#fireball-grad)"
+                    initial={{ scale: 0.1, opacity: 0 }}
+                    animate={{ scale: [0.1, 1.35, 1.75], opacity: [0, 1, 0] }}
+                    transition={{ duration: durSec * 0.85, delay: durSec * 0.12, ease: 'easeOut' }}
+                  />
+                  {/* Roaring Flame Crown Blades */}
+                  {[0, 45, 90, 135, 180, 225, 270, 315].map(deg => (
+                    <motion.path
+                      key={deg}
+                      d="M 400 250 Q 418 165 400 105 Q 382 165 400 250"
+                      fill="#fb923c"
+                      stroke="#fef08a"
+                      strokeWidth="2"
+                      style={{ transformOrigin: '400px 250px', rotate: `${deg}deg` }}
+                      initial={{ scaleY: 0.2, opacity: 0 }}
+                      animate={{ scaleY: [0.2, 1.35, 0.8], opacity: [0, 0.95, 0] }}
+                      transition={{ duration: durSec * 0.75, delay: durSec * 0.15 }}
+                    />
+                  ))}
+                  {/* Heat Shockwave Ring */}
+                  <motion.circle
+                    cx="400"
+                    cy="250"
+                    r="130"
+                    fill="none"
+                    stroke="#fef08a"
+                    strokeWidth="5"
+                    initial={{ scale: 0.2, opacity: 1 }}
+                    animate={{ scale: 1.7, opacity: 0 }}
+                    transition={{ duration: durSec * 0.8, delay: durSec * 0.15, ease: 'easeOut' }}
+                  />
+                </motion.svg>
+              </div>
+            )}
+
+            {activeAnim === 'scorch' && (
+              <motion.svg viewBox="0 0 800 500" className="w-full h-full max-w-5xl max-h-[600px]">
+                {/* Three Searing Plasma Lances */}
+                {[
+                  { d: 'M 150 320 Q 380 130 630 185', cy: 185, delay: 0 },
+                  { d: 'M 150 250 L 640 250', cy: 250, delay: 0.08 },
+                  { d: 'M 150 180 Q 380 370 630 315', cy: 315, delay: 0.16 }
+                ].map((beam, idx) => (
+                  <g key={idx}>
+                    {/* Outer Red/Orange Plasma Sheath */}
+                    <motion.path
+                      d={beam.d}
+                      fill="none"
+                      stroke="#ea580c"
+                      strokeWidth="18"
+                      strokeLinecap="round"
+                      style={{ filter: 'drop-shadow(0 0 16px #ef4444)' }}
+                      initial={{ pathLength: 0, opacity: 0 }}
+                      animate={{ pathLength: [0, 1, 1], opacity: [0, 1, 0] }}
+                      transition={{ duration: durSec * 0.72, delay: beam.delay, ease: 'easeOut' }}
+                    />
+                    {/* Inner White-Hot Core */}
+                    <motion.path
+                      d={beam.d}
+                      fill="none"
+                      stroke="#fef08a"
+                      strokeWidth="6"
+                      strokeLinecap="round"
+                      initial={{ pathLength: 0, opacity: 0 }}
+                      animate={{ pathLength: [0, 1, 1], opacity: [0, 1, 0] }}
+                      transition={{ duration: durSec * 0.72, delay: beam.delay, ease: 'easeOut' }}
+                    />
+                    {/* Target Impact Burst */}
+                    <motion.circle
+                      cx="635"
+                      cy={beam.cy}
+                      r="38"
+                      fill="#fb923c"
+                      stroke="#fef08a"
+                      strokeWidth="4"
+                      initial={{ scale: 0, opacity: 0 }}
+                      animate={{ scale: [0, 1.4, 1.8], opacity: [0, 1, 0] }}
+                      transition={{ duration: durSec * 0.55, delay: beam.delay + 0.1 }}
+                    />
+                  </g>
+                ))}
+              </motion.svg>
+            )}
+
+            {activeAnim === 'meteor' && (
+              <motion.svg viewBox="0 0 800 500" className="w-full h-full max-w-5xl max-h-[600px]">
+                <defs>
+                  <radialGradient id="meteor-core" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stopColor="#ffffff" />
+                    <stop offset="30%" stopColor="#fde047" />
+                    <stop offset="65%" stopColor="#ea580c" />
+                    <stop offset="100%" stopColor="#7f1d1d" stopOpacity="0" />
+                  </radialGradient>
+                </defs>
+
+                {/* Diagonally Falling Astral Meteor */}
+                <motion.g
+                  initial={{ x: -280, y: -240, scale: 0.5, opacity: 0 }}
+                  animate={{
+                    x: [-280, 0, 0],
+                    y: [-240, 0, 0],
+                    scale: [0.5, 1.15, 0.2],
+                    opacity: [0, 1, 0]
+                  }}
+                  transition={{ duration: durSec * 0.52, times: [0, 0.85, 1], ease: 'easeIn' }}
+                >
+                  {/* Wake Plume */}
+                  <path
+                    d="M 400 250 L 180 40 L 235 10 Z"
+                    fill="#f97316"
+                    fillOpacity="0.75"
+                  />
+                  {/* Molten Asteroid Body */}
+                  <circle cx="400" cy="250" r="52" fill="#7f1d1d" stroke="#fde047" strokeWidth="5" />
+                  <path
+                    d="M 370 235 L 415 265 M 385 275 L 425 225"
+                    stroke="#fef08a"
+                    strokeWidth="5"
+                    strokeLinecap="round"
+                  />
+                </motion.g>
+
+                {/* Cataclysmic Ground Impact & Tectonic Magma Rings */}
+                <motion.circle
+                  cx="400"
+                  cy="265"
+                  r="170"
+                  fill="url(#meteor-core)"
+                  initial={{ scale: 0, opacity: 0 }}
+                  animate={{ scale: [0, 1.45, 1.9], opacity: [0, 1, 0] }}
+                  transition={{ duration: durSec * 0.6, delay: durSec * 0.42, ease: 'easeOut' }}
+                />
+                <motion.ellipse
+                  cx="400"
+                  cy="290"
+                  rx="240"
+                  ry="75"
+                  fill="none"
+                  stroke="#fef08a"
+                  strokeWidth="7"
+                  initial={{ scale: 0.1, opacity: 0 }}
+                  animate={{ scale: [0.1, 1.3, 1.65], opacity: [0, 1, 0] }}
+                  transition={{ duration: durSec * 0.58, delay: durSec * 0.44, ease: 'easeOut' }}
+                />
+                <motion.ellipse
+                  cx="400"
+                  cy="290"
+                  rx="180"
+                  ry="55"
+                  fill="none"
+                  stroke="#ef4444"
+                  strokeWidth="5"
+                  strokeDasharray="18 10"
+                  initial={{ scale: 0.1, opacity: 0 }}
+                  animate={{ scale: [0.1, 1.5, 1.9], opacity: [0, 0.9, 0] }}
+                  transition={{ duration: durSec * 0.58, delay: durSec * 0.48, ease: 'easeOut' }}
+                />
+              </motion.svg>
+            )}
+
+            {activeAnim === 'divine_fire' && (
+              <motion.svg viewBox="0 0 800 500" className="w-full h-full max-w-5xl max-h-[600px]">
+                <defs>
+                  <linearGradient id="celestial-pillar" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#f97316" stopOpacity="0" />
+                    <stop offset="25%" stopColor="#facc15" stopOpacity="0.7" />
+                    <stop offset="50%" stopColor="#ffffff" stopOpacity="0.98" />
+                    <stop offset="75%" stopColor="#facc15" stopOpacity="0.7" />
+                    <stop offset="100%" stopColor="#f97316" stopOpacity="0" />
+                  </linearGradient>
+                </defs>
+                {/* Consecrated Solar Pillar */}
+                <motion.rect
+                  x="310"
+                  y="0"
+                  width="180"
+                  height="500"
+                  fill="url(#celestial-pillar)"
+                  initial={{ scaleX: 0.05, opacity: 0 }}
+                  animate={{ scaleX: [0.05, 1.2, 0.85, 0], opacity: [0, 1, 0.9, 0] }}
+                  transition={{ duration: durSec, ease: 'easeOut' }}
+                  style={{ transformOrigin: '400px 250px' }}
+                />
+                {/* Seraphic Halo Rings */}
+                {[160, 250, 340].map((cy, i) => (
+                  <motion.ellipse
+                    key={cy}
+                    cx="400"
+                    cy={cy}
+                    rx="135"
+                    ry="36"
+                    fill="none"
+                    stroke="#fef08a"
+                    strokeWidth="4"
+                    initial={{ scale: 0.3, opacity: 0 }}
+                    animate={{ scale: [0.3, 1.25, 1.5], opacity: [0, 1, 0] }}
+                    transition={{ duration: durSec * 0.75, delay: i * 0.08 }}
+                  />
+                ))}
+              </motion.svg>
+            )}
+
+            {/* =================================================================
+                CRYOMANCY: FROST_RAY / ICE / COLD / BLIZZARD
+               ================================================================= */}
+            {activeAnim === 'frost_ray' && (
+              <motion.svg viewBox="0 0 800 500" className="w-full h-full max-w-5xl max-h-[600px]">
+                {/* Emitter Hexagonal Lens */}
+                <motion.polygon
+                  points="160,210 195,230 195,270 160,290 125,270 125,230"
+                  fill="rgba(103, 232, 249, 0.28)"
+                  stroke="#67e8f9"
+                  strokeWidth="4"
+                  initial={{ scale: 0, rotate: -60, opacity: 0 }}
+                  animate={{ scale: [0, 1.25, 1.05], rotate: [-60, 30, 60], opacity: [0, 1, 0] }}
+                  transition={{ duration: durSec * 0.85 }}
+                  style={{ transformOrigin: '160px 250px' }}
+                />
+                {/* Subzero Outer Beam (using path so pathLength animates reliably) */}
+                <motion.path
+                  d="M 160 250 L 640 250"
+                  fill="none"
+                  stroke="#0ea5e9"
+                  strokeWidth="26"
+                  strokeLinecap="round"
+                  style={{ filter: 'drop-shadow(0 0 18px #38bdf8)' }}
+                  initial={{ pathLength: 0, opacity: 0 }}
+                  animate={{ pathLength: [0, 1, 1], opacity: [0, 0.95, 0] }}
+                  transition={{ duration: durSec * 0.78, ease: 'easeOut' }}
+                />
+                {/* Crystalline Core Beam */}
+                <motion.path
+                  d="M 160 250 L 640 250"
+                  fill="none"
+                  stroke="#ffffff"
+                  strokeWidth="9"
+                  strokeLinecap="round"
+                  initial={{ pathLength: 0, opacity: 0 }}
+                  animate={{ pathLength: [0, 1, 1], opacity: [0, 1, 0] }}
+                  transition={{ duration: durSec * 0.78, ease: 'easeOut' }}
+                />
+                {/* Shattering Ice Crystal Shards at Center & Impact Point */}
+                {[400, 640].map((cx, groupIdx) =>
+                  [0, 45, 90, 135, 180, 225, 270, 315].map(deg => (
+                    <motion.polygon
+                      key={`${cx}-${deg}`}
+                      points={`${cx},250 ${cx + 10},185 ${cx},158 ${cx - 10},185`}
+                      fill="#e0f2fe"
+                      stroke="#38bdf8"
+                      strokeWidth="2"
+                      style={{ transformOrigin: `${cx}px 250px`, rotate: `${deg}deg` }}
+                      initial={{ scale: 0, opacity: 0 }}
+                      animate={{ scale: [0, 1.25, 1.55], opacity: [0, 1, 0] }}
+                      transition={{
+                        duration: durSec * 0.68,
+                        delay: groupIdx * 0.08 + 0.06
+                      }}
+                    />
+                  ))
+                )}
+              </motion.svg>
+            )}
+
+            {(activeAnim === 'ice' || activeAnim === 'cold' || activeAnim === 'blizzard') && (
+              <motion.svg viewBox="0 0 800 500" className="w-full h-full max-w-5xl max-h-[600px]">
+                {/* Erupting Glacial Spires */}
+                {[
+                  { x: 310, h: 190, rot: -14, delay: 0 },
+                  { x: 400, h: 250, rot: 0, delay: 0.06 },
+                  { x: 490, h: 190, rot: 14, delay: 0.12 }
+                ].map((spire, idx) => (
+                  <motion.polygon
+                    key={idx}
+                    points={`${spire.x},380 ${spire.x - 38},380 ${spire.x},${380 - spire.h} ${spire.x + 38},380`}
+                    fill="rgba(186, 230, 253, 0.78)"
+                    stroke="#ffffff"
+                    strokeWidth="3"
+                    style={{
+                      transformOrigin: `${spire.x}px 380px`,
+                      rotate: `${spire.rot}deg`,
+                      filter: 'drop-shadow(0 0 18px #38bdf8)'
+                    }}
+                    initial={{ scaleY: 0, opacity: 0 }}
+                    animate={{ scaleY: [0, 1.15, 1], opacity: [0, 0.95, 0] }}
+                    transition={{ duration: durSec * 0.8, delay: spire.delay, ease: 'easeOut' }}
+                  />
+                ))}
+                {/* 6-Pointed Crystalline Snowflake Nova */}
+                {[0, 60, 120, 180, 240, 300].map(deg => (
+                  <motion.g
+                    key={deg}
+                    style={{ transformOrigin: '400px 250px', rotate: `${deg}deg` }}
+                    initial={{ scale: 0.2, opacity: 0 }}
+                    animate={{ scale: [0.2, 1.3, 1.6], opacity: [0, 1, 0] }}
+                    transition={{ duration: durSec * 0.85 }}
+                  >
+                    <line x1="400" y1="250" x2="400" y2="110" stroke="#e0f2fe" strokeWidth="4" />
+                    <line x1="400" y1="155" x2="380" y2="135" stroke="#7dd3fc" strokeWidth="3" />
+                    <line x1="400" y1="155" x2="420" y2="135" stroke="#7dd3fc" strokeWidth="3" />
+                  </motion.g>
+                ))}
+              </motion.svg>
+            )}
+
+            {/* =================================================================
+                ELECTROMANCY: LIGHTNING / CHAIN_LIGHTNING / SHOCKWAVE_AOE
+               ================================================================= */}
+            {(activeAnim === 'lightning' || activeAnim === 'chain_lightning') && (
+              <motion.svg viewBox="0 0 800 500" className="w-full h-full max-w-5xl max-h-[600px]">
+                {/* High-Voltage Sky-to-Ground Main Thunderbolt */}
+                <motion.path
+                  d="M 410 0 L 365 115 L 435 145 L 355 265 L 420 285 L 385 430"
+                  fill="none"
+                  stroke="#38bdf8"
+                  strokeWidth="18"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  style={{ filter: 'drop-shadow(0 0 24px #fde047)' }}
+                  initial={{ pathLength: 0, opacity: 0 }}
+                  animate={{ pathLength: [0, 1, 1], opacity: [0, 1, 0.2, 1, 0] }}
+                  transition={{ duration: durSec * 0.85 }}
+                />
+                <motion.path
+                  d="M 410 0 L 365 115 L 435 145 L 355 265 L 420 285 L 385 430"
+                  fill="none"
+                  stroke="#ffffff"
+                  strokeWidth="6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  initial={{ pathLength: 0, opacity: 0 }}
+                  animate={{ pathLength: [0, 1, 1], opacity: [0, 1, 0.3, 1, 0] }}
+                  transition={{ duration: durSec * 0.85 }}
+                />
+
+                {/* Chain Lightning Secondary Jumping Arcs */}
+                {activeAnim === 'chain_lightning' && (
+                  <>
+                    <motion.path
+                      d="M 355 265 L 265 220 L 210 290 L 135 255"
+                      fill="none"
+                      stroke="#fde047"
+                      strokeWidth="7"
+                      strokeLinecap="round"
+                      initial={{ pathLength: 0, opacity: 0 }}
+                      animate={{ pathLength: [0, 1], opacity: [0, 1, 0] }}
+                      transition={{ duration: durSec * 0.65, delay: 0.12 }}
+                    />
+                    <motion.path
+                      d="M 420 285 L 520 230 L 585 295 L 675 245"
+                      fill="none"
+                      stroke="#fde047"
+                      strokeWidth="7"
+                      strokeLinecap="round"
+                      initial={{ pathLength: 0, opacity: 0 }}
+                      animate={{ pathLength: [0, 1], opacity: [0, 1, 0] }}
+                      transition={{ duration: durSec * 0.65, delay: 0.18 }}
+                    />
+                    {[
+                      { cx: 135, cy: 255 },
+                      { cx: 385, cy: 320 },
+                      { cx: 675, cy: 245 }
+                    ].map((node, idx) => (
+                      <motion.circle
+                        key={idx}
+                        cx={node.cx}
+                        cy={node.cy}
+                        r="34"
+                        fill="none"
+                        stroke="#fde047"
+                        strokeWidth="4"
+                        initial={{ scale: 0.2, opacity: 0 }}
+                        animate={{ scale: [0.2, 1.5, 1.9], opacity: [0, 1, 0] }}
+                        transition={{ duration: durSec * 0.55, delay: 0.15 + idx * 0.08 }}
+                      />
+                    ))}
+                  </>
+                )}
+
+                {/* Plasma Impact Crater Ring */}
+                <motion.ellipse
+                  cx="385"
+                  cy="410"
+                  rx="150"
+                  ry="42"
+                  fill="none"
+                  stroke="#fde047"
+                  strokeWidth="5"
+                  initial={{ scale: 0.2, opacity: 0 }}
+                  animate={{ scale: [0.2, 1.4, 1.8], opacity: [0, 1, 0] }}
+                  transition={{ duration: durSec * 0.7, delay: 0.1 }}
+                />
+              </motion.svg>
+            )}
+
+            {/* =================================================================
+                ARCANE & FORCE: FORCE (MAGIC MISSILE) / MAGE_ARMOR / TELEPORT / ETC
+               ================================================================= */}
+            {activeAnim === 'force' && (
+              <motion.svg viewBox="0 0 800 500" className="w-full h-full max-w-5xl max-h-[600px]">
+                {/* 4 Curving Magic Missile Astral Darts Converging on Target */}
+                {[
+                  { d: 'M 110 260 Q 280 70 520 240', delay: 0 },
+                  { d: 'M 110 260 Q 280 430 520 260', delay: 0.07 },
+                  { d: 'M 110 260 Q 320 150 520 250', delay: 0.14 },
+                  { d: 'M 110 260 Q 320 350 520 250', delay: 0.21 }
+                ].map((missile, idx) => (
+                  <g key={idx}>
+                    <motion.path
+                      d={missile.d}
+                      fill="none"
+                      stroke="#d946ef"
+                      strokeWidth="12"
+                      strokeLinecap="round"
+                      style={{ filter: 'drop-shadow(0 0 14px #c084fc)' }}
+                      initial={{ pathLength: 0, opacity: 0 }}
+                      animate={{ pathLength: [0, 1], opacity: [0, 1, 0] }}
+                      transition={{ duration: durSec * 0.62, delay: missile.delay, ease: 'easeOut' }}
+                    />
+                    <motion.path
+                      d={missile.d}
+                      fill="none"
+                      stroke="#ffffff"
+                      strokeWidth="4"
+                      strokeLinecap="round"
+                      initial={{ pathLength: 0, opacity: 0 }}
+                      animate={{ pathLength: [0, 1], opacity: [0, 1, 0] }}
+                      transition={{ duration: durSec * 0.62, delay: missile.delay, ease: 'easeOut' }}
+                    />
+                  </g>
+                ))}
+                {/* Astral Starburst Detonation at Convergence Point */}
+                <motion.polygon
+                  points="520,155 542,228 615,250 542,272 520,345 498,272 425,250 498,228"
+                  fill="#fae8ff"
+                  stroke="#d946ef"
+                  strokeWidth="4"
+                  style={{ transformOrigin: '520px 250px' }}
+                  initial={{ scale: 0, rotate: 0, opacity: 0 }}
+                  animate={{ scale: [0, 1.35, 1.75], rotate: [0, 45, 90], opacity: [0, 1, 0] }}
+                  transition={{ duration: durSec * 0.58, delay: durSec * 0.28 }}
+                />
+              </motion.svg>
+            )}
+
+            {(activeAnim === 'mage_armor' || activeAnim === 'shield' || activeAnim === 'stone') && (
+              <motion.svg viewBox="0 0 800 500" className="w-full h-full max-w-5xl max-h-[600px]">
+                {/* Interlocking Hexagonal / Heraldic Ward Matrix */}
+                {[
+                  { cx: 400, cy: 250, r: 95, delay: 0 },
+                  { cx: 400, cy: 165, r: 52, delay: 0.06 },
+                  { cx: 325, cy: 295, r: 52, delay: 0.12 },
+                  { cx: 475, cy: 295, r: 52, delay: 0.18 }
+                ].map((hex, i) => (
+                  <motion.polygon
+                    key={i}
+                    points={`${hex.cx},${hex.cy - hex.r} ${hex.cx + hex.r * 0.86},${hex.cy - hex.r * 0.5} ${hex.cx + hex.r * 0.86},${hex.cy + hex.r * 0.5} ${hex.cx},${hex.cy + hex.r} ${hex.cx - hex.r * 0.86},${hex.cy + hex.r * 0.5} ${hex.cx - hex.r * 0.86},${hex.cy - hex.r * 0.5}`}
+                    fill={profile.glowColor}
+                    stroke={profile.primaryColor}
+                    strokeWidth="4"
+                    style={{ transformOrigin: `${hex.cx}px ${hex.cy}px` }}
+                    initial={{ scale: 0.2, opacity: 0 }}
+                    animate={{ scale: [0.2, 1.1, 1], opacity: [0, 0.9, 0] }}
+                    transition={{ duration: durSec * 0.82, delay: hex.delay }}
+                  />
+                ))}
+              </motion.svg>
+            )}
+
+            {/* =================================================================
+                HOLY & RESTORATION: HEAL / BUFF
+               ================================================================= */}
+            {(activeAnim === 'heal' || activeAnim === 'buff') && (
+              <motion.svg viewBox="0 0 800 500" className="w-full h-full max-w-5xl max-h-[600px]">
+                <defs>
+                  <linearGradient id="sanctuary-beam" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor={profile.primaryColor} stopOpacity="0" />
+                    <stop offset="50%" stopColor={profile.primaryColor} stopOpacity="0.55" />
+                    <stop offset="100%" stopColor={profile.primaryColor} stopOpacity="0" />
+                  </linearGradient>
+                </defs>
+                {/* Sanctuary Cathedral Beam */}
+                <motion.rect
+                  x="290"
+                  y="0"
+                  width="220"
+                  height="500"
+                  fill="url(#sanctuary-beam)"
+                  initial={{ opacity: 0, scaleX: 0.3 }}
+                  animate={{ opacity: [0, 0.95, 0], scaleX: [0.3, 1.15, 1.4] }}
+                  transition={{ duration: durSec }}
+                  style={{ transformOrigin: '400px 250px' }}
+                />
+                {/* Ascending Vitality Crosses / Chevrons */}
+                {[0, 1, 2, 3, 4].map(i => {
+                  const x = 310 + i * 45;
+                  return (
+                    <motion.g
+                      key={i}
+                      initial={{ y: 90, opacity: 0, scale: 0.6 }}
+                      animate={{ y: -110, opacity: [0, 1, 0], scale: [0.6, 1.15, 0.9] }}
+                      transition={{ duration: durSec * 0.78, delay: i * 0.07, ease: 'easeOut' }}
+                    >
+                      {activeAnim === 'heal' ? (
+                        <path
+                          d={`M ${x} 230 L ${x} 270 M ${x - 20} 250 L ${x + 20} 250`}
+                          stroke="#bbf7d0"
+                          strokeWidth="7"
+                          strokeLinecap="round"
+                        />
+                      ) : (
+                        <path
+                          d={`M ${x - 22} 265 L ${x} 240 L ${x + 22} 265`}
+                          fill="none"
+                          stroke="#fef08a"
+                          strokeWidth="7"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      )}
+                    </motion.g>
+                  );
+                })}
+              </motion.svg>
+            )}
+
+            {/* =================================================================
+                HEMOMANCY & SHADOW: BLOOD_LANCE / DRAIN / HEX / NECROTIC / CRIMSON_PACT
+               ================================================================= */}
+            {(activeAnim === 'blood_lance' ||
+              activeAnim === 'blood' ||
+              activeAnim === 'hemorrhage' ||
+              activeAnim === 'crimson_pact') && (
+              <motion.svg viewBox="0 0 800 500" className="w-full h-full max-w-5xl max-h-[600px]">
+                {/* Impaling Crimson Spear */}
+                <motion.g
+                  initial={{ x: -260, opacity: 0 }}
+                  animate={{ x: [-260, 40, 95], opacity: [0, 1, 0] }}
+                  transition={{ duration: durSec * 0.78, ease: 'easeOut' }}
+                >
+                  <polygon
+                    points="120,250 480,232 540,220 640,250 540,280 480,268"
+                    fill="#dc2626"
+                    stroke="#fca5a5"
+                    strokeWidth="3"
+                    style={{ filter: 'drop-shadow(0 0 20px #ef4444)' }}
+                  />
+                </motion.g>
+                {/* Sanguine Burst Rings */}
+                {[360, 520].map((cx, i) => (
+                  <motion.ellipse
+                    key={cx}
+                    cx={cx}
+                    cy="250"
+                    rx="38"
+                    ry="95"
+                    fill="none"
+                    stroke="#ef4444"
+                    strokeWidth="5"
+                    initial={{ scale: 0.2, opacity: 0 }}
+                    animate={{ scale: [0.2, 1.35, 1.75], opacity: [0, 1, 0] }}
+                    transition={{ duration: durSec * 0.65, delay: 0.1 + i * 0.1 }}
+                  />
+                ))}
+              </motion.svg>
+            )}
+
+            {(activeAnim === 'drain' ||
+              activeAnim === 'necrotic' ||
+              activeAnim === 'hex' ||
+              activeAnim === 'bane' ||
+              activeAnim === 'psychic' ||
+              activeAnim === 'charm' ||
+              activeAnim === 'slow' ||
+              activeAnim === 'silence' ||
+              activeAnim === 'blind' ||
+              activeAnim === 'teleport' ||
+              activeAnim === 'clairvoyance' ||
+              activeAnim === 'invisibility') && (
+              <motion.svg viewBox="0 0 800 500" className="w-full h-full max-w-5xl max-h-[600px]">
+                {/* Siphoning / Eldritch Spiral Waves */}
+                <motion.path
+                  d="M 580 250 C 460 120, 320 380, 180 250"
+                  fill="none"
+                  stroke={profile.primaryColor}
+                  strokeWidth="8"
+                  strokeDasharray="16 10"
+                  initial={{ pathLength: 0, opacity: 0 }}
+                  animate={{ pathLength: [0, 1], opacity: [0, 1, 0] }}
+                  transition={{ duration: durSec * 0.8 }}
+                />
+                <motion.path
+                  d="M 580 250 C 460 380, 320 120, 180 250"
+                  fill="none"
+                  stroke={profile.secondaryColor}
+                  strokeWidth="8"
+                  strokeDasharray="16 10"
+                  initial={{ pathLength: 0, opacity: 0 }}
+                  animate={{ pathLength: [0, 1], opacity: [0, 1, 0] }}
+                  transition={{ duration: durSec * 0.8, delay: 0.08 }}
+                />
+                {/* Central Occult Eye / Resonance Core */}
+                <motion.circle
+                  cx="400"
+                  cy="250"
+                  r="64"
+                  fill="none"
+                  stroke={profile.accentColor}
+                  strokeWidth="4"
+                  initial={{ scale: 0.2, opacity: 0 }}
+                  animate={{ scale: [0.2, 1.35, 1.75], opacity: [0, 1, 0] }}
+                  transition={{ duration: durSec * 0.78 }}
+                />
+              </motion.svg>
+            )}
+
+            {/* =================================================================
+                NATURE: ENTANGLE / POISON / ACID
+               ================================================================= */}
+            {(activeAnim === 'entangle' || activeAnim === 'poison' || activeAnim === 'acid') && (
+              <motion.svg viewBox="0 0 800 500" className="w-full h-full max-w-5xl max-h-[600px]">
+                {/* Coiling Sylvan Briar Vines / Caustic Tendrils */}
+                {[280, 360, 440, 520].map((x, idx) => (
+                  <motion.path
+                    key={x}
+                    d={`M ${x} 480 Q ${x - 45} 340 ${x + 25} 240 T ${x - 15} 95`}
+                    fill="none"
+                    stroke={profile.primaryColor}
+                    strokeWidth="12"
+                    strokeLinecap="round"
+                    initial={{ pathLength: 0, opacity: 0 }}
+                    animate={{ pathLength: [0, 1, 1], opacity: [0, 0.95, 0] }}
+                    transition={{ duration: durSec * 0.82, delay: idx * 0.06 }}
+                  />
+                ))}
+              </motion.svg>
+            )}
+
+            {/* =================================================================
+                MARTIAL WEAPON & PHYSICAL CHOREOGRAPHY
+               ================================================================= */}
+            {!profile.isSpell && activeAnim !== 'miss' && (
+              <motion.svg viewBox="0 0 800 500" className="w-full h-full max-w-5xl max-h-[600px]">
+                {/* Crescent Steel Slash Arc */}
+                <motion.path
+                  d="M 220 390 Q 400 180 590 110"
+                  fill="none"
+                  stroke={profile.primaryColor}
+                  strokeWidth="18"
+                  strokeLinecap="round"
+                  style={{ filter: `drop-shadow(0 0 16px ${profile.secondaryColor})` }}
+                  initial={{ pathLength: 0, opacity: 0 }}
+                  animate={{ pathLength: [0, 1, 1], opacity: [0, 1, 0] }}
+                  transition={{ duration: durSec * 0.72, ease: 'easeOut' }}
+                />
+                {(activeAnim === 'dagger_slash' ||
+                  activeAnim === 'frenzy' ||
+                  activeAnim === 'greatsword_swing') && (
+                  <motion.path
+                    d="M 220 110 Q 400 300 590 390"
+                    fill="none"
+                    stroke={profile.accentColor}
+                    strokeWidth="14"
+                    strokeLinecap="round"
+                    initial={{ pathLength: 0, opacity: 0 }}
+                    animate={{ pathLength: [0, 1, 1], opacity: [0, 1, 0] }}
+                    transition={{ duration: durSec * 0.72, delay: 0.08, ease: 'easeOut' }}
+                  />
+                )}
+              </motion.svg>
+            )}
+
+            {/* =================================================================
+                ELEMENTAL & ARCANE BURST PARTICLES (ALL EFFECTS)
+               ================================================================= */}
+            <div className="absolute inset-0 flex items-center justify-center">
+              {particles.map(p => {
+                const tx = Math.cos(p.angle) * p.distance;
+                const ty = Math.sin(p.angle) * p.distance;
+                return (
+                  <motion.div
+                    key={p.id}
+                    initial={{ x: 0, y: 0, scale: 0, opacity: 0 }}
+                    animate={{
+                      x: [0, tx],
+                      y: [0, ty],
+                      scale: [0, 1.35, 0],
+                      opacity: [0, 1, 0]
+                    }}
+                    transition={{
+                      duration: p.duration,
+                      delay: p.delay,
+                      ease: 'easeOut'
+                    }}
+                    className="absolute rounded-full"
+                    style={{
+                      width: p.size,
+                      height: p.size,
+                      backgroundColor: p.id % 2 === 0 ? profile.accentColor : profile.primaryColor,
+                      boxShadow: `0 0 12px ${profile.primaryColor}`
+                    }}
+                  />
+                );
+              })}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 };

@@ -16,18 +16,30 @@ export const MOB_TEMPLATES: Record<string, Agent> = {
       name: 'Goblin Raider',
       class: 'Scavenger',
       level: 1,
-      hp: 16, maxHp: 16,
+      hp: 14, maxHp: 14,
       mana: 0, maxMana: 0,
       stamina: 8, maxStamina: 8,
-      concentration: 2, maxConcentration: 2,
+      concentration: 1, maxConcentration: 1,
       ac: 11,
       xp: 45, maxXp: 100,
-      str: 10, dex: 14, con: 10, int: 8, wis: 8, cha: 6
+      str: 9, dex: 12, con: 10, int: 8, wis: 8, cha: 6
     },
     inventory: [
-      { itemId: 'goblin_ear', quantity: 1 },
-      { itemId: 'potion_heal_minor', quantity: 1 }
+      { itemId: 'goblin_ear', quantity: 1 }
     ],
+    lootTable: [
+      { itemId: 'goblin_ear', dropChance: 100, minQuantity: 1, maxQuantity: 2 },
+      { itemId: 'potion_heal_minor', dropChance: 40, minQuantity: 1, maxQuantity: 1 },
+      { itemId: 'dagger', dropChance: 20, minQuantity: 1, maxQuantity: 1 }
+    ],
+    behaviorProfile: {
+      aggression: 'AMBUSH',
+      combatTactic: 'EXECUTIONER',
+      fleeThresholdPct: 25,
+      preferWeakestTarget: true,
+      preferSpellcasting: false,
+      loreNotes: 'Cowardly scavengers that ambush lone travelers along the crossroads and target wounded prey.'
+    },
     equipment: { mainHand: 'dagger' },
     activeBuffs: [],
     knownSpells: [],
@@ -52,18 +64,29 @@ export const MOB_TEMPLATES: Record<string, Agent> = {
       name: 'Dire Timber Wolf',
       class: 'Beast',
       level: 1,
-      hp: 18, maxHp: 18,
+      hp: 16, maxHp: 16,
       mana: 0, maxMana: 0,
       stamina: 10, maxStamina: 10,
-      concentration: 2, maxConcentration: 2,
+      concentration: 1, maxConcentration: 1,
       ac: 12,
       xp: 50, maxXp: 100,
-      str: 13, dex: 15, con: 12, int: 4, wis: 12, cha: 6
+      str: 11, dex: 13, con: 11, int: 4, wis: 10, cha: 6
     },
     inventory: [
-      { itemId: 'wolf_pelt', quantity: 1 },
-      { itemId: 'monster_viscera', quantity: 1 }
+      { itemId: 'wolf_pelt', quantity: 1 }
     ],
+    lootTable: [
+      { itemId: 'wolf_pelt', dropChance: 90, minQuantity: 1, maxQuantity: 2 },
+      { itemId: 'monster_viscera', dropChance: 60, minQuantity: 1, maxQuantity: 2 }
+    ],
+    behaviorProfile: {
+      aggression: 'TERRITORIAL',
+      combatTactic: 'MELEE_RUSH',
+      fleeThresholdPct: 15,
+      preferWeakestTarget: true,
+      preferSpellcasting: false,
+      loreNotes: 'Fiercely territorial pack hunters of the Whispering Woods that lunge relentlessly at intruders.'
+    },
     equipment: {},
     activeBuffs: [],
     knownSpells: [],
@@ -88,19 +111,31 @@ export const MOB_TEMPLATES: Record<string, Agent> = {
       name: 'Highway Cutthroat',
       class: 'Rogue',
       level: 2,
-      hp: 22, maxHp: 22,
+      hp: 20, maxHp: 20,
       mana: 0, maxMana: 0,
       stamina: 10, maxStamina: 10,
-      concentration: 2, maxConcentration: 2,
+      concentration: 1, maxConcentration: 1,
       ac: 12,
       xp: 65, maxXp: 100,
-      str: 12, dex: 15, con: 12, int: 10, wis: 10, cha: 10
+      str: 11, dex: 13, con: 12, int: 10, wis: 10, cha: 10
     },
     inventory: [
-      { itemId: 'bandit_insignia', quantity: 1 },
-      { itemId: 'potion_heal_minor', quantity: 1 }
+      { itemId: 'bandit_insignia', quantity: 1 }
     ],
-    equipment: { mainHand: 'rusty_sword', body: 'leather_armor' },
+    lootTable: [
+      { itemId: 'bandit_insignia', dropChance: 85, minQuantity: 1, maxQuantity: 1 },
+      { itemId: 'potion_heal_minor', dropChance: 50, minQuantity: 1, maxQuantity: 2 },
+      { itemId: 'distilled_alcohol', dropChance: 30, minQuantity: 1, maxQuantity: 1 }
+    ],
+    behaviorProfile: {
+      aggression: 'AMBUSH',
+      combatTactic: 'DEBUFFER',
+      fleeThresholdPct: 20,
+      preferWeakestTarget: true,
+      preferSpellcasting: false,
+      loreNotes: 'Outlaws who blind and debilitate travelers with dirty strikes before relieving them of their coin.'
+    },
+    equipment: { mainHand: 'dagger', body: 'leather_armor' },
     activeBuffs: [],
     knownSpells: [],
     knownAbilities: ['quick_slash', 'dirty_strike'],
@@ -124,23 +159,35 @@ export const MOB_TEMPLATES: Record<string, Agent> = {
       name: 'Iron-Tusk Raider',
       class: 'Berserker',
       level: 3,
-      hp: 30, maxHp: 30,
+      hp: 28, maxHp: 28,
       mana: 0, maxMana: 0,
       stamina: 12, maxStamina: 12,
-      concentration: 2, maxConcentration: 2,
+      concentration: 1, maxConcentration: 1,
       ac: 13,
       xp: 85, maxXp: 100,
-      str: 16, dex: 11, con: 15, int: 7, wis: 9, cha: 8
+      str: 14, dex: 11, con: 13, int: 7, wis: 9, cha: 8
     },
     inventory: [
-      { itemId: 'orc_tusk', quantity: 1 },
-      { itemId: 'iron_ingot', quantity: 1 }
+      { itemId: 'orc_tusk', quantity: 1 }
     ],
+    lootTable: [
+      { itemId: 'orc_tusk', dropChance: 95, minQuantity: 1, maxQuantity: 2 },
+      { itemId: 'iron_ingot', dropChance: 55, minQuantity: 1, maxQuantity: 2 },
+      { itemId: 'potion_heal', dropChance: 25, minQuantity: 1, maxQuantity: 1 }
+    ],
+    behaviorProfile: {
+      aggression: 'BERSERK',
+      combatTactic: 'MELEE_RUSH',
+      fleeThresholdPct: 0,
+      preferWeakestTarget: false,
+      preferSpellcasting: false,
+      loreNotes: 'Relentless mountain berserkers who never retreat and crush armor with heavy warhammer blows.'
+    },
     equipment: { mainHand: 'warhammer', body: 'leather_armor' },
     activeBuffs: [],
     knownSpells: [],
     knownAbilities: ['heavy_blow'],
-    resistances: ['physical'],
+    resistances: ['bludgeoning'],
     weaknesses: ['psychic'],
     factions: ['HORDE'],
     relationships: [],
@@ -160,18 +207,30 @@ export const MOB_TEMPLATES: Record<string, Agent> = {
       name: 'Restless Specter',
       class: 'Wraith',
       level: 3,
-      hp: 24, maxHp: 24,
+      hp: 22, maxHp: 22,
       mana: 20, maxMana: 20,
       stamina: 8, maxStamina: 8,
-      concentration: 2, maxConcentration: 2,
+      concentration: 1, maxConcentration: 1,
       ac: 13,
       xp: 80, maxXp: 100,
-      str: 8, dex: 15, con: 10, int: 14, wis: 14, cha: 12
+      str: 8, dex: 13, con: 10, int: 12, wis: 12, cha: 12
     },
     inventory: [
-      { itemId: 'ectoplasm_residue', quantity: 1 },
-      { itemId: 'mana_crystal', quantity: 1 }
+      { itemId: 'ectoplasm_residue', quantity: 1 }
     ],
+    lootTable: [
+      { itemId: 'ectoplasm_residue', dropChance: 90, minQuantity: 1, maxQuantity: 2 },
+      { itemId: 'mana_crystal', dropChance: 45, minQuantity: 1, maxQuantity: 1 },
+      { itemId: 'lich_dust', dropChance: 20, minQuantity: 1, maxQuantity: 1 }
+    ],
+    behaviorProfile: {
+      aggression: 'AGGRESSIVE',
+      combatTactic: 'SPELLCASTER',
+      fleeThresholdPct: 10,
+      preferWeakestTarget: false,
+      preferSpellcasting: true,
+      loreNotes: 'Ethereal wraiths bound to Silverlake that channel freezing necrotic magic from afar.'
+    },
     equipment: {},
     activeBuffs: [],
     knownSpells: [SPELLS.RAY_OF_FROST],
@@ -196,18 +255,30 @@ export const MOB_TEMPLATES: Record<string, Agent> = {
       name: 'Blight Crawler',
       class: 'Aberration',
       level: 3,
-      hp: 28, maxHp: 28,
+      hp: 26, maxHp: 26,
       mana: 10, maxMana: 10,
       stamina: 12, maxStamina: 12,
-      concentration: 2, maxConcentration: 2,
+      concentration: 1, maxConcentration: 1,
       ac: 13,
       xp: 90, maxXp: 100,
-      str: 14, dex: 14, con: 14, int: 6, wis: 10, cha: 4
+      str: 12, dex: 13, con: 13, int: 6, wis: 10, cha: 4
     },
     inventory: [
-      { itemId: 'viper_gland', quantity: 1 },
-      { itemId: 'crystalline_dust', quantity: 1 }
+      { itemId: 'viper_gland', quantity: 1 }
     ],
+    lootTable: [
+      { itemId: 'viper_gland', dropChance: 85, minQuantity: 1, maxQuantity: 2 },
+      { itemId: 'crystalline_dust', dropChance: 60, minQuantity: 1, maxQuantity: 2 },
+      { itemId: 'troll_blood', dropChance: 30, minQuantity: 1, maxQuantity: 1 }
+    ],
+    behaviorProfile: {
+      aggression: 'AGGRESSIVE',
+      combatTactic: 'DEBUFFER',
+      fleeThresholdPct: 0,
+      preferWeakestTarget: true,
+      preferSpellcasting: false,
+      loreNotes: 'Chitinous horrors spawned near the Blight Gate that inject debilitating venom into their victims.'
+    },
     equipment: {},
     activeBuffs: [],
     knownSpells: [],

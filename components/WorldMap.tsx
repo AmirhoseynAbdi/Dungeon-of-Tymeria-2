@@ -30,47 +30,50 @@ export const WorldMap: React.FC<WorldMapProps> = ({
   const nodeList: WorldNode[] = Object.values(nodes);
 
   return (
-    <div className="relative w-full aspect-square bg-gray-900 rounded-lg overflow-hidden border-2 border-rpg-gold shadow-2xl">
+    <div className="relative w-full aspect-square bg-[#111316] rounded-xl overflow-hidden border border-white/12 shadow-xl">
       {/* Background Map Image */}
-      <img 
-        src={assetService.getWorldMapUrl()} 
-        alt="World Map" 
-        className="absolute inset-0 w-full h-full object-cover opacity-50 grayscale hover:grayscale-0 transition-all duration-1000"
+      <img
+        src={assetService.getWorldMapUrl()}
+        alt="World Map"
+        className="absolute inset-0 w-full h-full object-cover opacity-40 grayscale"
       />
-      
+
       {/* Grid Overlay */}
-      <div className="absolute inset-0" 
-           style={{ 
-             backgroundImage: 'linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px)', 
-             backgroundSize: '20px 20px' 
-           }}>
-      </div>
+      <div
+        className="absolute inset-0"
+        style={{
+          backgroundImage:
+            'linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px)',
+          backgroundSize: '24px 24px',
+        }}
+      />
 
       {/* SVG Layer for Roads/Connections */}
       <svg className="absolute inset-0 w-full h-full pointer-events-none">
-        {nodeList.map(node => (
+        {nodeList.map(node =>
           node.neighbors.map(neighborId => {
             const neighbor = nodes[neighborId];
             if (!neighbor) return null;
-            
-            const isPathActive = (node.id === activeNodeId && neighborId === selectedNodeId) || 
-                                 (neighborId === activeNodeId && node.id === selectedNodeId);
-            
+
+            const isPathActive =
+              (node.id === activeNodeId && neighborId === selectedNodeId) ||
+              (neighborId === activeNodeId && node.id === selectedNodeId);
+
             return (
-              <line 
+              <line
                 key={`${node.id}-${neighborId}`}
-                x1={`${node.x}%`} 
-                y1={`${node.y}%`} 
-                x2={`${neighbor.x}%`} 
-                y2={`${neighbor.y}%`} 
-                stroke={isPathActive ? "#dbbc7f" : "#4b5563"}
-                strokeWidth={isPathActive ? "3" : "1"}
-                strokeDasharray={isPathActive ? "none" : "4 2"}
-                className="transition-all duration-300"
+                x1={`${node.x}%`}
+                y1={`${node.y}%`}
+                x2={`${neighbor.x}%`}
+                y2={`${neighbor.y}%`}
+                stroke={isPathActive ? '#d9b664' : '#4b5563'}
+                strokeWidth={isPathActive ? '2.5' : '1'}
+                strokeDasharray={isPathActive ? 'none' : '4 3'}
+                className="transition-all duration-200"
               />
             );
           })
-        ))}
+        )}
       </svg>
 
       {/* Nodes Layer */}
@@ -84,44 +87,36 @@ export const WorldMap: React.FC<WorldMapProps> = ({
         if (isActiveLocation) scaleClass = 'scale-125 z-20';
         else if (isSelected) scaleClass = 'scale-110 z-20';
 
-        let borderClass = 'border-gray-800';
-        if (isActiveLocation) borderClass = 'border-white shadow-[0_0_15px_white]';
-        else if (isSelected) borderClass = 'border-rpg-gold shadow-[0_0_10px_#dbbc7f]';
-        else if (isReachable) borderClass = 'border-green-500/50 shadow-[0_0_5px_green]';
+        let borderClass = 'border-[#0b0d0e]';
+        if (isActiveLocation) borderClass = 'border-white shadow-[0_0_12px_rgba(255,255,255,0.6)]';
+        else if (isSelected) borderClass = 'border-[#d9b664] shadow-[0_0_10px_rgba(217,182,100,0.6)]';
+        else if (isReachable) borderClass = 'border-emerald-400';
 
         return (
           <button
             key={node.id}
             onClick={() => onNodeClick(node.id)}
-            className={`absolute transform -translate-x-1/2 -translate-y-1/2 group transition-all duration-300 z-10 ${scaleClass}`}
+            className={`absolute transform -translate-x-1/2 -translate-y-1/2 group transition-all duration-200 z-10 ${scaleClass}`}
             style={{ left: `${node.x}%`, top: `${node.y}%` }}
           >
-            {/* Blight Aura */}
-            {node.blightLevel > 20 && (
-               <div className="absolute inset-0 -m-2 rounded-full bg-purple-500/30 animate-pulse blur-md pointer-events-none"></div>
-            )}
-            
-            {/* Reachable Pulse */}
-            {isReachable && !isActiveLocation && !isSelected && (
-                <div className="absolute inset-0 -m-1 rounded-full border border-green-500/30 animate-ping pointer-events-none"></div>
-            )}
-
             {/* Node Icon */}
-            <div 
-              className={`w-4 h-4 rounded-full border-2 ${borderClass} transition-all duration-300`}
+            <div
+              className={`w-4 h-4 rounded-full border-2 ${borderClass} transition-all duration-200 flex items-center justify-center`}
               style={{ backgroundColor: factionColor }}
             >
-               {isActiveLocation && (
-                 <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="w-1.5 h-1.5 bg-white rounded-full animate-pulse"></div>
-                 </div>
-               )}
+              {isActiveLocation && <div className="w-1.5 h-1.5 bg-white rounded-full" />}
             </div>
 
             {/* Label Tooltip */}
-            <div className={`absolute top-6 left-1/2 -translate-x-1/2 whitespace-nowrap bg-black/80 px-2 py-1 rounded text-[10px] text-white border border-gray-700 pointer-events-none transition-opacity z-30 ${isSelected || isActiveLocation ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
-              <div className="font-bold text-rpg-gold">{node.name}</div>
-              {isActiveLocation && <div className="text-[9px] text-blue-300 font-bold uppercase tracking-wider text-center">You are here</div>}
+            <div
+              className={`absolute top-5 left-1/2 -translate-x-1/2 whitespace-nowrap bg-[#111316]/95 px-2 py-1 rounded-lg text-[10px] text-white border border-white/12 pointer-events-none transition-opacity z-30 ${
+                isSelected || isActiveLocation ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+              }`}
+            >
+              <div className="font-semibold text-[#f3efe7]">{node.name}</div>
+              {isActiveLocation && (
+                <div className="text-[9px] text-sky-300 font-medium text-center">You are here</div>
+              )}
             </div>
           </button>
         );
