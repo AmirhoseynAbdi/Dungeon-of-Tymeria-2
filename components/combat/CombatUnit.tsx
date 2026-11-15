@@ -498,16 +498,12 @@ export const CombatUnit: React.FC<CombatUnitProps> = ({
             <span className="text-[10px] font-mono text-stone-400 tabular-nums">
               Lv.{agent.level}
             </span>
-            <div className="flex items-center gap-1" title="Action Points (Concentration)">
-              {Array.from({ length: Math.max(1, agent.stats.maxConcentration) }).map((_, i) => (
-                <span
-                  key={i}
-                  className={`inline-block w-1.5 h-1.5 rounded-full ${
-                    i < agent.stats.concentration ? 'bg-[#d9b664]' : 'bg-white/15'
-                  }`}
-                />
-              ))}
-            </div>
+            <span
+              title={agent.stats.concentration > 0 ? '1 Action Ready' : 'Action Spent'}
+              className={`inline-block w-1.5 h-1.5 rounded-full ${
+                agent.stats.concentration > 0 ? 'bg-[#d9b664]' : 'bg-white/15'
+              }`}
+            />
           </div>
 
           <div

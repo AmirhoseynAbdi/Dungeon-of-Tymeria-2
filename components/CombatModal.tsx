@@ -476,8 +476,17 @@ export const CombatModal: React.FC<CombatModalProps> = ({
         combatState.screenShake ? 'animate-shake' : ''
       }`}
     >
-      {/* 2.5D POP-UP BOOK BIOME STAGE BACKDROP */}
-      <PopupBiomeStage biome={currentBiome} dragX={stageDragX} dragY={stageDragY} />
+      {/* STAGE BACKDROP (ENVIRONMENT THEME OR CUSTOM OVERRIDE) */}
+      <PopupBiomeStage
+        biome={currentBiome}
+        environmentTheme={state.currentLocation?.environmentTheme}
+        backgroundImage={state.currentLocation?.backgroundImage}
+        locationName={state.currentLocation?.name}
+        environmentThemes={state.environmentThemes}
+        customBackgrounds={state.customBackgrounds}
+        dragX={stageDragX}
+        dragY={stageDragY}
+      />
       <div className="absolute inset-0 bg-black/30 pointer-events-none z-10" />
 
       {/* FULL-SCREEN SPELL / WEAPON VFX LAYER */}
@@ -569,7 +578,9 @@ export const CombatModal: React.FC<CombatModalProps> = ({
                 }`}
               >
                 {isPlayerTurn
-                  ? `Your Turn · ${player.stats.concentration} AP ready`
+                  ? player.stats.concentration > 0
+                    ? 'Your Turn · 1 Action'
+                    : 'Your Turn · Action Spent'
                   : `Enemy Turn · ${state.agents[currentAgentId]?.name || 'Acting...'}`}
               </div>
             </div>

@@ -1,11 +1,23 @@
 import { Agent, Condition, EventDefinition, GameEvent, WorldNode } from '../types';
 import { modService } from './modService';
+import {
+  canGatherFromResourceNpc,
+  getEffectiveYieldRange,
+  isResourceNpc,
+  normalizeResourceConfig,
+} from './resourceService';
+import { ACT_LEAVE } from '../static/actionData';
+
+export interface GetEventContextOptions {
+  currentTurn?: number;
+  resourceNpcLastGatheredTurn?: Record<string, number>;
+}
 
 class EventService {
   private evaluateCondition(cond: Condition, target: Agent, player: Agent, location: WorldNode): boolean {
     switch (cond.type) {
       case 'AGENT_TYPE':
-        return target.type === cond.value;
+        return String(target.type).toUpperCase() === String(cond.value).toUpperCase();
       case 'AGENT_ROLE':
         return target.role === cond.value;
       case 'HAS_FACTION':
@@ -33,7 +45,61 @@ class EventService {
     }
   }
 
-  public getEvent(target: Agent, player: Agent, location: WorldNode): GameEvent {
+  public getEvent(
+    target: Agent,
+    player: Agent,
+    location: WorldNode,
+    options: GetEventContextOptions = {}
+  ): GameEvent {
+    if (isResourceNpc(target)) {
+      const config = normalizeResourceConfig(target.resourceConfig);
+      const effective = getEffectiveYieldRange(config, player.stats);
+      const currentTurn = options.currentTurn ?? 0;
+      const lastMap = options.resourceNpcLastGatheredTurn || {};
+      const cooldown = canGatherFromResourceNpc(target.id, config, currentTurn, lastMap);
+      const itemsCatalog = modService.getMergedItems();
+      const itemNames = config.yieldItems
+        .map(id => itemsCatalog[id]?.name || id)
+        .join(', ');
+      const rangeText =
+        effective.min === effective.max
+          ? `${effective.min}`
+          : `${effective.min}–${effective.max}`;
+      const bonusNote =
+        effective.statBonus > 0
+          ? ` (includes +${effective.statBonus} ${effective.scalingStat.toUpperCase()} bonus)`
+          : '';
+      const gatherActionLabel = config.gatherLabel || 'Gather Materials';
+
+      return {
+        id: `evt_resource_${target.id}_${Date.now()}`,
+        definitionId: 'evt_resource_npc_gather',
+        targetAgentId: target.id,
+        locationId: location.id,
+        description: cooldown.allowed
+          ? `Possible yields: ${itemNames}. Collects ${rangeText} units per visit${bonusNote}.`
+          : `Possible yields: ${itemNames}. Already gathered recently — ready again in ${cooldown.remainingTurns} turn${cooldown.remainingTurns === 1 ? '' : 's'}.`,
+        options: [
+          {
+            id: 'opt_resource_gather',
+            label: cooldown.allowed
+              ? `${gatherActionLabel} (${rangeText})`
+              : `Cooldown (${cooldown.remainingTurns}t)`,
+            action: {
+              id: 'act_gather_resource_npc',
+              type: 'GATHER_RESOURCE_NPC',
+              success: { trigger: 'CLOSE' },
+            },
+          },
+          {
+            id: 'opt_resource_leave',
+            label: 'Leave',
+            action: ACT_LEAVE,
+          },
+        ],
+      };
+    }
+
     const definitions: EventDefinition[] = modService.getMergedEvents();
     const actionsMap = modService.getMergedActions();
 
@@ -62,7 +128,6 @@ class EventService {
         return opt.reqCondition.every(c => this.evaluateCondition(c, target, player, location));
       })
       .map(opt => {
-        // Resolve latest action template by ID if it exists in merged action templates
         const resolvedTemplate = opt.action?.id ? actionsMap[opt.action.id] : undefined;
         return {
           ...opt,
@@ -83,7 +148,8 @@ class EventService {
   public findBestEventForLocation(
     location: WorldNode,
     agents: Record<string, Agent>,
-    player: Agent
+    player: Agent,
+    options: GetEventContextOptions = {}
   ): GameEvent | null {
     if (!location) return null;
     const candidates = location.presentAgentIds
@@ -95,7 +161,7 @@ class EventService {
 
     const hostile = candidates.find(a => a.type === 'MONSTER');
     const chosen = hostile || candidates[0];
-    return this.getEvent(chosen, player, location);
+    return this.getEvent(chosen, player, location, options);
   }
 }
 

@@ -3,45 +3,47 @@ import { ItemDefinition } from '../types';
 
 export const ITEM_DEFINITIONS: Record<string, ItemDefinition> = {
   // --- CURRENCY & BASES ---
-  'gold': { id: 'gold', name: 'Gold Coin', type: 'RESOURCE', description: 'Standard currency.', stackable: true, value: 1, icon: 'coin', rarity: 'common' },
-  'empty_vial': { id: 'empty_vial', name: 'Glass Vial', type: 'RESOURCE', description: 'Essential for holding liquids.', stackable: true, value: 5, icon: 'vial_empty', rarity: 'common' },
-  'spring_water': { id: 'spring_water', name: 'Spring Water', type: 'RESOURCE', description: 'Base for simple potions.', stackable: true, value: 2, icon: 'water', rarity: 'common' },
-  'distilled_alcohol': { id: 'distilled_alcohol', name: 'Distilled Alcohol', type: 'RESOURCE', description: 'Potent solvent for advanced brewing.', stackable: true, value: 15, icon: 'alcohol', rarity: 'uncommon' },
+  'gold': { id: 'gold', name: 'Gold Coin', type: 'RESOURCE', description: 'Standard currency.', stackable: true, value: 1, icon: 'coin', rarity: 'common', spawnable: false },
+  'empty_vial': { id: 'empty_vial', name: 'Glass Vial', type: 'RESOURCE', description: 'Essential for holding liquids.', stackable: true, value: 5, icon: 'vial_empty', rarity: 'common', spawnable: true, spawnChance: 45 },
+  'spring_water': { id: 'spring_water', name: 'Spring Water', type: 'RESOURCE', description: 'Base for simple potions.', stackable: true, value: 2, icon: 'water', rarity: 'common', spawnable: true, spawnChance: 55 },
+  'distilled_alcohol': { id: 'distilled_alcohol', name: 'Distilled Alcohol', type: 'RESOURCE', description: 'Potent solvent for advanced brewing.', stackable: true, value: 15, icon: 'alcohol', rarity: 'uncommon', spawnable: true, spawnChance: 28 },
 
-  // --- TRADE GOODS ---
-  'iron_ingot': { id: 'iron_ingot', name: 'Iron Ingot', type: 'RESOURCE', description: 'Refined iron ready for smithing.', stackable: true, value: 20, icon: 'ingot_iron', rarity: 'common' },
-  'dwarven_ale': { id: 'dwarven_ale', name: 'Dwarven Ale', type: 'LUXURY', description: 'Strong, frothy, and highly sought after.', stackable: true, value: 30, icon: 'ale', rarity: 'uncommon' },
-  'grain': { id: 'grain', name: 'Sack of Grain', type: 'RESOURCE', description: 'Staple food for the kingdom.', stackable: true, value: 5, icon: 'grain', rarity: 'common' },
-  'elven_silk': { id: 'elven_silk', name: 'Elven Silk', type: 'LUXURY', description: 'Lightweight yet incredibly strong fabric.', stackable: true, value: 80, icon: 'silk_blue', rarity: 'rare' },
-  'mana_crystal': { id: 'mana_crystal', name: 'Mana Crystal', type: 'RESOURCE', description: 'Solidified magical energy.', stackable: true, value: 100, icon: 'crystal_blue', rarity: 'rare' },
-  'moon_petal': { id: 'moon_petal', name: 'Moon Petal', type: 'RESOURCE', description: 'Glows under the moonlight.', stackable: true, value: 40, icon: 'flower_white', rarity: 'uncommon' },
+  // --- NATURAL MATERIALS & TRADE GOODS ---
+  'iron_ingot': { id: 'iron_ingot', name: 'Iron Ingot', type: 'RESOURCE', description: 'Refined iron ready for smithing.', stackable: true, value: 20, icon: 'ingot_iron', rarity: 'common', spawnable: true, spawnChance: 42 },
+  'timber_log': { id: 'timber_log', name: 'Timber Log', type: 'RESOURCE', description: 'Seasoned heartwood felled from ancient groves for building and crafting.', stackable: true, value: 8, icon: 'log_wood', rarity: 'common', spawnable: true, spawnChance: 45 },
+  'fresh_fish': { id: 'fresh_fish', name: 'River Trout', type: 'RESOURCE', description: 'Fresh-caught silver trout prized by cooks and wayside inns.', stackable: true, value: 10, icon: 'fish', rarity: 'common', spawnable: true, spawnChance: 38 },
+  'dwarven_ale': { id: 'dwarven_ale', name: 'Dwarven Ale', type: 'LUXURY', description: 'Strong, frothy, and highly sought after.', stackable: true, value: 30, icon: 'ale', rarity: 'uncommon', spawnable: true, spawnChance: 25 },
+  'grain': { id: 'grain', name: 'Sack of Grain', type: 'RESOURCE', description: 'Staple food for the kingdom.', stackable: true, value: 5, icon: 'grain', rarity: 'common', spawnable: true, spawnChance: 50 },
+  'elven_silk': { id: 'elven_silk', name: 'Elven Silk', type: 'LUXURY', description: 'Lightweight yet incredibly strong fabric.', stackable: true, value: 80, icon: 'silk_blue', rarity: 'rare', spawnable: true, spawnChance: 14 },
+  'mana_crystal': { id: 'mana_crystal', name: 'Mana Crystal', type: 'RESOURCE', description: 'Solidified magical energy.', stackable: true, value: 100, icon: 'crystal_blue', rarity: 'rare', spawnable: true, spawnChance: 15 },
+  'moon_petal': { id: 'moon_petal', name: 'Moon Petal', type: 'RESOURCE', description: 'Glows under the moonlight.', stackable: true, value: 40, icon: 'flower_white', rarity: 'uncommon', spawnable: true, spawnChance: 26 },
 
   // --- MONSTER PARTS ---
-  'wolf_pelt': { id: 'wolf_pelt', name: 'Wolf Pelt', description: 'Warm fur from a dire wolf.', icon: 'fur_grey', type: 'RESOURCE', rarity: 'common', value: 15, stackable: true },
-  'goblin_ear': { id: 'goblin_ear', name: 'Goblin Ear', description: 'Proof of a slain goblin.', icon: 'ear_green', type: 'QUEST', rarity: 'common', value: 5, stackable: true },
-  'bandit_insignia': { id: 'bandit_insignia', name: 'Bandit Insignia', description: 'Stolen crest used by highwaymen.', icon: 'badge_iron', type: 'QUEST', rarity: 'uncommon', value: 25, stackable: true },
-  'orc_tusk': { id: 'orc_tusk', name: 'Orc Tusk', description: 'A massive, yellowed tooth.', icon: 'bone', type: 'RESOURCE', rarity: 'uncommon', value: 40, stackable: true },
-  'ectoplasm_residue': { id: 'ectoplasm_residue', name: 'Spectral Residue', description: 'Fading ghost matter.', icon: 'dust_blue', type: 'RESOURCE', rarity: 'rare', value: 50, stackable: true },
+  'wolf_pelt': { id: 'wolf_pelt', name: 'Wolf Pelt', description: 'Warm fur from a dire wolf.', icon: 'fur_grey', type: 'RESOURCE', rarity: 'common', value: 15, stackable: true, spawnable: true, spawnChance: 38 },
+  'goblin_ear': { id: 'goblin_ear', name: 'Goblin Ear', description: 'Proof of a slain goblin.', icon: 'ear_green', type: 'QUEST', rarity: 'common', value: 5, stackable: true, spawnable: false },
+  'bandit_insignia': { id: 'bandit_insignia', name: 'Bandit Insignia', description: 'Stolen crest used by highwaymen.', icon: 'badge_iron', type: 'QUEST', rarity: 'uncommon', value: 25, stackable: true, spawnable: false },
+  'orc_tusk': { id: 'orc_tusk', name: 'Orc Tusk', description: 'A massive, yellowed tooth.', icon: 'bone', type: 'RESOURCE', rarity: 'uncommon', value: 40, stackable: true, spawnable: true, spawnChance: 24 },
+  'ectoplasm_residue': { id: 'ectoplasm_residue', name: 'Spectral Residue', description: 'Fading ghost matter.', icon: 'dust_blue', type: 'RESOURCE', rarity: 'rare', value: 50, stackable: true, spawnable: true, spawnChance: 16 },
   'boss_trophy': { id: 'boss_trophy', name: 'Warlord Medallion', description: 'Symbol of a conquered leader.', icon: 'medal_gold', type: 'LUXURY', rarity: 'epic', value: 500, stackable: false, spawnable: false, craftableOnly: false },
 
   // --- HERBS & ORGANICS ---
-  'red_herb': { id: 'red_herb', name: 'Bloodroot', description: 'A common healing herb.', icon: 'herb_red', type: 'RESOURCE', rarity: 'common', value: 5, stackable: true, spawnable: true },
-  'blue_herb': { id: 'blue_herb', name: 'Moonbell', description: 'Vibrates with faint mana.', icon: 'herb_blue', type: 'RESOURCE', rarity: 'common', value: 5, stackable: true, spawnable: true },
-  'troll_blood': { id: 'troll_blood', name: 'Troll Blood', description: 'Regenerates rapidly.', icon: 'blood_vial', type: 'RESOURCE', rarity: 'uncommon', value: 25, stackable: true, spawnable: true },
-  'viper_gland': { id: 'viper_gland', name: 'Viper Gland', description: 'Caustic venom sac.', icon: 'gland', type: 'RESOURCE', rarity: 'uncommon', value: 25, stackable: true, spawnable: true },
-  'spider_silk': { id: 'spider_silk', name: 'Spider Silk', description: 'Sticky and strong.', icon: 'silk', type: 'RESOURCE', rarity: 'common', value: 10, stackable: true, spawnable: true },
-  'ectoplasm': { id: 'ectoplasm', name: 'Ectoplasm', description: 'Residue from a ghost.', icon: 'slime_green', type: 'RESOURCE', rarity: 'uncommon', value: 30, stackable: true, spawnable: true },
+  'red_herb': { id: 'red_herb', name: 'Bloodroot', description: 'A common healing herb.', icon: 'herb_red', type: 'RESOURCE', rarity: 'common', value: 5, stackable: true, spawnable: true, spawnChance: 55 },
+  'blue_herb': { id: 'blue_herb', name: 'Moonbell', description: 'Vibrates with faint mana.', icon: 'herb_blue', type: 'RESOURCE', rarity: 'common', value: 5, stackable: true, spawnable: true, spawnChance: 50 },
+  'troll_blood': { id: 'troll_blood', name: 'Troll Blood', description: 'Regenerates rapidly.', icon: 'blood_vial', type: 'RESOURCE', rarity: 'uncommon', value: 25, stackable: true, spawnable: true, spawnChance: 22 },
+  'viper_gland': { id: 'viper_gland', name: 'Viper Gland', description: 'Caustic venom sac.', icon: 'gland', type: 'RESOURCE', rarity: 'uncommon', value: 25, stackable: true, spawnable: true, spawnChance: 24 },
+  'spider_silk': { id: 'spider_silk', name: 'Spider Silk', description: 'Sticky and strong.', icon: 'silk', type: 'RESOURCE', rarity: 'common', value: 10, stackable: true, spawnable: true, spawnChance: 40 },
+  'ectoplasm': { id: 'ectoplasm', name: 'Ectoplasm', description: 'Residue from a ghost.', icon: 'slime_green', type: 'RESOURCE', rarity: 'uncommon', value: 30, stackable: true, spawnable: true, spawnChance: 22 },
   
   // --- RARE REAGENTS ---
-  'magma_heart': { id: 'magma_heart', name: 'Magma Heart', description: 'Still warm to the touch.', icon: 'heart_fire', type: 'RESOURCE', rarity: 'rare', value: 100, stackable: true, spawnable: true },
-  'lich_dust': { id: 'lich_dust', name: 'Lich Dust', description: 'Radiates freezing death.', icon: 'dust_purple', type: 'RESOURCE', rarity: 'rare', value: 120, stackable: true, spawnable: true },
-  'angel_feather': { id: 'angel_feather', name: 'Angel Feather', description: 'Burns the unworthy.', icon: 'feather_gold', type: 'RESOURCE', rarity: 'epic', value: 300, stackable: true, spawnable: true },
-  'dragon_scale': { id: 'dragon_scale', name: 'Dragon Scale', description: 'Harder than steel.', icon: 'scale_red', type: 'RESOURCE', rarity: 'epic', value: 400, stackable: true, spawnable: true },
-  'obsidian_shard': { id: 'obsidian_shard', name: 'Obsidian Shard', description: 'Volcanic glass.', icon: 'shard', type: 'RESOURCE', rarity: 'uncommon', value: 15, stackable: true, spawnable: true },
-  'crystalline_dust': { id: 'crystalline_dust', name: 'Crystalline Dust', description: 'Magical residue.', icon: 'dust', type: 'RESOURCE', rarity: 'rare', value: 20, stackable: true, spawnable: true },
-  'monster_viscera': { id: 'monster_viscera', name: 'Monster Viscera', description: 'Organ meat.', icon: 'meat', type: 'RESOURCE', rarity: 'uncommon', value: 10, stackable: true, spawnable: true },
+  'magma_heart': { id: 'magma_heart', name: 'Magma Heart', description: 'Still warm to the touch.', icon: 'heart_fire', type: 'RESOURCE', rarity: 'rare', value: 100, stackable: true, spawnable: true, spawnChance: 12 },
+  'lich_dust': { id: 'lich_dust', name: 'Lich Dust', description: 'Radiates freezing death.', icon: 'dust_purple', type: 'RESOURCE', rarity: 'rare', value: 120, stackable: true, spawnable: true, spawnChance: 10 },
+  'angel_feather': { id: 'angel_feather', name: 'Angel Feather', description: 'Burns the unworthy.', icon: 'feather_gold', type: 'RESOURCE', rarity: 'epic', value: 300, stackable: true, spawnable: true, spawnChance: 6 },
+  'dragon_scale': { id: 'dragon_scale', name: 'Dragon Scale', description: 'Harder than steel.', icon: 'scale_red', type: 'RESOURCE', rarity: 'epic', value: 400, stackable: true, spawnable: true, spawnChance: 5 },
+  'obsidian_shard': { id: 'obsidian_shard', name: 'Obsidian Shard', description: 'Volcanic glass.', icon: 'shard', type: 'RESOURCE', rarity: 'uncommon', value: 15, stackable: true, spawnable: true, spawnChance: 28 },
+  'crystalline_dust': { id: 'crystalline_dust', name: 'Crystalline Dust', description: 'Magical residue.', icon: 'dust', type: 'RESOURCE', rarity: 'rare', value: 20, stackable: true, spawnable: true, spawnChance: 16 },
+  'monster_viscera': { id: 'monster_viscera', name: 'Monster Viscera', description: 'Organ meat.', icon: 'meat', type: 'RESOURCE', rarity: 'uncommon', value: 10, stackable: true, spawnable: true, spawnChance: 25 },
   'sludge': { id: 'sludge', name: 'Alchemical Sludge', description: 'A failure.', icon: 'potion_sludge', type: 'RESOURCE', rarity: 'common', value: 1, stackable: true, spawnable: false, craftableOnly: true },
-  'alchemy_kit': { id: 'alchemy_kit', name: 'Alchemy Kit', description: 'Required for brewing.', icon: 'lab', type: 'RESOURCE', rarity: 'uncommon', value: 50, stackable: false, spawnable: true },
+  'alchemy_kit': { id: 'alchemy_kit', name: 'Alchemy Kit', description: 'Required for brewing.', icon: 'lab', type: 'RESOURCE', rarity: 'uncommon', value: 50, stackable: false, spawnable: true, spawnChance: 18 },
 
   // --- HEALING POTIONS ---
   'potion_heal_minor': {

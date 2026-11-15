@@ -6,7 +6,10 @@ import { spellService } from '../../services/spellService';
 import { statService } from '../../services/statService';
 import { economyService } from '../../services/economyService';
 import { audioService } from '../../services/audioService';
+import { resolveCombatSoundTarget } from '../../services/ambientAudioConfig';
 import { hapticService } from '../../services/hapticService';
+import { interleaveSideQueues } from '../../services/statRules';
+import { getCombatActionRollMeta } from '../../services/diceService';
 
 interface CombatLogicProps {
     agents: Record<string, Agent>;
@@ -17,23 +20,34 @@ interface CombatLogicProps {
     setCombatState: React.Dispatch<React.SetStateAction<CombatState>>;
     setUiState: React.Dispatch<React.SetStateAction<any>>;
     setCurrentVfx: (vfx: any) => void;
+    setDiceRollRequest?: (req: any) => void;
     addLog: (msg: string, type?: any) => void;
     agentsRef: React.MutableRefObject<Record<string, Agent>>;
     gameSettingsRef: React.MutableRefObject<GameSettings>;
     setWorldNodes: React.Dispatch<React.SetStateAction<any>>;
     currentLocationId: string;
+    onSaveProgress?: (agents: Record<string, Agent>, worldNodes?: Record<string, any>) => void;
 }
 
 export const useCombatLogic = ({
     agents, playerAgentId, combatState, gameSettings,
-    setAgents, setCombatState, setUiState, setCurrentVfx, addLog,
-    agentsRef, gameSettingsRef, setWorldNodes, currentLocationId
+    setAgents, setCombatState, setUiState, setCurrentVfx, setDiceRollRequest, addLog,
+    agentsRef, gameSettingsRef, setWorldNodes, currentLocationId, onSaveProgress
 }: CombatLogicProps) => {
 
     const vfxCallbackRef = useRef<(() => void) | null>(null);
+    const combatStateRef = useRef<CombatState>(combatState);
+    combatStateRef.current = combatState;
+
+    const commitAgents = useCallback((updater: (prev: Record<string, Agent>) => Record<string, Agent>) => {
+        const next = updater(agentsRef.current);
+        agentsRef.current = next;
+        setAgents(next);
+        return next;
+    }, [agentsRef, setAgents]);
 
     const prepareTurn = (agentId: string) => {
-        setAgents(prev => {
+        commitAgents(prev => {
             const agent = prev[agentId];
             if (!agent) return prev;
             const refreshed = statService.startTurn(agent);
@@ -52,64 +66,76 @@ export const useCombatLogic = ({
                 totalLoot.push(...economyService.getLootableInventory(enemy));
             }
         });
-        const updatedPlayer = { ...player };
-        updatedPlayer.stats.xp += totalXp;
-        totalLoot.forEach(item => economyService.addItemToAgent(updatedPlayer, item.itemId, item.quantity));
-        updatedPlayer.gold += totalGold;
+        const playerClone = JSON.parse(JSON.stringify(player)) as Agent;
+        totalLoot.forEach(item => economyService.addItemToAgent(playerClone, item.itemId, item.quantity));
+        playerClone.gold += totalGold;
+
+        const { updatedAgent: leveledPlayer, levelsGained, pointsGained } = statService.grantXp(playerClone, totalXp);
         
         const deadIds = Object.values(enemyMap).filter(e => e.stats.hp <= 0).map(e => e.id);
         
-        setAgents(prev => {
-            const next = { ...prev, [player.id]: updatedPlayer };
+        const nextAgentsMap = commitAgents(prev => {
+            const next = { ...prev, [player.id]: leveledPlayer };
             deadIds.forEach(id => {
                 if (next[id]) next[id] = { ...next[id], inventory: [], gold: 0, equipment: {} };
             });
             return next;
         });
 
-        setWorldNodes((prev: any) => ({
-            ...prev,
-            [currentLocationId]: {
-                ...prev[currentLocationId],
-                presentAgentIds: prev[currentLocationId].presentAgentIds.filter((id: string) => !deadIds.includes(id))
-            }
-        }));
+        setWorldNodes((prev: any) => {
+            const nextNodes = {
+                ...prev,
+                [currentLocationId]: {
+                    ...prev[currentLocationId],
+                    presentAgentIds: prev[currentLocationId].presentAgentIds.filter((id: string) => !deadIds.includes(id))
+                }
+            };
+            onSaveProgress?.(nextAgentsMap, nextNodes);
+            return nextNodes;
+        });
 
-        setCombatState(prev => ({
-            ...prev,
+        const victoryState: CombatState = {
+            ...combatStateRef.current,
             isActive: true,
             thinkingAgentId: undefined,
             victoryData: { xp: totalXp, gold: totalGold, items: totalLoot },
             turnQueue: [],
             currentTurnIndex: 0
-        }));
+        };
+        combatStateRef.current = victoryState;
+        setCombatState(victoryState);
         addLog(`Victory! Enemies defeated.`, 'loot');
+        if (levelsGained > 0) {
+            addLog(`Level Up! Reached Level ${leveledPlayer.level} (+${pointsGained} Stat Points).`, 'loot');
+        }
         audioService.playUiSound('success');
     };
 
     const advanceTurn = () => {
-        setCombatState(prev => {
-            const queue = prev.turnQueue;
-            let nextIndex = prev.currentTurnIndex + 1;
-            let nextTurnCount = prev.turnCount;
+        const prev = combatStateRef.current;
+        if (!prev.isActive || prev.victoryData || prev.turnQueue.length === 0) return;
 
-            if (nextIndex >= queue.length) {
-                nextIndex = 0;
-                nextTurnCount += 1;
-            }
+        const queue = prev.turnQueue;
+        let nextIndex = prev.currentTurnIndex + 1;
+        let nextTurnCount = prev.turnCount;
 
-            const nextAgentId = queue[nextIndex];
-            const nextState = {
-                ...prev,
-                currentTurnIndex: nextIndex,
-                turnCount: nextTurnCount,
-                thinkingAgentId: undefined,
-                enemyIntention: undefined
-            };
+        if (nextIndex >= queue.length) {
+            nextIndex = 0;
+            nextTurnCount += 1;
+        }
 
-            setTimeout(() => processTurnLoop(nextAgentId, nextState), 100);
-            return nextState;
-        });
+        const nextAgentId = queue[nextIndex];
+        const nextState: CombatState = {
+            ...prev,
+            currentTurnIndex: nextIndex,
+            turnCount: nextTurnCount,
+            thinkingAgentId: undefined,
+            enemyIntention: undefined
+        };
+
+        combatStateRef.current = nextState;
+        setCombatState(nextState);
+        setTimeout(() => processTurnLoop(nextAgentId, nextState), 100);
     };
 
     const runEnemyTurn = (enemyId: string, combatStateRef: CombatState) => {
@@ -209,19 +235,17 @@ export const useCombatLogic = ({
                     return;
                 }
 
-                const freshSelf = result.updatedAllies[enemyId] || result.updatedOpponents[enemyId];
+                // Strictly 1 action per turn: always advance to next side after enemy executes its action
                 setTimeout(() => {
-                    if (freshSelf && freshSelf.stats.concentration > 0) {
-                        runEnemyTurn(enemyId, combatStateRef);
-                    } else {
-                        advanceTurn();
-                    }
+                    advanceTurn();
                 }, 320);
             };
 
             if (result.vfx) {
                 setCurrentVfx(result.vfx);
-                audioService.playUiSound(result.vfx === 'miss' ? 'miss' : 'hurt');
+                const soundTarget = resolveCombatSoundTarget(result.vfx, 'enemy');
+                if (soundTarget.kind === 'spell') audioService.playSpellSound(soundTarget.key);
+                else audioService.playUiSound(soundTarget.key);
                 hapticService.playEffectHaptics(result.vfx);
                 setTimeout(() => applyResults(), 120);
             } else {
@@ -232,6 +256,9 @@ export const useCombatLogic = ({
     };
 
     const processTurnLoop = (activeAgentId: string, currentState: CombatState) => {
+        const liveState = combatStateRef.current;
+        if (!liveState.isActive || liveState.victoryData) return;
+
         const currentAgents = agentsRef.current;
         if (!currentAgents[activeAgentId]) {
             advanceTurn();
@@ -241,7 +268,7 @@ export const useCombatLogic = ({
         const buffResult = spellService.processTurnBuffs(currentAgents[activeAgentId]);
         const updatedActiveAgent = buffResult.updatedAgent;
         
-        setAgents(prev => ({ ...prev, [activeAgentId]: updatedActiveAgent }));
+        commitAgents(prev => ({ ...prev, [activeAgentId]: updatedActiveAgent }));
 
         if (buffResult.logs.length > 0) {
             setCombatState(prev => ({ ...prev, combatLog: [...prev.combatLog, ...buffResult.logs] }));
@@ -291,21 +318,18 @@ export const useCombatLogic = ({
             nextAgents[a.id] = a;
         });
 
-        const uniqueOpponents = Array.from(new Set(opponents));
-        const uniqueAllies = Array.from(new Set(allies)).filter(id => id !== playerAgentId);
-        const allParticipants = [playerAgentId, ...uniqueOpponents, ...uniqueAllies];
+        const uniqueOpponents = Array.from(new Set(opponents)).filter(id => Boolean(nextAgents[id]));
+        const uniqueAllies = Array.from(new Set(allies)).filter(id => id !== playerAgentId && Boolean(nextAgents[id]));
 
-        const initiativeList = allParticipants
-            .filter(id => nextAgents[id])
-            .map(id => ({ id, roll: combatService.rollInitiative(nextAgents[id]) }))
-            .sort((a, b) => b.roll - a.roll);
-
-        const turnQueue = initiativeList.map(i => i.id);
+        // Strict 1-action-per-turn alternating side order (completely independent of DEX/stats)
+        const allySide = [playerAgentId, ...uniqueAllies].filter(id => Boolean(nextAgents[id]));
+        const turnQueue = interleaveSideQueues(allySide, uniqueOpponents);
 
         if (turnQueue.length > 0 && nextAgents[turnQueue[0]]) {
             nextAgents[turnQueue[0]] = statService.startTurn(nextAgents[turnQueue[0]]);
         }
 
+        agentsRef.current = nextAgents;
         setAgents(nextAgents);
 
         const initialState: CombatState = {
@@ -314,7 +338,7 @@ export const useCombatLogic = ({
             allyIds: uniqueAllies,
             thinkingAgentId: undefined,
             turnCount: 1,
-            combatLog: [`Combat Started! Order: ${turnQueue.map(id => nextAgents[id]?.name).join(', ')}`],
+            combatLog: [`Turn-Based Combat! Order: ${turnQueue.map(id => nextAgents[id]?.name).join(' → ')}`],
             vfxQueue: [],
             vfxTimestamp: Date.now(),
             floatingTexts: {},
@@ -323,25 +347,36 @@ export const useCombatLogic = ({
             currentTurnIndex: 0
         };
 
+        combatStateRef.current = initialState;
         setCombatState(initialState);
         setUiState((prev: any) => ({ ...prev, isCombatOpen: true }));
         setTimeout(() => processTurnLoop(turnQueue[0], initialState), 150);
     };
 
     const handleCombatAction = (action: any) => {
-        const playerAgent = agents[playerAgentId];
-        if (!playerAgent) return;
+        const liveAgents = agentsRef.current;
+        const liveCombat = combatStateRef.current;
+        const playerAgent = liveAgents[playerAgentId];
+        if (!playerAgent || !liveCombat.isActive || liveCombat.victoryData) return;
+        if (liveCombat.turnQueue[liveCombat.currentTurnIndex] !== playerAgentId) return;
+
         const isEndTurn = action.id === 'end_turn';
         if (isEndTurn) {
-            setAgents(prev => ({ ...prev, [playerAgentId]: { ...playerAgent, stats: { ...playerAgent.stats, concentration: 0 } } }));
+            commitAgents(prev => ({
+                ...prev,
+                [playerAgentId]: {
+                    ...prev[playerAgentId],
+                    stats: { ...prev[playerAgentId].stats, concentration: 0 }
+                }
+            }));
             setTimeout(() => advanceTurn(), 150);
             return;
         }
 
         const opMap: Record<string, Agent> = {};
-        combatState.opponentIds.forEach(id => { if (agents[id]) opMap[id] = agents[id]; });
+        liveCombat.opponentIds.forEach(id => { if (liveAgents[id]) opMap[id] = liveAgents[id]; });
         const alMap: Record<string, Agent> = {};
-        combatState.allyIds.forEach(id => { if (agents[id]) alMap[id] = agents[id]; });
+        liveCombat.allyIds.forEach(id => { if (liveAgents[id]) alMap[id] = liveAgents[id]; });
 
         const pResult = combatService.processPlayerTurn(playerAgent, opMap, alMap, action);
 
@@ -363,7 +398,7 @@ export const useCombatLogic = ({
                 };
             });
 
-            setAgents(prev => {
+            commitAgents(prev => {
                 const next = { ...prev, [playerAgentId]: pResult.updatedPlayer! };
                 Object.values(pResult.updatedOpponents).forEach(a => next[a.id] = a);
                 Object.values(pResult.updatedAllies).forEach(a => next[a.id] = a);
@@ -382,25 +417,120 @@ export const useCombatLogic = ({
             }
         };
 
-        if (pResult.vfx) {
-            setCurrentVfx(pResult.vfx);
-            audioService.playUiSound(pResult.vfx === 'miss' ? 'miss' : 'clash');
-            hapticService.playEffectHaptics(pResult.vfx);
-            setTimeout(() => applyResults(), 120);
-        } else {
-            applyResults();
+        const runVfxAndApply = () => {
+            if (pResult.vfx) {
+                setCurrentVfx(pResult.vfx);
+                const soundTarget = resolveCombatSoundTarget(pResult.vfx, 'player');
+                if (soundTarget.kind === 'spell') audioService.playSpellSound(soundTarget.key);
+                else audioService.playUiSound(soundTarget.key);
+                hapticService.playEffectHaptics(pResult.vfx);
+                setTimeout(() => applyResults(), 120);
+            } else {
+                applyResults();
+            }
+        };
+
+        const primaryTarget =
+            (action.targetId && opMap[action.targetId]) ||
+            Object.values(opMap).find(a => a.stats.hp > 0) ||
+            Object.values(opMap)[0];
+
+        const rollMeta = primaryTarget ? getCombatActionRollMeta(playerAgent, primaryTarget, action) : null;
+
+        if (rollMeta && setDiceRollRequest) {
+            const logLine = pResult.logs[0] || '';
+            const isMiss = logLine.toLowerCase().includes('misses');
+            const dmgMatch = logLine.match(/for\s+(\d+)\s+(?:dmg|HP)/i) || logLine.match(/(\d+)\s+HP/i);
+            const parsedAmount = dmgMatch ? parseInt(dmgMatch[1], 10) : null;
+
+            if (rollMeta.isAttackCheck && isMiss) {
+                const targetAc = rollMeta.dc || 10;
+                const missRoll = Math.max(1, Math.min(19, targetAc - rollMeta.modifier - 2));
+                setDiceRollRequest({
+                    title: rollMeta.title,
+                    subtitle: `Attack Roll (1-20) vs ${primaryTarget.name} (AC ${targetAc})`,
+                    attribute: rollMeta.attribute,
+                    minRoll: 1,
+                    maxRoll: 20,
+                    rangeLabel: '1-20',
+                    modifier: rollMeta.modifier,
+                    dc: targetAc,
+                    targetLabel: 'AC',
+                    predeterminedRoll: missRoll,
+                    subResultText: logLine,
+                    onComplete: () => {
+                        setDiceRollRequest(null);
+                        runVfxAndApply();
+                    },
+                });
+                return;
+            }
+
+            // Show the weapon/skill/spell damage or heal roll range (e.g., 1-4, 1-6, 1-8, 1-10, 2-12)
+            const dmgMin = rollMeta.damageRange.min;
+            const dmgMax = rollMeta.damageRange.max;
+            const rawRoll =
+                parsedAmount !== null
+                    ? Math.min(dmgMax, Math.max(dmgMin, parsedAmount - rollMeta.modifier))
+                    : undefined;
+
+            setDiceRollRequest({
+                title: rollMeta.title,
+                subtitle: rollMeta.isAttackCheck
+                    ? `Hit ${primaryTarget.name}! Rolling Damage (${rollMeta.damageRange.rangeLabel})`
+                    : `Rolling Effect (${rollMeta.damageRange.rangeLabel})`,
+                attribute: rollMeta.attribute,
+                minRoll: dmgMin,
+                maxRoll: dmgMax,
+                rangeLabel: rollMeta.damageRange.rangeLabel,
+                modifier: rollMeta.modifier,
+                modifierLabel: `${rollMeta.attribute} Mod`,
+                dc: undefined,
+                predeterminedRoll: rawRoll,
+                subResultText: logLine,
+                onComplete: () => {
+                    setDiceRollRequest(null);
+                    runVfxAndApply();
+                },
+            });
+            return;
         }
+
+        runVfxAndApply();
     };
 
     const handleCombatFlee = () => {
         addLog("Escaped combat!", 'info');
+        const closedState: CombatState = {
+            ...combatStateRef.current,
+            isActive: false,
+            opponentIds: [],
+            thinkingAgentId: undefined,
+            turnQueue: []
+        };
+        combatStateRef.current = closedState;
         setUiState((prev: any) => ({ ...prev, isCombatOpen: false }));
-        setCombatState(prev => ({ ...prev, isActive: false, opponentIds: [], thinkingAgentId: undefined, turnQueue: [] }));
+        setCombatState(closedState);
     };
 
     const handleCombatClose = () => {
-        setUiState((prev: any) => ({ ...prev, isCombatOpen: false }));
-        setCombatState(prev => ({ ...prev, isActive: false, opponentIds: [], thinkingAgentId: undefined, victoryData: undefined, turnQueue: [] }));
+        const hasPendingUpgrades = (agentsRef.current[playerAgentId]?.stats.unspentStatPoints || 0) > 0;
+        const closedState: CombatState = {
+            ...combatStateRef.current,
+            isActive: false,
+            opponentIds: [],
+            thinkingAgentId: undefined,
+            victoryData: undefined,
+            turnQueue: []
+        };
+        combatStateRef.current = closedState;
+        setUiState((prev: any) => ({
+            ...prev,
+            isCombatOpen: false,
+            ...(hasPendingUpgrades ? { isLevelUpOpen: true } : {}),
+        }));
+        setCombatState(closedState);
+        onSaveProgress?.(agentsRef.current);
     };
 
     const clearCombatVfx = useCallback(() => {

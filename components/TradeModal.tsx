@@ -42,6 +42,10 @@ export const TradeModal: React.FC<TradeModalProps> = ({
 
   if (!isOpen) return null;
 
+  const chaFavorPct = Math.max(-12, Math.min(16, Math.floor((player.stats.cha - 10) / 2) * 2));
+  const chaSellMult = sellMultiplier * (1 + chaFavorPct / 100);
+  const chaBuyMult = buyMultiplier * (1 - chaFavorPct / 100);
+
   const { playerValue, merchantValue, goldDifference } = economyService.calculateTradeTotals(
       playerOffer, 
       merchantOffer, 
@@ -49,7 +53,8 @@ export const TradeModal: React.FC<TradeModalProps> = ({
       agents, 
       nodes, 
       buyMultiplier, 
-      sellMultiplier
+      sellMultiplier,
+      player.stats.cha
   );
 
   const getPrice = (itemId: string) => {
@@ -140,7 +145,7 @@ export const TradeModal: React.FC<TradeModalProps> = ({
   ) => {
       // Local mutation for render loop to handle unstackables correctly
       const localStaged = { ...stagedCounts };
-      const currentMultiplier = source === 'player' ? sellMultiplier : buyMultiplier;
+      const currentMultiplier = source === 'player' ? chaSellMult : chaBuyMult;
 
       // Filter here using service for business logic
       const filteredInventory = economyService.filterTradableItems(
@@ -233,6 +238,11 @@ export const TradeModal: React.FC<TradeModalProps> = ({
             </h2>
             <div className="text-[11px] font-mono text-stone-400 tabular-nums">
               Stability {location.stability}%
+              {chaFavorPct !== 0 && (
+                <span className={`ml-2 ${chaFavorPct > 0 ? 'text-[#46b978]' : 'text-rose-400'}`}>
+                  · CHA {chaFavorPct > 0 ? `+${chaFavorPct}%` : `${chaFavorPct}%`} Favor
+                </span>
+              )}
             </div>
           </div>
           <button

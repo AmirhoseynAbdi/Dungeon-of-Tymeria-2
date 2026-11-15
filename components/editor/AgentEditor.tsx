@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Agent, AgentType, AgentRole, DamageType, WorldNode } from '../../types';
+import { Agent, AgentType, AgentRole, Attribute, DamageType, ItemDefinition, WorldNode } from '../../types';
 import { StatStepper } from './shared/StatStepper';
 import { TagSelector } from './shared/TagSelector';
 import {
@@ -10,11 +10,13 @@ import {
   Trash2,
   Search,
   User,
-  CheckCircle2
+  CheckCircle2,
+  Pickaxe
 } from 'lucide-react';
 import { INITIAL_PLAYER } from '../../static/agentData';
 import { modService } from '../../services/modService';
 import { assetService } from '../../services/assetService';
+import { DEFAULT_RESOURCE_CONFIG, isResourceNpc, normalizeResourceConfig } from '../../services/resourceService';
 import { useGame } from '../../context/GameContext';
 
 interface AgentEditorProps {
@@ -43,7 +45,11 @@ const PRESET_PORTRAITS = [
   { label: 'Goblin Raider', value: 'goblin.png' },
   { label: 'Dire Wolf', value: 'wolf.png' },
   { label: 'Restless Skeleton', value: 'skeleton.png' },
-  { label: 'Highway Bandit', value: 'bandit.png' }
+  { label: 'Highway Bandit', value: 'bandit.png' },
+  { label: 'Deep Mine', value: 'mine_entrance.png' },
+  { label: 'Harvest Farm', value: 'farm_barn.png' },
+  { label: 'Woodcutting Camp', value: 'woodcutting.png' },
+  { label: 'Fishing Pond', value: 'fishing.png' }
 ];
 
 const createBlankAgent = (): Agent => ({
@@ -77,6 +83,7 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
   const { actions } = useGame();
   const [agentsMap, setAgentsMap] = useState<Record<string, Agent>>({});
   const [nodesMap, setNodesMap] = useState<Record<string, WorldNode>>({});
+  const [itemsMap, setItemsMap] = useState<Record<string, ItemDefinition>>({});
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('ALL');
@@ -95,8 +102,10 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
     const mods = modService.loadMods();
     const allAgents = modService.getAllAgentsAndMobs(mods);
     const allNodes = modService.getMergedWorldNodes(mods);
+    const allItems = modService.getMergedItems(mods);
     setAgentsMap(allAgents);
     setNodesMap(allNodes);
+    setItemsMap(allItems);
 
     if (selectId === '__NEW__') {
       const blank = createBlankAgent();
@@ -155,6 +164,9 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
       ...agent,
       id: agent.id.trim(),
       name: agent.name.trim(),
+      resourceConfig: isResourceNpc(agent)
+        ? normalizeResourceConfig(agent.resourceConfig)
+        : agent.resourceConfig,
       stats: {
         ...agent.stats,
         name: agent.name.trim(),
@@ -267,19 +279,25 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
                 className="w-full bg-stone-950 border border-stone-800 rounded-lg pl-7 pr-2 py-1.5 text-xs text-white outline-none focus:border-rpg-gold"
               />
             </div>
-            <div className="flex gap-1">
-              {['ALL', 'NPC', 'MONSTER', 'CITY'].map(t => (
+            <div className="flex flex-wrap gap-1">
+              {[
+                { key: 'ALL', label: 'All' },
+                { key: 'NPC', label: 'NPC' },
+                { key: 'RESOURCE_NPC', label: 'Resource' },
+                { key: 'MONSTER', label: 'Mob' },
+                { key: 'CITY', label: 'City' },
+              ].map(t => (
                 <button
-                  key={t}
+                  key={t.key}
                   type="button"
-                  onClick={() => setTypeFilter(t)}
-                  className={`flex-1 py-1 rounded text-[10px] font-bold uppercase border ${
-                    typeFilter === t
+                  onClick={() => setTypeFilter(t.key)}
+                  className={`flex-1 py-1 px-1.5 rounded text-[10px] font-bold uppercase border whitespace-nowrap ${
+                    typeFilter === t.key
                       ? 'bg-stone-800 text-white border-stone-600'
                       : 'bg-stone-950 text-stone-500 border-stone-800'
                   }`}
                 >
-                  {t}
+                  {t.label}
                 </button>
               ))}
             </div>
@@ -408,11 +426,23 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
                   Card Type
                 </label>
                 <select
+                  data-testid="agent-editor-type-select"
                   value={agent.type}
-                  onChange={e => setAgent({ ...agent, type: e.target.value as AgentType })}
+                  onChange={e => {
+                    const nextType = e.target.value as AgentType;
+                    setAgent({
+                      ...agent,
+                      type: nextType,
+                      resourceConfig:
+                        nextType === 'RESOURCE_NPC'
+                          ? normalizeResourceConfig(agent.resourceConfig || DEFAULT_RESOURCE_CONFIG)
+                          : agent.resourceConfig,
+                    });
+                  }}
                   className="w-full bg-stone-950 border border-stone-700 rounded p-2.5 text-sm text-white focus:border-rpg-gold outline-none"
                 >
                   <option value="NPC">NPC</option>
+                  <option value="RESOURCE_NPC">Resource NPC (resource_npc)</option>
                   <option value="MONSTER">Monster</option>
                   <option value="CITY">Landmark / City</option>
                 </select>
@@ -483,6 +513,172 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
               </div>
             </div>
           </div>
+
+          {/* RESOURCE NPC CONFIGURATION */}
+          {isResourceNpc(agent) && (() => {
+            const cfg = normalizeResourceConfig(agent.resourceConfig);
+            const materialChoices = (Object.values(itemsMap) as ItemDefinition[])
+              .filter(item => item.id !== 'gold' && item.id !== 'sludge' && item.type === 'RESOURCE');
+
+            const updateResourceConfig = (patch: Partial<typeof cfg>) => {
+              setAgent({
+                ...agent,
+                resourceConfig: normalizeResourceConfig({ ...cfg, ...patch }),
+              });
+            };
+
+            const toggleYieldItem = (itemId: string) => {
+              const exists = cfg.yieldItems.includes(itemId);
+              if (exists && cfg.yieldItems.length <= 1) return; // Always keep at least 1 yield item
+              const nextYields = exists
+                ? cfg.yieldItems.filter(id => id !== itemId)
+                : [...cfg.yieldItems, itemId];
+              updateResourceConfig({ yieldItems: nextYields });
+            };
+
+            return (
+              <div
+                data-testid="resource-npc-config-panel"
+                className="bg-stone-900/70 p-4 md:p-6 rounded-xl border border-emerald-700/40 space-y-5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-3">
+                  <div className="flex items-center gap-2">
+                    <Pickaxe size={17} className="text-emerald-400" />
+                    <h3 className="text-emerald-300 font-serif font-bold tracking-wider uppercase text-sm">
+                      Resource Station Configuration (resource_npc)
+                    </h3>
+                  </div>
+                  <span className="text-[11px] font-mono text-stone-400">
+                    Yields {cfg.minAmount}–{cfg.maxAmount} materials (+{(cfg.scalingStat || 'str').toUpperCase()} bonus)
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                  <div className="sm:col-span-2">
+                    <label className="block text-[10px] font-bold text-stone-400 uppercase mb-1">
+                      Gather Action Label
+                    </label>
+                    <input
+                      type="text"
+                      data-testid="resource-gather-label-input"
+                      value={cfg.gatherLabel || ''}
+                      onChange={e =>
+                        setAgent({
+                          ...agent,
+                          resourceConfig: { ...cfg, gatherLabel: e.target.value },
+                        })
+                      }
+                      placeholder="e.g. Mine Ore, Chop Timber, Fish"
+                      className="w-full bg-stone-950 border border-stone-700 rounded p-2 text-xs text-white focus:border-emerald-500 outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-stone-400 uppercase mb-1">
+                      Min Amount
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      data-testid="resource-min-amount-input"
+                      value={cfg.minAmount}
+                      onChange={e => {
+                        const val = Math.max(1, parseInt(e.target.value, 10) || 1);
+                        updateResourceConfig({
+                          minAmount: val,
+                          maxAmount: Math.max(val, cfg.maxAmount),
+                        });
+                      }}
+                      className="w-full bg-stone-950 border border-stone-700 rounded p-2 text-xs text-white font-mono text-center"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-stone-400 uppercase mb-1">
+                      Max Amount
+                    </label>
+                    <input
+                      type="number"
+                      min={cfg.minAmount}
+                      data-testid="resource-max-amount-input"
+                      value={cfg.maxAmount}
+                      onChange={e => {
+                        const val = Math.max(cfg.minAmount, parseInt(e.target.value, 10) || cfg.minAmount);
+                        updateResourceConfig({ maxAmount: val });
+                      }}
+                      className="w-full bg-stone-950 border border-stone-700 rounded p-2 text-xs text-white font-mono text-center"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-stone-400 uppercase mb-1">
+                      Cooldown (Turns)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={cfg.cooldownTurns ?? 1}
+                      onChange={e =>
+                        updateResourceConfig({
+                          cooldownTurns: Math.max(0, parseInt(e.target.value, 10) || 0),
+                        })
+                      }
+                      className="w-full bg-stone-950 border border-stone-700 rounded p-2 text-xs text-white font-mono text-center"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+                  <div>
+                    <label className="block text-[10px] font-bold text-stone-400 uppercase mb-1">
+                      Bonus Scaling Stat
+                    </label>
+                    <select
+                      data-testid="resource-scaling-stat-select"
+                      value={cfg.scalingStat || 'str'}
+                      onChange={e => updateResourceConfig({ scalingStat: e.target.value as Attribute })}
+                      className="w-full bg-stone-950 border border-stone-700 rounded p-2 text-xs text-amber-300 outline-none"
+                    >
+                      <option value="str">STR (Strength · Default)</option>
+                      <option value="dex">DEX (Dexterity)</option>
+                      <option value="con">CON (Constitution)</option>
+                      <option value="int">INT (Intelligence)</option>
+                      <option value="wis">WIS (Wisdom)</option>
+                      <option value="cha">CHA (Charisma)</option>
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2 text-[11px] text-stone-400">
+                    Each +2 stat modifier above +0 adds +1 guaranteed bonus unit to the random roll (e.g., Stat 14 = +1 bonus, Stat 18 = +2 bonus).
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-stone-400 uppercase mb-2">
+                    Yield Materials Pool ({cfg.yieldItems.length} selected)
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {materialChoices.map(item => {
+                      const active = cfg.yieldItems.includes(item.id);
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => toggleYieldItem(item.id)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors ${
+                            active
+                              ? 'bg-emerald-900/60 border-emerald-500 text-emerald-100'
+                              : 'bg-stone-950 border-stone-800 text-stone-400 hover:border-stone-600'
+                          }`}
+                        >
+                          {item.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* SECTION 2: STATS */}
           <div className="bg-stone-900/60 p-4 md:p-6 rounded-xl border border-stone-800">

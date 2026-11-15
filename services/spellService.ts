@@ -1,5 +1,6 @@
 
-import { Agent, Spell, ActiveBuff, VFXType, CharacterStats, ItemBuff } from '../types';
+import { Agent, Spell, ActiveBuff, VFXType, CharacterStats, ItemBuff, StatusEffectType } from '../types';
+import { getDebuffResistChance, getHealingBonus } from './statRules';
 
 interface CastResult {
   success: boolean;
@@ -13,6 +14,10 @@ interface TurnResult {
     updatedAgent: Agent;
     logs: string[];
 }
+
+const HOSTILE_STATUSES: StatusEffectType[] = [
+    'stun', 'root', 'blind', 'silence', 'charm', 'poison', 'burn', 'knockback', 'bleed'
+];
 
 class SpellService {
 
@@ -56,7 +61,12 @@ class SpellService {
     }
 
     // --- MAIN ACTION: Cast Spell ---
-    public castSpell(caster: Agent, spell: Spell, targetAgents: Agent[] = []): CastResult {
+    public castSpell(
+        caster: Agent,
+        spell: Spell,
+        targetAgents: Agent[] = [],
+        rng: () => number = Math.random
+    ): CastResult {
         let newCaster = JSON.parse(JSON.stringify(caster)) as Agent;
         
         // Clone all targets
@@ -89,14 +99,37 @@ class SpellService {
         // 3. Determine VFX
         let vfxType: VFXType = spell.vfx || 'force';
 
+        // Reworked WIS scaling for healing effects
+        const wisHealBonus = getHealingBonus(newCaster.stats.wis);
+        const scaledEffects: Partial<CharacterStats> | undefined = spell.effects
+            ? {
+                ...spell.effects,
+                ...(typeof spell.effects.hp === 'number' && spell.effects.hp > 0
+                    ? { hp: spell.effects.hp + wisHealBonus }
+                    : {})
+              }
+            : undefined;
+
+        const hasHostileStatus = Boolean(spell.status?.some(s => HOSTILE_STATUSES.includes(s)));
+        const hasNegativeStatEffect = Boolean(
+            scaledEffects && Object.values(scaledEffects).some(v => typeof v === 'number' && v < 0)
+        );
+        const isHostileDebuff = hasHostileStatus || hasNegativeStatEffect;
+
         // 4. APPLY EFFECTS (To Targets)
         newTargets.forEach(actualTarget => {
+            // Reworked CHA Resolve: Target can resist incoming hostile debuffs/status effects
+            if (isHostileDebuff && actualTarget.id !== newCaster.id) {
+                const resistPct = getDebuffResistChance(actualTarget.stats.cha);
+                if (resistPct > 0 && rng() * 100 < resistPct) {
+                    logs.push(`${actualTarget.name} resisted ${spell.name} debuff (${resistPct}% CHA Resolve)!`);
+                    return;
+                }
+            }
+
             // A. Duration Effects (Buffs / DoTs)
-            if (spell.duration > 0 && (spell.effects || spell.status)) {
-                
-                // Determine if this is a DoT (Resource over time) or Buff (Stat change)
-                // We check if the effects contain resource keys
-                const isDot = spell.effects ? Object.keys(spell.effects).some(k => ['hp', 'mana', 'stamina'].includes(k)) : false;
+            if (spell.duration > 0 && (scaledEffects || spell.status)) {
+                const isDot = scaledEffects ? Object.keys(scaledEffects).some(k => ['hp', 'mana', 'stamina'].includes(k)) : false;
 
                 const newBuff: ActiveBuff = {
                     id: Math.random().toString(36).substr(2, 9),
@@ -104,32 +137,30 @@ class SpellService {
                     name: spell.name,
                     remainingTurns: spell.duration,
                     maxTurns: spell.duration,
-                    effects: spell.effects || {},
+                    effects: scaledEffects || {},
                     status: spell.status || [],
                     isDot: isDot
                 };
                 
                 actualTarget.activeBuffs.push(newBuff);
                 
-                // If it's a STAT BUFF (not DoT), apply immediately
-                if (!isDot && spell.effects) {
-                    const buffedTarget = this.applyStatChanges(actualTarget, spell.effects, false);
+                if (!isDot && scaledEffects) {
+                    const buffedTarget = this.applyStatChanges(actualTarget, scaledEffects, false);
                     Object.assign(actualTarget, buffedTarget);
                 }
 
                 logs.push(`${actualTarget.name} is affected by ${spell.name} (${spell.duration} turns).`);
             }
             // B. Instant Effects (Duration 0)
-            else if (spell.duration === 0 && spell.effects) {
-                const changedTarget = this.applyStatChanges(actualTarget, spell.effects, false);
-                // Log notable changes
-                if (spell.effects.hp) {
+            else if (spell.duration === 0 && scaledEffects) {
+                const changedTarget = this.applyStatChanges(actualTarget, scaledEffects, false);
+                if (scaledEffects.hp) {
                     const diff = changedTarget.stats.hp - actualTarget.stats.hp;
                     if (diff > 0) logs.push(`${actualTarget.name} healed for ${diff} HP.`);
                     if (diff < 0) logs.push(`${actualTarget.name} takes ${Math.abs(diff)} damage.`);
                 }
-                if (spell.effects.mana && spell.effects.mana > 0) logs.push(`${actualTarget.name} recovered mana.`);
-                if (spell.effects.stamina && spell.effects.stamina > 0) logs.push(`${actualTarget.name} recovered stamina.`);
+                if (scaledEffects.mana && scaledEffects.mana > 0) logs.push(`${actualTarget.name} recovered mana.`);
+                if (scaledEffects.stamina && scaledEffects.stamina > 0) logs.push(`${actualTarget.name} recovered stamina.`);
                 
                 Object.assign(actualTarget, changedTarget);
             }
@@ -140,7 +171,6 @@ class SpellService {
              logs.push(`You cast ${spell.name}, but it affected no one.`);
         } 
 
-        // Filter out caster from targets list to avoid duplication if self-cast
         const finalTargets = newTargets.filter(t => t.id !== newCaster.id);
 
         return {

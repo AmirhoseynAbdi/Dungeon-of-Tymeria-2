@@ -3,6 +3,7 @@ import { MapModal } from './components/MapModal';
 import { InventoryModal } from './components/InventoryModal';
 import { TradeModal } from './components/TradeModal';
 import { HeroModal } from './components/HeroModal';
+import { LevelUpModal } from './components/LevelUpModal';
 import { EventModal } from './components/EventModal';
 import { SettingsModal } from './components/SettingsModal';
 import { SpellBookModal } from './components/SpellBookModal';
@@ -11,6 +12,8 @@ import { AlchemyModal } from './components/AlchemyModal';
 import { GameOverModal } from './components/GameOverModal';
 import { QuestTheaterModal } from './components/QuestTheaterModal';
 import { QuestJournalModal } from './components/QuestJournalModal';
+import { IntroSequenceModal } from './components/IntroSequenceModal';
+import { TutorialsModal } from './components/TutorialsModal';
 import { VFXLayer } from './components/VFXLayer';
 import { GameLogViewer } from './components/GameLogViewer';
 import { D20Roller } from './components/D20Roller';
@@ -29,6 +32,7 @@ import { EventEditor } from './components/editor/EventEditor';
 import { QuestEditor } from './components/editor/QuestEditor';
 import { BestiaryEditor } from './components/editor/BestiaryEditor';
 import { useGame } from './context/GameContext';
+import { SAVE_PROFILE_LABELS } from './services/storageService';
 import { ActiveQuestProgress } from './types';
 import { X } from 'lucide-react';
 
@@ -88,6 +92,9 @@ const App: React.FC = () => {
     isCombatOpen,
     isAlchemyOpen,
     isQuestJournalOpen,
+    isLevelUpOpen,
+    isTutorialsOpen,
+    isIntroOpen,
   } = uiState;
 
   useEffect(() => {
@@ -237,17 +244,17 @@ const App: React.FC = () => {
     if (view === 'MENU') {
       return (
         <MainMenu
-          onNewGame={() => {
-            actions.handleReset();
+          activeProfileId={state.activeProfileId}
+          onStartNewProfile={(profileId) => {
+            actions.selectProfileAndStartNew(profileId);
             setView('GAME');
           }}
-          onContinue={() => {
-            const success = actions.handleLoadGame();
-            if (success) setView('GAME');
-            else {
-              actions.handleReset();
-              setView('GAME');
-            }
+          onContinueProfile={(profileId) => {
+            actions.selectProfileAndLoad(profileId);
+            setView('GAME');
+          }}
+          onDeleteProfile={(profileId) => {
+            actions.deleteProfileSave(profileId);
           }}
           onMods={() => {
             setEditorState('DASHBOARD');
@@ -256,6 +263,9 @@ const App: React.FC = () => {
           onTools={() => {
             setEditorState('DASHBOARD');
             setView('EDITOR');
+          }}
+          onTutorials={() => {
+            actions.setUiState((prev) => ({ ...prev, isTutorialsOpen: true }));
           }}
         />
       );
@@ -280,7 +290,12 @@ const App: React.FC = () => {
     ).filter((p) => !p.isCompleted).length;
 
     return (
-      <div className="h-full flex flex-col relative overflow-hidden bg-[#0b0d0e]">
+      <div
+        className="h-full flex flex-col relative overflow-hidden bg-[#0b0d0e]"
+        data-ambient-theme={state.activeAmbientTheme}
+        data-ambient-cue={state.activeAmbientCue}
+        data-ambient-label={state.activeAmbientLabel}
+      >
         <VFXLayer
           effect={currentVfx}
           hpPercentage={playerAgent ? (playerAgent.stats.hp / playerAgent.stats.maxHp) * 100 : 100}
@@ -297,6 +312,9 @@ const App: React.FC = () => {
               quests={quests}
               questState={questState}
               activeQuestCount={activeQuestCount}
+              activeEncounterOutcome={state.activeEncounterOutcome}
+              onDismissEncounterOutcome={actions.clearEncounterOutcome}
+              isDiceRolling={Boolean(diceRollRequest)}
               onAcceptQuest={actions.acceptQuest}
               onRefuseQuest={actions.refuseQuest}
               onAgentClick={actions.handleAgentClick}
@@ -304,6 +322,7 @@ const App: React.FC = () => {
               onPassTurn={() => actions.handlePassTurn(false)}
               onOpenMap={() => actions.setUiState((prev) => ({ ...prev, isMapOpen: true }))}
               onOpenHero={() => actions.setUiState((prev) => ({ ...prev, isHeroOpen: true }))}
+              onOpenLevelUp={() => actions.setUiState((prev) => ({ ...prev, isLevelUpOpen: true }))}
               onOpenInventory={() =>
                 actions.setUiState((prev) => ({ ...prev, isInventoryOpen: true }))
               }
@@ -313,17 +332,23 @@ const App: React.FC = () => {
               onOpenSpells={() =>
                 actions.setUiState((prev) => ({ ...prev, isSpellBookOpen: true }))
               }
+              onOpenTutorials={() =>
+                actions.setUiState((prev) => ({ ...prev, isTutorialsOpen: true }))
+              }
               onOpenSettings={() =>
                 actions.setUiState((prev) => ({ ...prev, isSettingsOpen: true }))
               }
               onReset={() => setView('MENU')}
               controlMode={gameSettings.controlMode}
+              currentTurn={state.turnCount}
+              resourceNpcLastGatheredTurn={state.resourceNpcLastGatheredTurn}
             />
           </div>
 
           {/* Mobile Compact Log Toggle (avoids colliding with full-width bottom encounter card) */}
           <button
             type="button"
+            data-spotlight-id="chronicle-log"
             onClick={() => setShowLog(!showLog)}
             title="Toggle Chronicle Log"
             aria-label="Toggle Chronicle Log"
@@ -338,6 +363,7 @@ const App: React.FC = () => {
           {/* Desktop Bottom-Right Minimalist Chronicle Log Dock */}
           <button
             type="button"
+            data-spotlight-id="chronicle-log"
             onClick={() => setShowLog(!showLog)}
             title="Toggle Chronicle Log"
             aria-label="Toggle Chronicle Log"
@@ -433,6 +459,15 @@ const App: React.FC = () => {
             onClose={() => actions.setUiState((prev) => ({ ...prev, isHeroOpen: false }))}
             agent={playerAgent}
             onUnequip={actions.handleUnequipItem}
+            onUpgradeStat={actions.handleUpgradeStat}
+          />
+        )}
+        {playerAgent && (
+          <LevelUpModal
+            isOpen={isLevelUpOpen}
+            agent={playerAgent}
+            onUpgradeStat={actions.handleUpgradeStat}
+            onClose={() => actions.setUiState((prev) => ({ ...prev, isLevelUpOpen: false }))}
           />
         )}
         {playerAgent && (
@@ -447,11 +482,12 @@ const App: React.FC = () => {
           isOpen={isSettingsOpen}
           onClose={() => actions.setUiState((prev) => ({ ...prev, isSettingsOpen: false }))}
           settings={gameSettings}
+          activeProfileLabel={SAVE_PROFILE_LABELS[state.activeProfileId]}
           onUpdateSettings={(newSettings) =>
             actions.setGameSettings((prev) => ({ ...prev, ...newSettings }))
           }
           onResetGame={() => {
-            actions.handleReset();
+            actions.handleReset(state.activeProfileId);
             setView('MENU');
           }}
         />
@@ -466,9 +502,18 @@ const App: React.FC = () => {
 
         {diceRollRequest && (
           <D20Roller
+            title={diceRollRequest.title}
+            subtitle={diceRollRequest.subtitle}
             attribute={diceRollRequest.attribute}
+            minRoll={diceRollRequest.minRoll}
+            maxRoll={diceRollRequest.maxRoll}
+            rangeLabel={diceRollRequest.rangeLabel}
             modifier={diceRollRequest.modifier}
+            modifierLabel={diceRollRequest.modifierLabel}
             dc={diceRollRequest.dc}
+            targetLabel={diceRollRequest.targetLabel}
+            predeterminedRoll={diceRollRequest.predeterminedRoll}
+            subResultText={diceRollRequest.subResultText}
             onComplete={diceRollRequest.onComplete}
           />
         )}
@@ -523,14 +568,34 @@ const App: React.FC = () => {
             }}
           />
         )}
+
+        <IntroSequenceModal
+          isOpen={isIntroOpen}
+          onComplete={actions.completeIntro}
+          onSkip={actions.completeIntro}
+        />
       </div>
     );
+  };
+
+  const handleReplayIntroFromTutorials = () => {
+    actions.setUiState((prev) => ({ ...prev, isTutorialsOpen: false }));
+    if (view === 'MENU') {
+      actions.selectProfileAndLoad(state.activeProfileId);
+      setView('GAME');
+    }
+    actions.setUiState((prev) => ({ ...prev, isTutorialsOpen: false, isIntroOpen: true }));
   };
 
   return (
     <div className="w-screen h-screen bg-black flex items-center justify-center overflow-hidden select-none">
       <div className="w-full h-full max-w-[1920px] bg-stone-950 shadow-2xl overflow-hidden flex flex-col relative">
         {renderContent()}
+        <TutorialsModal
+          isOpen={isTutorialsOpen}
+          onClose={() => actions.setUiState((prev) => ({ ...prev, isTutorialsOpen: false }))}
+          onReplayIntro={handleReplayIntroFromTutorials}
+        />
       </div>
     </div>
   );

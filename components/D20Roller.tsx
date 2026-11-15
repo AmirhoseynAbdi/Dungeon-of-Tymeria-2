@@ -1,254 +1,421 @@
-
-import React, { useState, useEffect, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
+import { motion } from 'framer-motion';
 import { audioService } from '../services/audioService';
+import {
+  getD20FaceValueForRange,
+  projectD20Mesh,
+  rollInRange,
+} from '../services/diceService';
 
-interface DiceRollerProps {
+interface D20RollerProps {
+  title?: string;
+  subtitle?: string;
   attribute?: string;
+  minRoll?: number;
+  maxRoll?: number;
+  rangeLabel?: string;
   modifier?: number;
+  modifierLabel?: string;
   dc?: number;
+  targetLabel?: string;
+  predeterminedRoll?: number;
+  subResultText?: string;
   onComplete?: (roll: number, total: number) => void;
 }
 
-export const D20Roller: React.FC<DiceRollerProps> = ({ 
-  attribute = 'STR', 
-  modifier = 0, 
-  dc = 10, 
-  onComplete 
-}) => {
-  const [isRolling, setIsRolling] = useState(true);
-  const [displayNumber, setDisplayNumber] = useState(1);
-  const [result, setResult] = useState<{ roll: number, total: number } | null>(null);
+const MotionDiv = motion.div as any;
 
-  // --- Geometry Constants ---
-  const sideLength = 120; // Increased size for better visibility
-  const height = sideLength * 0.866; // Height of equilateral triangle (sqrt(3)/2 * side)
-  // Distance from center to face (Inradius)
-  const radius = sideLength * 0.75576; 
-  
-  // Angles for Icosahedron
-  // Top/Bottom Cap inclination from horizontal plane
-  const capAngle = 52.62; 
-  // Middle ring inclination
-  const ringAngle = 10.81;
+export const D20Roller: React.FC<D20RollerProps> = ({
+  title,
+  subtitle,
+  attribute = 'CHECK',
+  minRoll = 1,
+  maxRoll = 20,
+  rangeLabel,
+  modifier = 0,
+  modifierLabel,
+  dc,
+  targetLabel = 'DC',
+  predeterminedRoll,
+  subResultText,
+  onComplete,
+}) => {
+  const safeMin = Math.max(1, Math.floor(minRoll));
+  const safeMax = Math.max(safeMin, Math.floor(maxRoll));
+  const effectiveRangeLabel = rangeLabel || `${safeMin}-${safeMax}`;
+  const hasThreshold = typeof dc === 'number' && !Number.isNaN(dc);
+
+  const [rolling, setRolling] = useState(true);
+  const [finalRoll, setFinalRoll] = useState<number>(() =>
+    typeof predeterminedRoll === 'number'
+      ? Math.min(safeMax, Math.max(safeMin, Math.floor(predeterminedRoll)))
+      : safeMax
+  );
+  const [displayRoll, setDisplayRoll] = useState<number>(finalRoll);
+  const [resultState, setResultState] = useState<'none' | 'success' | 'fail'>('none');
+  const [rotation, setRotation] = useState<{ rx: number; ry: number; rz: number }>({
+    rx: 12.5,
+    ry: -9.4,
+    rz: 6.2,
+  });
+  const [dieScale, setDieScale] = useState<number>(0.88);
+
+  const completedRef = useRef(false);
+  const finalRollRef = useRef(finalRoll);
+  const rafRef = useRef<number | null>(null);
+
+  const finishNow = useCallback(() => {
+    if (completedRef.current) return;
+    completedRef.current = true;
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    const r = finalRollRef.current;
+    if (onComplete) {
+      onComplete(r, r + modifier);
+    }
+  }, [modifier, onComplete]);
 
   useEffect(() => {
-    if (!isRolling) return;
+    completedRef.current = false;
+    setRolling(true);
+    setResultState('none');
 
     audioService.playUiSound('click');
-    let interval: ReturnType<typeof setTimeout>;
-    const duration = 1000; 
-    const startTime = Date.now();
 
-    const tick = () => {
-      const elapsed = Date.now() - startTime;
-      if (elapsed > duration) {
-        const finalRoll = Math.floor(Math.random() * 20) + 1;
-        const total = finalRoll + modifier;
-        setResult({ roll: finalRoll, total });
-        setIsRolling(false);
-        setDisplayNumber(finalRoll);
-        if (onComplete) setTimeout(() => onComplete(finalRoll, total), 2500);
+    const r =
+      typeof predeterminedRoll === 'number'
+        ? Math.min(safeMax, Math.max(safeMin, Math.floor(predeterminedRoll)))
+        : rollInRange(safeMin, safeMax);
+
+    finalRollRef.current = r;
+    setFinalRoll(r);
+
+    const total = r + modifier;
+    const isStandardD20Check = safeMin === 1 && safeMax === 20 && hasThreshold;
+    const isSuccess = hasThreshold
+      ? isStandardD20Check
+        ? r === 20 || (r !== 1 && total >= (dc as number))
+        : total >= (dc as number)
+      : true;
+
+    // True 3D tumbling animation decelerating smoothly to (0, 0, 0) where Face 0 faces camera
+    const startRx = Math.PI * 6; // 3 full X rotations
+    const startRy = -Math.PI * 4; // 2 full Y rotations
+    const startRz = Math.PI * 2; // 1 full Z rotation
+    const durationMs = 1050;
+    const startTime = performance.now();
+
+    const animateFrame = (now: number) => {
+      const elapsed = now - startTime;
+      const t = Math.min(1, Math.max(0, elapsed / durationMs));
+      // Quartic ease-out so the die spins briskly and settles onto Face 0
+      const easeOut = 1 - Math.pow(1 - t, 4);
+      const remaining = 1 - easeOut;
+
+      setRotation({
+        rx: startRx * remaining,
+        ry: startRy * remaining,
+        rz: startRz * remaining,
+      });
+
+      // Physical bounce scale curve
+      const bounceScale =
+        t < 0.35
+          ? 0.88 + (t / 0.35) * 0.2
+          : t < 0.85
+          ? 1.08 - ((t - 0.35) / 0.5) * 0.1
+          : 0.98 + ((t - 0.85) / 0.15) * 0.08;
+      setDieScale(bounceScale);
+
+      if (t < 0.78) {
+        const stepIdx = Math.floor(elapsed / 70);
+        const cyclingVal = safeMin + ((stepIdx * 7 + r) % (safeMax - safeMin + 1));
+        setDisplayRoll(cyclingVal);
       } else {
-        setDisplayNumber(Math.floor(Math.random() * 20) + 1);
-        interval = setTimeout(tick, 50 + (elapsed / duration) * 200);
+        setDisplayRoll(r);
+      }
+
+      if (t < 1) {
+        rafRef.current = requestAnimationFrame(animateFrame);
+      } else {
+        setRotation({ rx: 0, ry: 0, rz: 0 });
+        setDieScale(1.06);
+        setDisplayRoll(r);
+        setRolling(false);
+        setResultState(isSuccess ? 'success' : 'fail');
+
+        if (isSuccess) {
+          audioService.playUiSound('success');
+        } else {
+          audioService.playUiSound('error');
+        }
       }
     };
-    tick();
-    return () => clearTimeout(interval);
-  }, [modifier, onComplete, isRolling, dc]);
 
-  const isSuccess = result ? result.total >= dc : false;
+    rafRef.current = requestAnimationFrame(animateFrame);
 
-  const faces = useMemo(() => {
-    const f = [];
-    
-    // --- Band 1: Top Cap (Faces 1-5) ---
-    // Point UP. 
-    for (let i = 0; i < 5; i++) {
-      f.push({ 
-        id: i, 
-        y: i * 72, 
-        x: capAngle, 
-        z: 0, 
-        isResult: i === 0, // We land on Face 0
-        inverted: false
-      });
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, [safeMin, safeMax, predeterminedRoll, modifier, dc, hasThreshold]);
+
+  const handleActionClick = useCallback(() => {
+    if (rolling) {
+      // If clicked while spinning, snap immediately to settled result so player can see the roll
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      const r = finalRollRef.current;
+      const total = r + modifier;
+      const isStandardD20Check = safeMin === 1 && safeMax === 20 && hasThreshold;
+      const isSuccess = hasThreshold
+        ? isStandardD20Check
+          ? r === 20 || (r !== 1 && total >= (dc as number))
+          : total >= (dc as number)
+        : true;
+      setRotation({ rx: 0, ry: 0, rz: 0 });
+      setDieScale(1.06);
+      setDisplayRoll(r);
+      setRolling(false);
+      setResultState(isSuccess ? 'success' : 'fail');
+      return;
     }
-    
-    // --- Band 2: Upper Middle (Faces 6-10) ---
-    // Point DOWN. Attached to Band 1 bases.
-    // MUST have same Y rotation as Band 1 to share the horizontal edge.
-    for (let i = 0; i < 5; i++) {
-      f.push({ 
-        id: i + 5, 
-        y: i * 72, 
-        x: ringAngle, 
-        z: 180, // Flipped to point down
-        isResult: false,
-        inverted: true
-      });
-    }
+    finishNow();
+  }, [rolling, modifier, safeMin, safeMax, hasThreshold, dc, finishNow]);
 
-    // --- Band 3: Lower Middle (Faces 11-15) ---
-    // Point UP. Interlocked with Band 2.
-    // Offset by 36 degrees Y.
-    for (let i = 0; i < 5; i++) {
-      f.push({ 
-        id: i + 10, 
-        y: i * 72 + 36, 
-        x: -ringAngle, // Tilt down
-        z: 0,
-        isResult: false,
-        inverted: false
-      });
-    }
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
+        e.preventDefault();
+        handleActionClick();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handleActionClick]);
 
-    // --- Band 4: Bottom Cap (Faces 16-20) ---
-    // Point DOWN. Attached to Band 3 bases.
-    // Must match Y rotation of Band 3.
-    for (let i = 0; i < 5; i++) {
-      f.push({ 
-        id: i + 15, 
-        y: i * 72 + 36, 
-        x: -capAngle, 
-        z: 180,
-        isResult: false,
-        inverted: true
-      });
-    }
+  const projectedFaces = projectD20Mesh({
+    rx: rotation.rx,
+    ry: rotation.ry,
+    rz: rotation.rz,
+    radius: 78,
+    centerX: 100,
+    centerY: 102,
+  });
 
-    return f;
-  }, []);
+  const getFacetFill = (lighting: number, isPrimary: boolean) => {
+    if (resultState === 'success') {
+      const l = Math.round(22 + lighting * (isPrimary ? 26 : 18));
+      return `hsl(42, 78%, ${l}%)`;
+    }
+    if (resultState === 'fail') {
+      const l = Math.round(18 + lighting * (isPrimary ? 22 : 15));
+      return `hsl(0, 72%, ${l}%)`;
+    }
+    const l = Math.round(12 + lighting * 18);
+    return `hsl(220, 16%, ${l}%)`;
+  };
+
+  const strokeColor =
+    resultState === 'success'
+      ? '#facc15'
+      : resultState === 'fail'
+      ? '#f87171'
+      : '#d9b664';
+
+  const totalValue = finalRoll + modifier;
+  const headerTitle = title || `${attribute.toUpperCase()} Check`;
+  const modSign = modifier >= 0 ? `+${modifier}` : `${modifier}`;
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 backdrop-blur-md p-4 perspective-[1000px] font-sans">
-      <motion.div
-        {...{
-          initial: { opacity: 0, scale: 0.9 },
-          animate: { opacity: 1, scale: 1 },
-          exit: { opacity: 0, scale: 0.9 },
-        }}
-        className="bg-[#111316] border border-white/12 rounded-2xl p-6 md:p-10 max-w-sm w-full text-center shadow-2xl relative overflow-hidden"
+    <div
+      data-testid="d20-roller-modal"
+      data-roll-range={effectiveRangeLabel}
+      onClick={handleActionClick}
+      className="fixed inset-0 z-[250] flex items-center justify-center bg-black/80 backdrop-blur-md cursor-pointer select-none p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="flex flex-col items-center justify-center relative px-6 py-5 rounded-2xl bg-[#111316]/95 border border-white/15 shadow-2xl max-w-sm w-full"
       >
-        <h2 className="text-2xl font-serif text-[#f3efe7] font-semibold mb-2 tracking-tight">
-          {attribute} Check
-        </h2>
-        <div className="text-stone-400 text-xs mb-10 uppercase tracking-widest flex justify-center items-center gap-2">
-          <span>DC</span>
-          <span className="bg-[#16191e] px-2 py-0.5 rounded-md font-mono tabular-nums text-[#f3efe7] font-semibold border border-white/10">
-            {dc}
-          </span>
+        {/* Header & Roll Range Info */}
+        <div className="text-center mb-3 z-10 w-full">
+          <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#d9b664] mb-1">
+            D20 Dice Roll · Range {effectiveRangeLabel}
+          </div>
+          <h2 className="text-lg sm:text-xl font-display font-bold text-[#f3efe7] uppercase tracking-wider leading-tight">
+            {headerTitle}
+          </h2>
+          {subtitle && (
+            <p className="text-xs text-stone-400 mt-0.5 font-sans">{subtitle}</p>
+          )}
+          <div className="flex flex-wrap items-center justify-center gap-2.5 mt-2.5 text-xs font-mono tabular-nums text-stone-300 border-t border-b border-white/10 py-1.5">
+            <span>
+              Roll Numbers: <strong className="text-[#d9b664]">{effectiveRangeLabel}</strong>
+            </span>
+            {modifier !== 0 && (
+              <>
+                <span className="text-stone-600">·</span>
+                <span>
+                  {modifierLabel || `${attribute.toUpperCase()} Mod`}:{' '}
+                  <strong className="text-stone-100">{modSign}</strong>
+                </span>
+              </>
+            )}
+            {hasThreshold && (
+              <>
+                <span className="text-stone-600">·</span>
+                <span>
+                  {targetLabel}: <strong className="text-amber-300">{dc}</strong>
+                </span>
+              </>
+            )}
+          </div>
         </div>
 
-        {/* 3D Scene Container */}
-        <div className="relative w-[120px] h-[120px] mx-auto mb-16 perspective-[1000px]">
-          <motion.div
-            className="w-full h-full relative preserve-3d"
-            style={{ transformStyle: 'preserve-3d' }}
-            {...{
-              animate: isRolling ? {
-                rotateX: [0, 360, 720, 1080],
-                rotateY: [0, 480, 960, 1440],
-                rotateZ: [0, 180, 360],
-              } : {
-                  // To land on Face 0 (y:0, x:52.62, z:0), we rotate the container opposite
-                  rotateX: -capAngle,
-                  rotateY: 0,
-                  rotateZ: 0,
-              },
-              transition: isRolling 
-                  ? { duration: 2, ease: 'linear', repeat: Infinity } 
-                  : { type: 'spring', damping: 15, stiffness: 60, mass: 1 }
+        {/* True 3D-Projected Watertight Icosahedron (D20) SVG Stage */}
+        <div className="w-48 h-48 flex items-center justify-center relative my-1">
+          {!rolling && (
+            <div
+              className="absolute inset-6 rounded-full transition-opacity duration-500 blur-2xl opacity-45 pointer-events-none"
+              style={{
+                background:
+                  resultState === 'success'
+                    ? '#facc15'
+                    : resultState === 'fail'
+                    ? '#ef4444'
+                    : '#d9b664',
+              }}
+            />
+          )}
+
+          <svg
+            viewBox="0 0 200 200"
+            className="w-48 h-48 overflow-visible drop-shadow-[0_14px_24px_rgba(0,0,0,0.85)]"
+            style={{
+              transform: `scale(${dieScale.toFixed(3)})`,
+              transition: rolling ? 'none' : 'transform 0.25s ease-out',
             }}
           >
-            {faces.map((face, index) => {
-               const showResult = face.isResult;
-               // Static number assignment (pseudo-random looking)
-               // Ensure 1 and 20 are opposite (classic die layout) roughly respected by random scatter here
-               const staticNum = ((index * 7) % 20) + 1;
-               const displayVal = showResult ? displayNumber : staticNum; 
+            {projectedFaces.map((face) => {
+              const isSettledCenter = !rolling && face.isPrimaryFace;
+              const numVal = getD20FaceValueForRange(
+                face.faceIndex,
+                safeMin,
+                safeMax,
+                displayRoll
+              );
+              const numberOpacity = isSettledCenter
+                ? 1
+                : Math.max(0.18, Math.min(0.82, (face.normalZ - 0.1) * 0.95));
 
-               return (
-                <div
-                    key={face.id}
-                    className="absolute top-0 left-0 flex items-center justify-center backface-hidden"
-                    style={{
-                        width: `${sideLength}px`,
-                        height: `${height}px`,
-                        // CRITICAL: Centroid of triangle is at 2/3 of height from top (since tip is top)
-                        // This ensures rotations happen around the geometric center, closing gaps.
-                        transformOrigin: '50% 66.666%', 
-                        transform: `
-                            rotateY(${face.y}deg) 
-                            rotateX(${face.x}deg) 
-                            translateZ(${radius}px) 
-                            rotateZ(${face.z}deg)
-                            scale(1.02) 
-                        `,
-                        // Use clip-path for shape
-                        clipPath: 'polygon(50% 0%, 0% 100%, 100% 100%)',
-                        background: !isRolling && isSuccess && showResult
-                            ? 'linear-gradient(180deg, #166534, #22c55e)' 
-                            : !isRolling && !isSuccess && showResult
-                                ? 'linear-gradient(180deg, #991b1b, #ef4444)' 
-                                : 'linear-gradient(135deg, #292524, #57534e)',
-                    }}
-                >
-                    {/* Inner content wrapper */}
-                    <div 
-                        className="w-full h-full relative flex justify-center"
-                        style={{
-                            // Counter-rotate text for inverted (tip down) faces so numbers look upright
-                            transform: face.inverted ? 'rotate(180deg) translateY(-20%)' : 'translateY(10%)'
-                        }}
+              return (
+                <g key={face.faceIndex}>
+                  <polygon
+                    points={face.pointsAttr}
+                    fill={getFacetFill(face.lighting, isSettledCenter)}
+                    stroke={strokeColor}
+                    strokeWidth={isSettledCenter ? 2.4 : 1.35}
+                    strokeLinejoin="round"
+                  />
+                  {face.normalZ > 0.18 && (
+                    <text
+                      x={face.centroidX}
+                      y={face.centroidY + (isSettledCenter ? 1.5 : 1)}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fill={isSettledCenter ? '#ffffff' : '#e7e5e4'}
+                      opacity={numberOpacity}
+                      fontWeight={isSettledCenter ? '800' : '600'}
+                      fontSize={isSettledCenter ? (numVal >= 100 ? '18' : '22') : '10'}
+                      fontFamily="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
+                      style={{
+                        userSelect: 'none',
+                        pointerEvents: 'none',
+                        textShadow: isSettledCenter
+                          ? '0 2px 6px rgba(0,0,0,0.95)'
+                          : '0 1px 2px rgba(0,0,0,0.85)',
+                      }}
                     >
-                         <div className="absolute inset-0 border-b-[6px] border-black/10" />
-                        
-                        <span 
-                            className={`mt-[35%] font-serif font-bold select-none
-                                ${showResult ? 'text-4xl text-white drop-shadow-md' : 'text-xl text-stone-300 opacity-60'}
-                            `}
-                        >
-                            {displayVal}
-                        </span>
-                    </div>
-                </div>
-               );
+                      {numVal}
+                    </text>
+                  )}
+                </g>
+              );
             })}
-          </motion.div>
+          </svg>
         </div>
 
-        {/* Results Area */}
-        <div className="h-20 flex flex-col justify-center items-center gap-2">
-          <AnimatePresence>
-          {!isRolling && result && (
-            <>
-                <motion.div
-                {...{initial:{ opacity: 0, y: 10 }, animate:{ opacity: 1, y: 0 }}}
-                className="flex items-center gap-3 text-lg font-mono text-stone-400"
+        {/* Result Breakdown */}
+        <div className="min-h-[86px] flex flex-col items-center justify-center z-10 mt-1 w-full">
+          {rolling ? (
+            <div className="text-xs font-mono text-stone-300 uppercase tracking-widest">
+              Rolling D20 ({effectiveRangeLabel})...
+            </div>
+          ) : (
+            <MotionDiv
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25 }}
+              className="text-center w-full"
+            >
+              <div className="flex items-baseline justify-center gap-2 text-[#f3efe7] font-mono tabular-nums">
+                <span className="text-xs text-stone-400 uppercase">Rolled</span>
+                <span className="text-2xl font-bold text-[#d9b664]">{finalRoll}</span>
+                <span className="text-xs text-stone-400">({effectiveRangeLabel})</span>
+                {modifier !== 0 && (
+                  <>
+                    <span className="text-sm text-stone-300">{modSign}</span>
+                    <span className="text-sm text-stone-500">=</span>
+                    <span
+                      className={`text-3xl font-bold ${
+                        resultState === 'success' ? 'text-amber-300' : 'text-red-400'
+                      }`}
+                    >
+                      {totalValue}
+                    </span>
+                  </>
+                )}
+              </div>
+
+              {hasThreshold ? (
+                <div
+                  className={`text-sm font-display font-bold uppercase tracking-[0.2em] mt-1 ${
+                    resultState === 'success' ? 'text-amber-300' : 'text-red-400'
+                  }`}
                 >
-                <span>{result.roll}</span>
-                <span className="text-xs">+</span>
-                <span>{modifier}</span>
-                <span className="text-xs">=</span>
-                <span className={`text-2xl font-bold ${isSuccess ? 'text-green-400' : 'text-red-400'}`}>
-                    {result.total}
-                </span>
-                </motion.div>
-                
-                <motion.div 
-                    {...{initial:{ opacity: 0, scale: 0.5 }, animate:{ opacity: 1, scale: 1 }}}
-                    className={`text-sm font-bold tracking-widest uppercase ${isSuccess ? 'text-green-500' : 'text-red-500'}`}
-                >
-                    {isSuccess ? "Success" : "Failed"}
-                </motion.div>
-            </>
+                  {resultState === 'success' ? 'Success' : 'Failed'}
+                </div>
+              ) : (
+                <div className="text-xs font-mono uppercase tracking-wider text-emerald-300 mt-1">
+                  Total Result: {totalValue}
+                </div>
+              )}
+
+              {subResultText && (
+                <div className="mt-1.5 text-xs font-mono text-stone-300 bg-[#16191e] border border-white/10 rounded-lg px-2.5 py-1">
+                  {subResultText}
+                </div>
+              )}
+            </MotionDiv>
           )}
-          </AnimatePresence>
         </div>
 
-      </motion.div>
+        <button
+          type="button"
+          data-testid="d20-continue-btn"
+          onClick={handleActionClick}
+          className="mt-3 w-full py-2.5 px-4 rounded-xl bg-[#d9b664] hover:bg-[#e5c77e] text-[#0b0d0e] font-semibold text-xs uppercase tracking-wider transition-colors cursor-pointer"
+        >
+          {rolling ? 'Reveal Roll Now' : 'Continue →'}
+        </button>
+      </div>
     </div>
   );
 };

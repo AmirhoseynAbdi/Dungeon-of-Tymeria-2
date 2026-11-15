@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import {
   Agent,
   EventOption,
@@ -15,8 +16,10 @@ import {
   getQuestIdFromStarterCardId,
   isQuestStarterCardId,
 } from '../services/questService';
+import { EncounterOutcomeReport } from '../services/encounterOutcomeService';
 import { assetService } from '../services/assetService';
 import { CardTransition } from './CardTransition';
+import { EncounterOutcomeCard } from './EncounterOutcomeCard';
 import { CharacterHeader } from './CharacterHeader';
 import { Shuffle, Compass, Layers } from 'lucide-react';
 
@@ -28,6 +31,9 @@ interface LocationExplorerProps {
   quests?: QuestDefinition[];
   questState?: PlayerQuestState;
   activeQuestCount?: number;
+  activeEncounterOutcome?: EncounterOutcomeReport | null;
+  onDismissEncounterOutcome?: () => void;
+  isDiceRolling?: boolean;
   onAcceptQuest?: (questId: string) => void;
   onRefuseQuest?: (questId: string) => void;
   onAgentClick: (agentId: string) => void;
@@ -35,12 +41,16 @@ interface LocationExplorerProps {
   onPassTurn?: () => void;
   onOpenMap?: () => void;
   onOpenHero?: () => void;
+  onOpenLevelUp?: () => void;
   onOpenInventory?: () => void;
   onOpenQuests?: () => void;
   onOpenSpells?: () => void;
+  onOpenTutorials?: () => void;
   onOpenSettings?: () => void;
   onReset?: () => void;
   controlMode?: 'swipe' | 'button' | 'hunter';
+  currentTurn?: number;
+  resourceNpcLastGatheredTurn?: Record<string, number>;
 }
 
 const EMPTY_QUEST_STATE: PlayerQuestState = {
@@ -50,6 +60,36 @@ const EMPTY_QUEST_STATE: PlayerQuestState = {
   refusedQuestIdsThisTurn: [],
 };
 
+const MODAL_TRIGGER_ACTION_TYPES = new Set([
+  'COMBAT_START',
+  'SIEGE_START',
+  'DEFEND_START',
+  'TRADE_START',
+  'ALCHEMY_START',
+  'OPEN_MAP',
+  'COMBAT',
+  'SIEGE',
+  'DEFEND',
+  'TRADE',
+  'ALCHEMY',
+  'MAP',
+]);
+
+function isDirectModalAction(option: EventOption): boolean {
+  if (!option.action) return false;
+  if (option.action.type && MODAL_TRIGGER_ACTION_TYPES.has(option.action.type)) {
+    return true;
+  }
+  if (
+    !option.action.isCheck &&
+    option.action.success?.trigger &&
+    MODAL_TRIGGER_ACTION_TYPES.has(option.action.success.trigger)
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export const LocationExplorer: React.FC<LocationExplorerProps> = ({
   location,
   agents,
@@ -58,6 +98,9 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
   quests = [],
   questState = EMPTY_QUEST_STATE,
   activeQuestCount = 0,
+  activeEncounterOutcome = null,
+  onDismissEncounterOutcome,
+  isDiceRolling = false,
   onAcceptQuest,
   onRefuseQuest,
   onAgentClick,
@@ -65,12 +108,16 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
   onPassTurn,
   onOpenMap,
   onOpenHero,
+  onOpenLevelUp,
   onOpenInventory,
   onOpenQuests,
   onOpenSpells,
+  onOpenTutorials,
   onOpenSettings,
   onReset,
   controlMode = 'swipe',
+  currentTurn = 0,
+  resourceNpcLastGatheredTurn = {},
 }) => {
   const baseAgentsMap = useMemo(() => {
     if (agentsMap) return agentsMap;
@@ -121,6 +168,7 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
   const [deckIds, setDeckIds] = useState<string[]>(() => buildCombinedDeck());
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [deckSeed, setDeckSeed] = useState<number>(0);
+  const [awaitingCheckResolution, setAwaitingCheckResolution] = useState<boolean>(false);
 
   const shuffleNewLocationDeck = useCallback(() => {
     const freshIds = buildCombinedDeck();
@@ -190,8 +238,52 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
     if (isQuestStarterCardId(activeCardAgent.id)) {
       return questStarterCardsMap[activeCardAgent.id]?.event || null;
     }
-    return eventService.getEvent(activeCardAgent, playerAgent, location);
-  }, [activeCardAgent, playerAgent, location, deckSeed, questStarterCardsMap]);
+    return eventService.getEvent(activeCardAgent, playerAgent, location, {
+      currentTurn,
+      resourceNpcLastGatheredTurn,
+    });
+  }, [
+    activeCardAgent,
+    playerAgent,
+    location,
+    deckSeed,
+    questStarterCardsMap,
+    currentTurn,
+    resourceNpcLastGatheredTurn,
+  ]);
+
+  const advanceToNextEncounter = useCallback(() => {
+    setCurrentIndex((prevIdx) => {
+      const currentResolved = getActiveDeckCard(
+        deckIds,
+        prevIdx,
+        resolvedAgentsMap,
+        playerAgentId
+      ).resolvedIndex;
+      const { nextIndex } = advanceDeckIndex(
+        deckIds,
+        currentResolved,
+        resolvedAgentsMap,
+        playerAgentId
+      );
+      return nextIndex;
+    });
+  }, [deckIds, resolvedAgentsMap, playerAgentId]);
+
+  // If a D20 check finished rolling and went straight into Combat instead of an OutcomeCard, advance deck
+  useEffect(() => {
+    if (awaitingCheckResolution && !isDiceRolling) {
+      setAwaitingCheckResolution(false);
+      if (!activeEncounterOutcome) {
+        advanceToNextEncounter();
+      }
+    }
+  }, [awaitingCheckResolution, isDiceRolling, activeEncounterOutcome, advanceToNextEncounter]);
+
+  const handleContinueFromOutcome = useCallback(() => {
+    onDismissEncounterOutcome?.();
+    advanceToNextEncounter();
+  }, [onDismissEncounterOutcome, advanceToNextEncounter]);
 
   const handleCardOption = (option: EventOption) => {
     if (!activeCardAgent || !activeCardEvent) return;
@@ -208,22 +300,30 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
       return;
     }
 
+    if (option.action?.isCheck || option.action?.type === 'GATHER_RESOURCE_NPC') {
+      setAwaitingCheckResolution(true);
+    }
+
     if (onEventAction) {
       onEventAction(option, activeCardEvent);
     } else {
       onAgentClick(activeCardAgent.id);
     }
 
-    const { nextIndex } = advanceDeckIndex(deckIds, resolvedIndex, resolvedAgentsMap, playerAgentId);
-    setCurrentIndex(nextIndex);
+    // If the action opens a sub-modal directly (Combat, Trade, Alchemy, Map), advance deck index now
+    // Otherwise, wait for the player to read the EncounterOutcomeCard and click "Next Encounter"
+    if (isDirectModalAction(option)) {
+      advanceToNextEncounter();
+    }
   };
 
   const handleSkipToNextCard = () => {
-    const { nextIndex } = advanceDeckIndex(deckIds, resolvedIndex, resolvedAgentsMap, playerAgentId);
-    setCurrentIndex(nextIndex);
+    onDismissEncounterOutcome?.();
+    advanceToNextEncounter();
   };
 
   const handleShuffleNextTurn = () => {
+    onDismissEncounterOutcome?.();
     if (onPassTurn) {
       onPassTurn();
     }
@@ -245,72 +345,93 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
           activeQuestCount={activeQuestCount}
           onReset={onReset || (() => {})}
           onOpenHero={onOpenHero}
+          onOpenLevelUp={onOpenLevelUp}
           onOpenInventory={onOpenInventory}
           onOpenMap={onOpenMap}
           onOpenQuests={onOpenQuests}
           onOpenSpells={onOpenSpells}
+          onOpenTutorials={onOpenTutorials}
           onOpenSettings={onOpenSettings}
           onShuffleTurn={handleShuffleNextTurn}
           onSkipCard={handleSkipToNextCard}
-          canSkipCard={!isDeckExhausted && remainingCount > 1}
+          canSkipCard={!isDeckExhausted && remainingCount > 1 && !activeEncounterOutcome}
         />
       )}
 
       {/* Main Full-Screen Interactive Perspective Stage */}
       <div className="relative flex-1 w-full h-full overflow-hidden flex items-center justify-center">
-        {!isDeckExhausted && activeCardAgent && activeCardEvent ? (
-          <CardTransition
-            key={`${activeCardAgent.id}_${resolvedIndex}_${deckSeed}`}
-            event={activeCardEvent}
-            agent={activeCardAgent}
-            location={location}
-            mode={controlMode}
-            onAction={handleCardOption}
-            deckPositionLabel={`${resolvedIndex + 1}/${deckIds.length}`}
-            remainingCards={Math.max(0, remainingCount - 1)}
-          />
-        ) : (
-          <div className="relative w-full h-full flex items-center justify-center">
-            <div
-              className="absolute inset-0 transition-all duration-700 opacity-55"
-              style={assetService.getBackgroundStyle(location.backgroundImage)}
+        <AnimatePresence mode="wait">
+          {activeEncounterOutcome && !isDiceRolling ? (
+            <EncounterOutcomeCard
+              key={activeEncounterOutcome.id}
+              report={activeEncounterOutcome}
+              location={location}
+              onContinue={handleContinueFromOutcome}
+              hasMoreEncounters={remainingCount > 1}
             />
-            <div className="relative z-30 w-full max-w-sm mx-4 bg-[#111316]/92 border border-white/12 rounded-2xl p-6 text-center shadow-2xl flex flex-col items-center gap-4">
-              <div className="w-11 h-11 rounded-xl bg-[#181c21] border border-white/10 flex items-center justify-center text-[#d9b664]">
-                <Layers size={20} />
-              </div>
-              <div>
-                <h3 className="text-lg font-serif font-semibold text-stone-100">
-                  {location.name} Cleared
-                </h3>
-                <p className="text-xs text-stone-400 mt-1 leading-relaxed">
-                  All encounters in <span className="text-stone-200 font-medium">{location.name}</span> have been resolved.
-                </p>
-              </div>
+          ) : !isDeckExhausted && activeCardAgent && activeCardEvent ? (
+            <CardTransition
+              key={`${activeCardAgent.id}_${resolvedIndex}_${deckSeed}`}
+              event={activeCardEvent}
+              agent={activeCardAgent}
+              location={location}
+              mode={controlMode}
+              onAction={handleCardOption}
+              deckPositionLabel={`${resolvedIndex + 1}/${deckIds.length}`}
+              remainingCards={Math.max(0, remainingCount - 1)}
+            />
+          ) : (
+            <div
+              key="location-cleared"
+              className="relative w-full h-full flex items-center justify-center"
+            >
+              <div
+                className="absolute inset-0 transition-all duration-700 opacity-60"
+                style={assetService.getBackgroundStyle(
+                  location.backgroundImage,
+                  location.name,
+                  location.environmentTheme
+                )}
+              />
+              <div className="relative z-30 w-full max-w-sm mx-4 bg-[#111316]/92 border border-white/12 rounded-2xl p-6 text-center shadow-2xl flex flex-col items-center gap-4">
+                <div className="w-11 h-11 rounded-xl bg-[#181c21] border border-white/10 flex items-center justify-center text-[#d9b664]">
+                  <Layers size={20} />
+                </div>
+                <div>
+                  <h3 className="text-lg font-serif font-semibold text-stone-100">
+                    {location.name} Cleared
+                  </h3>
+                  <p className="text-xs text-stone-400 mt-1 leading-relaxed">
+                    All encounters in{' '}
+                    <span className="text-stone-200 font-medium">{location.name}</span> have been
+                    resolved.
+                  </p>
+                </div>
 
-              <div className="flex gap-2.5 w-full pt-1">
-                <button
-                  type="button"
-                  onClick={handleShuffleNextTurn}
-                  className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-[#d9b664] hover:bg-[#e5c67a] text-[#0b0d0e] font-semibold text-xs transition-colors active:scale-95 cursor-pointer"
-                >
-                  <Shuffle size={14} />
-                  Next Turn
-                </button>
-                {onOpenMap && (
+                <div className="flex gap-2.5 w-full pt-1">
                   <button
                     type="button"
-                    onClick={onOpenMap}
-                    className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-[#191d22] hover:bg-[#232830] text-stone-200 border border-white/10 font-semibold text-xs transition-colors active:scale-95 cursor-pointer"
+                    onClick={handleShuffleNextTurn}
+                    className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-[#d9b664] hover:bg-[#e5c67a] text-[#0b0d0e] font-semibold text-xs transition-colors active:scale-95 cursor-pointer"
                   >
-                    <Compass size={14} />
-                    Open Map
+                    <Shuffle size={14} />
+                    Next Turn
                   </button>
-                )}
+                  {onOpenMap && (
+                    <button
+                      type="button"
+                      onClick={onOpenMap}
+                      className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-[#191d22] hover:bg-[#232830] text-stone-200 border border-white/10 font-semibold text-xs transition-colors active:scale-95 cursor-pointer"
+                    >
+                      <Compass size={14} />
+                      Open Map
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </AnimatePresence>
       </div>
     </div>
   );

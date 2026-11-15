@@ -89,7 +89,7 @@ export const MapModal: React.FC<MapModalProps> = ({
 
         {/* Map + Quick Destination Directory */}
         <div className="p-4 sm:p-5 flex-1 overflow-y-auto space-y-5 bg-[#0b0d0e]">
-          <div className="max-w-md mx-auto">
+          <div className="max-w-xl mx-auto">
             <WorldMap
               nodes={nodes}
               activeNodeId={currentLocationId}
@@ -109,8 +109,11 @@ export const MapModal: React.FC<MapModalProps> = ({
                 const isCurrent = node.id === currentLocationId;
                 const isReachable = reachableNodeIds.includes(node.id);
                 const isSelected = node.id === selectedNodeId;
-                const biome = assetService.resolveBiome(
-                  `${node.backgroundImage || ''} ${node.name} ${node.type}`
+                const stageBg = assetService.resolveStageBackground(
+                  node.backgroundImage,
+                  `${node.name} ${node.type}`,
+                  undefined,
+                  node.environmentTheme
                 );
                 return (
                   <div
@@ -130,7 +133,7 @@ export const MapModal: React.FC<MapModalProps> = ({
                           {node.name}
                         </span>
                         <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-[#0b0d0e] border border-white/10 text-stone-300 shrink-0">
-                          {biome}
+                          {stageBg.label}
                         </span>
                       </div>
                       <div className="text-[10px] text-stone-500 truncate mt-0.5">
@@ -169,11 +172,14 @@ export const MapModal: React.FC<MapModalProps> = ({
               <div className="flex justify-between items-start">
                 <div>
                   <h3 className="text-base font-serif font-semibold text-[#f3efe7]">{selectedNode.name}</h3>
-                  <p className="text-[11px] text-[#d9b664] capitalize">
+                  <p className="text-[11px] text-[#d9b664]">
                     {selectedNode.type} ·{' '}
-                    {assetService.resolveBiome(
-                      `${selectedNode.backgroundImage || ''} ${selectedNode.name} ${selectedNode.type}`
-                    )}
+                    {assetService.resolveStageBackground(
+                      selectedNode.backgroundImage,
+                      `${selectedNode.name} ${selectedNode.type}`,
+                      undefined,
+                      selectedNode.environmentTheme
+                    ).label}
                   </p>
                 </div>
                 <div className="text-right">

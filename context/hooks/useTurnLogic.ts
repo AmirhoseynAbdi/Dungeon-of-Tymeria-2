@@ -14,15 +14,15 @@ interface TurnLogicProps {
     gameSettings: GameSettings;
     setAgents: React.Dispatch<React.SetStateAction<Record<string, Agent>>>;
     setWorldNodes: React.Dispatch<React.SetStateAction<Record<string, WorldNode>>>;
-    setTurnCount: React.Dispatch<React.SetStateAction<number>>;
+    advanceTurn: () => number;
     setActiveEvent: (event: any) => void;
     addLog: (msg: string, type?: any) => void;
-    autoSave: (agents: any, nodes: any) => void;
+    autoSave: (agents: any, nodes: any, nextQuestState?: any, nextTurnCount?: number) => void;
 }
 
 export const useTurnLogic = ({
     agents, worldNodes, playerAgentId, gameSettings,
-    setAgents, setWorldNodes, setTurnCount, setActiveEvent, addLog, autoSave
+    setAgents, setWorldNodes, advanceTurn, setActiveEvent, addLog, autoSave
 }: TurnLogicProps) => {
 
     const processTurnLogic = (currentAgents: Record<string, Agent>, currentNodes: Record<string, WorldNode>) => {
@@ -47,17 +47,17 @@ export const useTurnLogic = ({
             turnLogs.push(...buffResult.logs);
         }
 
-        setTurnCount(prev => prev + 1);
-        return { nextAgents, nextNodes, turnLogs };
+        const nextTurnCount = advanceTurn();
+        return { nextAgents, nextNodes, turnLogs, nextTurnCount };
     };
 
     const handlePassTurn = (skipEvent = false) => {
-        const { nextAgents, nextNodes, turnLogs } = processTurnLogic(agents, worldNodes);
+        const { nextAgents, nextNodes, turnLogs, nextTurnCount } = processTurnLogic(agents, worldNodes);
         turnLogs.forEach(l => addLog(l));
         setAgents(nextAgents);
         setWorldNodes(nextNodes);
         addLog("Time passes...", 'system');
-        autoSave(nextAgents, nextNodes);
+        autoSave(nextAgents, nextNodes, undefined, nextTurnCount);
     };
 
     const handleTravel = (toNodeId: string) => {
@@ -93,7 +93,7 @@ export const useTurnLogic = ({
         audioService.playUiSound('success');
         hapticService.impactMedium();
 
-        const { nextAgents, nextNodes, turnLogs } = processTurnLogic(intermediateAgents, intermediateNodes);
+        const { nextAgents, nextNodes, turnLogs, nextTurnCount } = processTurnLogic(intermediateAgents, intermediateNodes);
         turnLogs.forEach(l => addLog(l));
 
         setAgents(nextAgents);
@@ -106,7 +106,7 @@ export const useTurnLogic = ({
             if (autoEvent) setActiveEvent(autoEvent);
         }
 
-        autoSave(nextAgents, nextNodes);
+        autoSave(nextAgents, nextNodes, undefined, nextTurnCount);
     };
 
     return {

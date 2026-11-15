@@ -10,6 +10,7 @@ interface SettingsModalProps {
   settings: GameSettings;
   onUpdateSettings: (newSettings: Partial<GameSettings>) => void;
   onResetGame: () => void;
+  activeProfileLabel?: string;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({ 
@@ -17,7 +18,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose, 
   settings, 
   onUpdateSettings, 
-  onResetGame 
+  onResetGame,
+  activeProfileLabel
 }) => {
   if (!isOpen) return null;
 
@@ -223,15 +225,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {/* Danger Zone */}
-          <div className="pt-3 border-t border-white/8">
+          <div className="pt-3 border-t border-white/8 space-y-2">
+            {activeProfileLabel && (
+              <div className="text-[11px] text-stone-400 text-center">
+                Active Slot · <span className="text-stone-200 font-medium">{activeProfileLabel}</span>
+              </div>
+            )}
             <button
               onClick={handleReset}
-              className="w-full bg-rose-950/35 hover:bg-rose-900/50 text-rose-200 border border-rose-500/35 py-2.5 rounded-xl font-semibold uppercase tracking-wider text-xs flex items-center justify-center gap-2 transition-colors"
+              className="w-full bg-rose-950/35 hover:bg-rose-900/50 text-rose-200 border border-rose-500/35 py-2.5 rounded-xl font-semibold uppercase tracking-wider text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
               </svg>
-              Reset Game
+              {activeProfileLabel ? `Reset ${activeProfileLabel}` : 'Reset Game'}
             </button>
           </div>
         </div>

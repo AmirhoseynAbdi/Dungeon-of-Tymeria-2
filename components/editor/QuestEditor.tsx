@@ -9,7 +9,7 @@ import {
   QuestStepOption,
 } from '../../types';
 import { modService } from '../../services/modService';
-import { assetService } from '../../services/assetService';
+import { assetService, BACKGROUND_TEMPLATE_LIST } from '../../services/assetService';
 import { useGame } from '../../context/GameContext';
 import {
   ArrowLeft,
@@ -126,6 +126,7 @@ export const QuestEditor: React.FC<QuestEditorProps> = ({ initialSelectedId, onB
   const [toast, setToast] = useState<string | null>(null);
 
   const allAgentsMap = useMemo(() => modService.getAllAgentsAndMobs(), [quests]);
+  const customBackgrounds = useMemo(() => modService.getCustomBackgrounds(), [quests]);
   const monsterList = useMemo(
     () => (Object.values(allAgentsMap) as Agent[]).filter((a) => a.type === 'MONSTER'),
     [allAgentsMap]
@@ -998,6 +999,52 @@ export const QuestEditor: React.FC<QuestEditorProps> = ({ initialSelectedId, onB
                             }
                             className="w-full bg-stone-900 border border-stone-800 rounded-lg p-2.5 text-xs text-stone-200"
                           />
+                        </div>
+
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase text-stone-400 mb-1">
+                            Step Scene Background
+                          </label>
+                          <div className="flex items-center gap-2.5">
+                            <img
+                              src={
+                                assetService.resolveStageBackground(
+                                  step.backgroundImage || '',
+                                  `${step.title} ${step.targetName} ${step.description}`,
+                                  customBackgrounds
+                                ).imageUrl
+                              }
+                              alt={step.title}
+                              className="w-16 h-10 rounded-lg object-cover border border-stone-700 shrink-0"
+                            />
+                            <select
+                              value={step.backgroundImage || ''}
+                              onChange={(e) =>
+                                handleUpdateStep(stepIdx, {
+                                  backgroundImage: e.target.value || undefined,
+                                })
+                              }
+                              className="flex-1 bg-stone-900 border border-stone-800 rounded-lg px-2.5 py-1.5 text-xs text-stone-200"
+                            >
+                              <option value="">Auto (Match Step Setting)</option>
+                              <optgroup label="Built-In Templates">
+                                {BACKGROUND_TEMPLATE_LIST.map((tpl) => (
+                                  <option key={tpl.id} value={tpl.token}>
+                                    Template: {tpl.name}
+                                  </option>
+                                ))}
+                              </optgroup>
+                              {customBackgrounds.length > 0 && (
+                                <optgroup label="Custom Uploaded">
+                                  {customBackgrounds.map((cb) => (
+                                    <option key={cb.id} value={cb.id}>
+                                      Custom: {cb.name}
+                                    </option>
+                                  ))}
+                                </optgroup>
+                              )}
+                            </select>
+                          </div>
                         </div>
 
                         {/* Step Options List */}

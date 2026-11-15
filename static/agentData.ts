@@ -59,7 +59,7 @@ export const BOSS_WARLORD: Agent = {
     hp: 58, maxHp: 58,
     mana: 20, maxMana: 20,
     stamina: 20, maxStamina: 20,
-    concentration: 2, maxConcentration: 2,
+    concentration: 1, maxConcentration: 1,
     ac: 14,
     xp: 300, maxXp: 500,
     str: 15, dex: 12, con: 14, int: 10, wis: 12, cha: 14
@@ -100,7 +100,7 @@ export const NPC_KING_ALARIC: Agent = {
     hp: 75, maxHp: 75,
     mana: 30, maxMana: 30,
     stamina: 20, maxStamina: 20,
-    concentration: 2, maxConcentration: 2,
+    concentration: 1, maxConcentration: 1,
     ac: 15,
     xp: 250, maxXp: 500,
     str: 15, dex: 12, con: 15, int: 14, wis: 14, cha: 18
@@ -155,11 +155,13 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     stats: {
       name: 'Ironhold Citadel', class: 'Fortress', level: 8,
       hp: 250, maxHp: 250, mana: 0, maxMana: 0, stamina: 50, maxStamina: 50,
-      concentration: 3, maxConcentration: 3, ac: 18, xp: 0, maxXp: 1000,
+      concentration: 1, maxConcentration: 1, ac: 18, xp: 0, maxXp: 1000,
       str: 20, dex: 8, con: 20, int: 12, wis: 14, cha: 14
     },
     inventory: [
       { itemId: 'iron_ingot', quantity: 15 },
+      { itemId: 'obsidian_shard', quantity: 6 },
+      { itemId: 'timber_log', quantity: 6 },
       { itemId: 'dwarven_ale', quantity: 8 },
       { itemId: 'warhammer', quantity: 2 },
       { itemId: 'iron_greatsword', quantity: 2 },
@@ -190,7 +192,7 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     stats: {
       name: 'Royal City of Alerion', class: 'Capital', level: 8,
       hp: 250, maxHp: 250, mana: 50, maxMana: 50, stamina: 50, maxStamina: 50,
-      concentration: 3, maxConcentration: 3, ac: 17, xp: 0, maxXp: 1000,
+      concentration: 1, maxConcentration: 1, ac: 17, xp: 0, maxXp: 1000,
       str: 18, dex: 12, con: 20, int: 16, wis: 16, cha: 18
     },
     inventory: [
@@ -224,7 +226,7 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     stats: {
       name: 'Sanctuary of Eldoria', class: 'Sanctuary', level: 8,
       hp: 220, maxHp: 220, mana: 100, maxMana: 100, stamina: 40, maxStamina: 40,
-      concentration: 4, maxConcentration: 4, ac: 17, xp: 0, maxXp: 1000,
+      concentration: 1, maxConcentration: 1, ac: 17, xp: 0, maxXp: 1000,
       str: 14, dex: 18, con: 16, int: 20, wis: 20, cha: 18
     },
     inventory: [
@@ -267,6 +269,10 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
       { itemId: 'potion_heal_minor', quantity: 6 },
       { itemId: 'potion_mana_minor', quantity: 5 },
       { itemId: 'potion_strength', quantity: 2 },
+      { itemId: 'timber_log', quantity: 5 },
+      { itemId: 'iron_ingot', quantity: 4 },
+      { itemId: 'grain', quantity: 6 },
+      { itemId: 'fresh_fish', quantity: 4 },
       { itemId: 'iron_greatsword', quantity: 1 },
       { itemId: 'warhammer', quantity: 1 },
       { itemId: 'shortbow', quantity: 2 },
@@ -302,6 +308,7 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     inventory: [
       { itemId: 'red_herb', quantity: 8 },
       { itemId: 'blue_herb', quantity: 8 },
+      { itemId: 'moon_petal', quantity: 3 },
       { itemId: 'spring_water', quantity: 6 },
       { itemId: 'potion_heal', quantity: 4 },
       { itemId: 'potion_mana', quantity: 4 },
@@ -368,6 +375,8 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     inventory: [
       { itemId: 'elven_silk', quantity: 4 },
       { itemId: 'dwarven_ale', quantity: 5 },
+      { itemId: 'mana_crystal', quantity: 2 },
+      { itemId: 'timber_log', quantity: 4 },
       { itemId: 'potion_stoneskin', quantity: 3 },
       { itemId: 'potion_speed', quantity: 3 },
       { itemId: 'holy_water', quantity: 3 }
@@ -415,7 +424,7 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
   'fac_deep_mine': {
     id: 'fac_deep_mine',
     name: 'Ironhold Deep Vein',
-    type: 'NPC',
+    type: 'RESOURCE_NPC',
     role: 'MINE',
     level: 1,
     icon: 'mine_entrance.png',
@@ -437,12 +446,20 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     weaknesses: [],
     factions: ['DWARVES'],
     relationships: [],
-    questIds: []
+    questIds: [],
+    resourceConfig: {
+      yieldItems: ['iron_ingot', 'obsidian_shard'],
+      minAmount: 1,
+      maxAmount: 3,
+      cooldownTurns: 1,
+      scalingStat: 'str',
+      gatherLabel: 'Mine Ore'
+    }
   },
   'fac_imperial_farm': {
     id: 'fac_imperial_farm',
     name: 'Golden Harveststead',
-    type: 'NPC',
+    type: 'RESOURCE_NPC',
     role: 'FARM',
     level: 1,
     icon: 'farm_barn.png',
@@ -464,7 +481,85 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     weaknesses: [],
     factions: ['KINGDOM'],
     relationships: [],
-    questIds: []
+    questIds: [],
+    resourceConfig: {
+      yieldItems: ['grain', 'red_herb', 'blue_herb'],
+      minAmount: 2,
+      maxAmount: 4,
+      cooldownTurns: 1,
+      scalingStat: 'str',
+      gatherLabel: 'Harvest Crops & Herbs'
+    }
+  },
+  'fac_woodcutting_station': {
+    id: 'fac_woodcutting_station',
+    name: 'Whispering Timber Camp',
+    type: 'RESOURCE_NPC',
+    role: 'NONE',
+    level: 1,
+    icon: 'woodcutting.png',
+    locationId: 'whispering_woods',
+    gold: 0,
+    power: 10,
+    stats: {
+      name: 'Whispering Timber Camp', class: 'Resource', level: 1,
+      hp: 500, maxHp: 500, mana: 0, maxMana: 0, stamina: 0, maxStamina: 0,
+      concentration: 1, maxConcentration: 1, ac: 25, xp: 0, maxXp: 100,
+      str: 14, dex: 10, con: 20, int: 10, wis: 12, cha: 10
+    },
+    inventory: [],
+    equipment: {},
+    activeBuffs: [],
+    knownSpells: [],
+    knownAbilities: [],
+    resistances: [],
+    weaknesses: [],
+    factions: ['ELVES'],
+    relationships: [],
+    questIds: [],
+    resourceConfig: {
+      yieldItems: ['timber_log', 'moon_petal'],
+      minAmount: 1,
+      maxAmount: 3,
+      cooldownTurns: 1,
+      scalingStat: 'str',
+      gatherLabel: 'Chop Timber'
+    }
+  },
+  'fac_fishing_pond': {
+    id: 'fac_fishing_pond',
+    name: 'Silverlake Fishing Weir',
+    type: 'RESOURCE_NPC',
+    role: 'NONE',
+    level: 1,
+    icon: 'fishing.png',
+    locationId: 'silverlake',
+    gold: 0,
+    power: 10,
+    stats: {
+      name: 'Silverlake Fishing Weir', class: 'Resource', level: 1,
+      hp: 500, maxHp: 500, mana: 0, maxMana: 0, stamina: 0, maxStamina: 0,
+      concentration: 1, maxConcentration: 1, ac: 25, xp: 0, maxXp: 100,
+      str: 10, dex: 14, con: 18, int: 10, wis: 14, cha: 10
+    },
+    inventory: [],
+    equipment: {},
+    activeBuffs: [],
+    knownSpells: [],
+    knownAbilities: [],
+    resistances: [],
+    weaknesses: [],
+    factions: ['NEUTRAL'],
+    relationships: [],
+    questIds: [],
+    resourceConfig: {
+      yieldItems: ['fresh_fish', 'spring_water'],
+      minAmount: 1,
+      maxAmount: 3,
+      cooldownTurns: 1,
+      scalingStat: 'str',
+      gatherLabel: 'Cast Line & Catch'
+    }
   },
   'fac_arcane_tower': {
     id: 'fac_arcane_tower',
@@ -525,7 +620,7 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     stats: {
       name: 'Highhaven Grand Bazaar', class: 'Royal Capital', level: 8,
       hp: 260, maxHp: 260, mana: 60, maxMana: 60, stamina: 50, maxStamina: 50,
-      concentration: 3, maxConcentration: 3, ac: 18, xp: 0, maxXp: 1000,
+      concentration: 1, maxConcentration: 1, ac: 18, xp: 0, maxXp: 1000,
       str: 18, dex: 14, con: 20, int: 16, wis: 16, cha: 18
     },
     inventory: [
@@ -560,7 +655,7 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     stats: {
       name: 'Oakhaven Market Square', class: 'Market Town', level: 4,
       hp: 140, maxHp: 140, mana: 20, maxMana: 20, stamina: 30, maxStamina: 30,
-      concentration: 2, maxConcentration: 2, ac: 15, xp: 0, maxXp: 500,
+      concentration: 1, maxConcentration: 1, ac: 15, xp: 0, maxXp: 500,
       str: 14, dex: 14, con: 16, int: 14, wis: 14, cha: 16
     },
     inventory: [
@@ -594,7 +689,7 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     stats: {
       name: 'Millbrook Trading Post', class: 'River Town', level: 4,
       hp: 130, maxHp: 130, mana: 20, maxMana: 20, stamina: 30, maxStamina: 30,
-      concentration: 2, maxConcentration: 2, ac: 14, xp: 0, maxXp: 500,
+      concentration: 1, maxConcentration: 1, ac: 14, xp: 0, maxXp: 500,
       str: 13, dex: 14, con: 15, int: 14, wis: 15, cha: 15
     },
     inventory: [
@@ -634,7 +729,9 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     inventory: [
       { itemId: 'dwarven_ale', quantity: 12 },
       { itemId: 'potion_heal_minor', quantity: 6 },
-      { itemId: 'grain', quantity: 8 }
+      { itemId: 'grain', quantity: 8 },
+      { itemId: 'fresh_fish', quantity: 6 },
+      { itemId: 'timber_log', quantity: 4 }
     ],
     equipment: { mainHand: 'dagger' },
     activeBuffs: [],
@@ -660,7 +757,7 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     stats: {
       name: 'Watch Captain Varn', class: 'Royal Watch', level: 5,
       hp: 50, maxHp: 50, mana: 10, maxMana: 10, stamina: 18, maxStamina: 18,
-      concentration: 2, maxConcentration: 2, ac: 15, xp: 100, maxXp: 150,
+      concentration: 1, maxConcentration: 1, ac: 15, xp: 100, maxXp: 150,
       str: 15, dex: 12, con: 14, int: 12, wis: 12, cha: 15
     },
     inventory: [

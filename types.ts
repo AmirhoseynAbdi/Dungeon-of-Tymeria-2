@@ -25,6 +25,7 @@ export interface CharacterStats extends Attributes {
   xp: number;
   maxXp: number;
   level: number;
+  unspentStatPoints?: number;
   name: string;
   class: string;
   damage?: number;
@@ -177,8 +178,17 @@ export interface AgentAction {
     targetIds?: string[];
 }
 
-export type AgentType = 'PLAYER' | 'NPC' | 'MONSTER' | 'CITY';
+export type AgentType = 'PLAYER' | 'NPC' | 'MONSTER' | 'CITY' | 'RESOURCE_NPC';
 export type AgentRole = 'NONE' | 'HERO' | 'MERCHANT' | 'GUARD' | 'VILLAGER' | 'LEADER' | 'BOSS' | 'BLIGHT' | 'ALCHEMIST' | 'FARM' | 'MINE' | 'TEMPLE' | 'TOWER';
+
+export interface ResourceNpcConfig {
+  yieldItems: string[];
+  minAmount: number;
+  maxAmount: number;
+  cooldownTurns?: number;
+  scalingStat?: Attribute;
+  gatherLabel?: string;
+}
 
 export interface LootDropEntry {
   itemId: string;
@@ -238,6 +248,58 @@ export interface Agent {
       buys: ItemType[];
       sells: ItemType[];
   };
+  resourceConfig?: ResourceNpcConfig;
+}
+
+export type EnvironmentThemeId =
+  | 'forest'
+  | 'dungeon'
+  | 'castle'
+  | 'town'
+  | 'desert'
+  | 'mountain'
+  | 'swamp'
+  | 'tundra';
+
+export interface EnvironmentTheme {
+  id: EnvironmentThemeId;
+  name: string;
+  label: string;
+  subtitle: string;
+  token: string;
+  standardImage: string;
+  skyColor: string;
+  groundColor: string;
+  vignetteTint: string;
+  accentColor: string;
+  particles: 'fireflies' | 'embers' | 'snow' | 'dust' | 'mist' | 'none';
+}
+
+export interface CustomBackgroundAsset {
+  id: string;
+  name: string;
+  dataUrl: string;
+  createdAt: number;
+}
+
+export type AmbientSoundCueId =
+  | 'auto'
+  | 'silent'
+  | 'woodland_breeze'
+  | 'cavern_drips'
+  | 'castle_echoes'
+  | 'hearth_fire'
+  | 'arid_wind'
+  | 'alpine_gale'
+  | 'marsh_night'
+  | 'arctic_wind';
+
+export type AmbientCadence = 'sparse' | 'natural' | 'lively';
+
+export interface LocationAmbientConfig {
+  cueId: AmbientSoundCueId;
+  cadence: AmbientCadence;
+  volume?: number; // 0.1 - 1.0
 }
 
 export interface WorldNode {
@@ -248,13 +310,15 @@ export interface WorldNode {
   x: number;
   y: number;
   neighbors: string[];
+  environmentTheme?: EnvironmentThemeId;
   backgroundImage: string;
+  ambientConfig?: LocationAmbientConfig;
   presentAgentIds: string[];
   associatedAgentId?: string;
   stability: number;
   blightLevel: number;
   controllingFaction: string;
-  resources: string[];
+  resources?: string[];
   producedItemTypes?: ItemType[];
   consumedItemTypes?: ItemType[];
   isUnderSiege?: boolean;
@@ -438,6 +502,7 @@ export interface QuestStepCard {
   interactionType: 'NPC' | 'LOCATION';
   targetName: string;
   icon: string;
+  backgroundImage?: string;
   options: QuestStepOption[];
 }
 
@@ -480,5 +545,6 @@ export interface SaveData {
   turnCount: number;
   timestamp: number;
   questState?: PlayerQuestState;
+  resourceNpcLastGatheredTurn?: Record<string, number>;
 }
 

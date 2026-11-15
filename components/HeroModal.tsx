@@ -1,18 +1,19 @@
 
 import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Agent, EquipmentSlot, DamageType } from '../types';
+import { Agent, Attribute, EquipmentSlot, DamageType } from '../types';
 import { ITEM_DEFINITIONS } from '../static/itemData';
 import { ABILITIES } from '../static/abilityData';
 import { assetService } from '../services/assetService';
 import { statService } from '../services/statService';
+import { calculateDerivedSummary, getStatUpgradePreview, STAT_ROLE_SUMMARIES } from '../services/statRules';
 import { AttributeBox } from './AttributeBox';
 import { getSkillIcon } from '../utils/iconUtils';
 import { splitPortraitIndicators } from '../services/statusEffectService';
 import { PortraitStatusBarRow, PortraitStatusChip } from './StatusIndicatorIcon';
 import { 
     Shirt, Footprints, Sword, Shield, Crown, Gem, CircleDot, Ban, 
-    X, Heart, Zap, Activity, Flame, Skull, ShieldAlert 
+    X, Heart, Zap, Activity, Flame, Skull, ShieldAlert, Crosshair, Plus 
 } from 'lucide-react';
 
 interface HeroModalProps {
@@ -20,6 +21,7 @@ interface HeroModalProps {
   onClose: () => void;
   agent: Agent;
   onUnequip?: (slot: EquipmentSlot) => void;
+  onUpgradeStat?: (attribute: Attribute) => void;
 }
 
 // Visual mapping for the Paper Doll grid
@@ -69,16 +71,18 @@ const ResistanceTag: React.FC<{ type: DamageType; isWeakness?: boolean }> = ({ t
   </div>
 );
 
-export const HeroModal: React.FC<HeroModalProps> = ({ isOpen, onClose, agent, onUnequip }) => {
+export const HeroModal: React.FC<HeroModalProps> = ({ isOpen, onClose, agent, onUnequip, onUpgradeStat }) => {
   const [mobileTab, setMobileTab] = useState<'OVERVIEW' | 'GEAR' | 'MAGIC'>('OVERVIEW');
 
   const baseStats = useMemo(() => statService.getBaseStats(agent), [agent]);
+  const derived = useMemo(() => calculateDerivedSummary(agent.stats), [agent.stats]);
   const { debuffs, buffs, all: statusIndicators } = useMemo(
     () => splitPortraitIndicators(agent),
     [agent]
   );
   const portraitGlow = debuffs[0]?.glowColor || buffs[0]?.glowColor || null;
   const { stats, equipment } = agent;
+  const unspentPoints = stats.unspentStatPoints || 0;
 
   if (!isOpen) return null;
 
@@ -215,22 +219,65 @@ export const HeroModal: React.FC<HeroModalProps> = ({ isOpen, onClose, agent, on
             </div>
 
             {/* Vitals */}
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <StatRow label="Health" val={stats.hp} max={stats.maxHp} icon={Heart} barColor="bg-[#e05252]" iconColor="text-[#e05252]" />
               <StatRow label="Mana" val={stats.mana} max={stats.maxMana} icon={Zap} barColor="bg-[#5b95f9]" iconColor="text-[#5b95f9]" />
               <StatRow label="Stamina" val={stats.stamina} max={stats.maxStamina} icon={Activity} barColor="bg-[#d99b38]" iconColor="text-[#d99b38]" />
             </div>
 
-            {/* Attributes */}
-            <div className="bg-[#16191e] p-4 rounded-xl border border-white/8">
-              <h3 className="text-stone-400 text-[10px] font-semibold uppercase tracking-widest mb-3">Attributes</h3>
-              <div className="grid grid-cols-2 gap-2.5">
-                <AttributeBox label="STR" value={stats.str} baseValue={baseStats.str} />
-                <AttributeBox label="DEX" value={stats.dex} baseValue={baseStats.dex} />
-                <AttributeBox label="CON" value={stats.con} baseValue={baseStats.con} />
-                <AttributeBox label="INT" value={stats.int} baseValue={baseStats.int} />
-                <AttributeBox label="WIS" value={stats.wis} baseValue={baseStats.wis} />
-                <AttributeBox label="CHA" value={stats.cha} baseValue={baseStats.cha} />
+            {/* Attributes & Reworked Roles */}
+            <div className="bg-[#16191e] p-3.5 rounded-xl border border-white/8 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-stone-400 text-[10px] font-semibold uppercase tracking-widest">Attributes</h3>
+                <span className="text-[10px] font-mono text-[#d9b664]">1 Action / Turn</span>
+              </div>
+
+              {unspentPoints > 0 && (
+                <div
+                  data-testid="hero-unspent-points-banner"
+                  className="px-2.5 py-1.5 rounded-lg bg-[#d9b664]/15 border border-[#d9b664]/45 flex items-center justify-between text-[11px] font-semibold text-[#d9b664]"
+                >
+                  <span>Stat Points Ready</span>
+                  <span className="font-mono">+{unspentPoints}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-3 gap-2">
+                {(['str', 'dex', 'con', 'int', 'wis', 'cha'] as Attribute[]).map((attrKey) => (
+                  <div key={attrKey} className="flex flex-col gap-1">
+                    <AttributeBox
+                      label={attrKey.toUpperCase()}
+                      value={stats[attrKey]}
+                      baseValue={baseStats[attrKey]}
+                      compact
+                    />
+                    {unspentPoints > 0 && onUpgradeStat && (
+                      <button
+                        type="button"
+                        data-testid={`hero-upgrade-${attrKey}`}
+                        onClick={() => onUpgradeStat(attrKey)}
+                        className="w-full py-0.5 rounded bg-[#d9b664] hover:bg-[#e5c67a] text-[#0b0d0e] font-mono font-bold text-[10px] flex items-center justify-center gap-0.5 cursor-pointer transition-colors"
+                        title={getStatUpgradePreview(stats, attrKey).join(' · ')}
+                      >
+                        <Plus size={10} />1
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <div className="pt-2 border-t border-white/8 space-y-1" data-testid="hero-stat-roles">
+                {STAT_ROLE_SUMMARIES.map((role) => (
+                  <div key={role.key} className="text-[10px] leading-tight text-stone-400">
+                    <span className="font-mono font-semibold text-stone-200">{role.shortLabel}</span>{' '}
+                    <span className="text-[#d9b664]/90">{role.primaryRole}:</span>{' '}
+                    <span>{role.effectsSummary}</span>
+                    {unspentPoints > 0 && (
+                      <span className="block font-mono text-[9px] text-emerald-300/90 mt-0.5">
+                        +1: {getStatUpgradePreview(stats, role.key).join(' · ')}
+                      </span>
+                    )}
+                  </div>
+                ))}
               </div>
             </div>
 
@@ -343,16 +390,35 @@ export const HeroModal: React.FC<HeroModalProps> = ({ isOpen, onClose, agent, on
                 </div>
               </div>
               <div className="flex flex-col items-center bg-[#16191e] border border-white/8 rounded-xl py-2.5">
-                <span className="text-[10px] text-stone-500 uppercase tracking-wider font-medium">Damage</span>
-                <div className="flex items-center gap-1.5 text-lg font-mono font-semibold tabular-nums text-rose-300 mt-0.5">
-                  <Sword size={16} className="text-rose-400" /> {stats.damage || 0}
+                <span className="text-[10px] text-stone-500 uppercase tracking-wider font-medium">Crit (DEX)</span>
+                <div className="flex items-center gap-1.5 text-lg font-mono font-semibold tabular-nums text-amber-300 mt-0.5">
+                  <Crosshair size={15} className="text-amber-400" /> {derived.critChancePct}%
                 </div>
               </div>
               <div className="flex flex-col items-center bg-[#16191e] border border-white/8 rounded-xl py-2.5">
-                <span className="text-[10px] text-stone-500 uppercase tracking-wider font-medium">Focus</span>
-                <div className="flex items-center gap-1.5 text-lg font-mono font-semibold tabular-nums text-sky-300 mt-0.5">
-                  <Activity size={16} className="text-sky-400" /> {stats.maxConcentration}
+                <span className="text-[10px] text-stone-500 uppercase tracking-wider font-medium">Fortitude</span>
+                <div className="flex items-center gap-1.5 text-lg font-mono font-semibold tabular-nums text-emerald-300 mt-0.5">
+                  <ShieldAlert size={15} className="text-emerald-400" /> -{derived.fortitude}
                 </div>
+              </div>
+            </div>
+
+            <div className="mt-2.5 w-full max-w-sm grid grid-cols-2 sm:grid-cols-4 gap-2 text-center bg-[#16191e] border border-white/8 rounded-xl px-3 py-2">
+              <div>
+                <div className="text-[9px] uppercase tracking-wider text-stone-500">Gather Yield</div>
+                <div className="text-xs font-mono font-semibold text-[#d9b664]">+{derived.gatherBonus}</div>
+              </div>
+              <div>
+                <div className="text-[9px] uppercase tracking-wider text-stone-500">MP Regen</div>
+                <div className="text-xs font-mono font-semibold text-sky-300">+{derived.manaRegen}/t</div>
+              </div>
+              <div>
+                <div className="text-[9px] uppercase tracking-wider text-stone-500">Heal Bonus</div>
+                <div className="text-xs font-mono font-semibold text-emerald-300">+{derived.healingBonus}</div>
+              </div>
+              <div>
+                <div className="text-[9px] uppercase tracking-wider text-stone-500">Debuff Res</div>
+                <div className="text-xs font-mono font-semibold text-violet-300">{derived.debuffResistPct}%</div>
               </div>
             </div>
           </div>

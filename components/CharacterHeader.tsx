@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Agent, WorldNode } from '../types';
 import { assetService } from '../services/assetService';
 import { splitPortraitIndicators } from '../services/statusEffectService';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp, ArrowUpCircle } from 'lucide-react';
 
 interface CharacterHeaderProps {
   agent: Agent;
@@ -10,10 +10,12 @@ interface CharacterHeaderProps {
   activeQuestCount?: number;
   onReset: () => void;
   onOpenHero?: () => void;
+  onOpenLevelUp?: () => void;
   onOpenInventory?: () => void;
   onOpenMap?: () => void;
   onOpenQuests?: () => void;
   onOpenSpells?: () => void;
+  onOpenTutorials?: () => void;
   onOpenSettings?: () => void;
   onShuffleTurn?: () => void;
   onSkipCard?: () => void;
@@ -26,10 +28,12 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
   activeQuestCount = 0,
   onReset,
   onOpenHero,
+  onOpenLevelUp,
   onOpenInventory,
   onOpenMap,
   onOpenQuests,
   onOpenSpells,
+  onOpenTutorials,
   onOpenSettings,
   onShuffleTurn,
   onSkipCard,
@@ -37,6 +41,7 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
 }) => {
   const [mobileMenuExpanded, setMobileMenuExpanded] = useState(false);
   const { stats } = agent;
+  const unspentStatPoints = stats.unspentStatPoints || 0;
   const bagCount = (agent.inventory || []).reduce((sum, item) => sum + (item.quantity || 0), 0);
   const { all: activeConditions } = splitPortraitIndicators(agent);
 
@@ -55,7 +60,10 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
   return (
     <>
       {/* TOP-LEFT: MINIMALIST HERO SUMMARY */}
-      <div className="fixed top-2.5 left-2.5 sm:top-4 sm:left-4 z-40 pointer-events-auto select-none">
+      <div
+        data-spotlight-id="hero-hud"
+        className="fixed top-2.5 left-2.5 sm:top-4 sm:left-4 z-40 pointer-events-auto select-none"
+      >
         <button
           type="button"
           onClick={onOpenHero}
@@ -132,10 +140,28 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
             </div>
           </div>
         </button>
+
+        {unspentStatPoints > 0 && (
+          <button
+            type="button"
+            data-testid="header-levelup-btn"
+            onClick={() => (onOpenLevelUp ? onOpenLevelUp() : onOpenHero?.())}
+            className="mt-2 w-full px-2.5 py-1.5 rounded-lg bg-[#d9b664] hover:bg-[#e5c67a] text-[#0b0d0e] font-semibold text-[11px] flex items-center justify-between gap-2 shadow-lg cursor-pointer transition-colors"
+          >
+            <span className="flex items-center gap-1.5">
+              <ArrowUpCircle size={13} />
+              Level Up
+            </span>
+            <span className="font-mono font-bold">+{unspentStatPoints} pts</span>
+          </button>
+        )}
       </div>
 
       {/* TOP-RIGHT: MINIMALIST GAME MENU */}
-      <div className="fixed top-2.5 right-2.5 sm:top-4 sm:right-4 z-40 pointer-events-auto select-none">
+      <div
+        data-spotlight-id="game-menu"
+        className="fixed top-2.5 right-2.5 sm:top-4 sm:right-4 z-40 pointer-events-auto select-none"
+      >
         <div className="w-40 sm:w-52 rounded-xl bg-[#111316]/88 border border-white/10 shadow-lg overflow-hidden">
           {/* Header Row */}
           <button
@@ -235,6 +261,15 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
               className="px-3 py-2 text-left hover:bg-white/[0.05] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
             >
               magic
+            </button>
+
+            <button
+              type="button"
+              data-testid="menu-tutorials-btn"
+              onClick={() => runMenuAction(onOpenTutorials)}
+              className="px-3 py-2 text-left hover:bg-white/[0.05] hover:text-[#d9b664] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              tutorials
             </button>
 
             <div className="px-3 py-2 flex items-center justify-between gap-2">

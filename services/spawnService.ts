@@ -51,6 +51,51 @@ export function rollNpcSpawnItems(
   return spawned;
 }
 
+/**
+ * Generates chance-based items (including crafting materials) into an NPC/Trader/Monster inventory.
+ * Leaves PLAYER and RESOURCE_NPC entities untouched.
+ */
+export function populateAgentInventoryWithChance(
+  agent: Agent,
+  allItems: Record<string, ItemDefinition>,
+  bonusRollCount: number = 2,
+  rng: () => number = Math.random
+): Agent {
+  if (
+    !agent ||
+    agent.type === 'PLAYER' ||
+    agent.type === 'RESOURCE_NPC' ||
+    String(agent.type).toLowerCase() === 'resource_npc'
+  ) {
+    return agent;
+  }
+
+  const nextInventory: InventoryItem[] = (agent.inventory || [])
+    .filter((inv) => {
+      if (inv.itemId === 'gold') return true;
+      const def = allItems[inv.itemId];
+      return def ? isItemSpawnableInNpcInventory(def) : true;
+    })
+    .map((i) => ({ ...i }));
+
+  const rolledItems = rollNpcSpawnItems(allItems, bonusRollCount, rng);
+  rolledItems.forEach((rolled) => {
+    const def = allItems[rolled.itemId];
+    const rollQty = def?.type === 'RESOURCE' && def?.stackable ? 1 + Math.floor(rng() * 3) : rolled.quantity;
+    const existing = nextInventory.find((i) => i.itemId === rolled.itemId);
+    if (existing && def?.stackable) {
+      existing.quantity += rollQty;
+    } else if (!existing) {
+      nextInventory.push({ itemId: rolled.itemId, quantity: rollQty });
+    }
+  });
+
+  return {
+    ...agent,
+    inventory: nextInventory,
+  };
+}
+
 class SpawnService {
   public processSpawns(
     node: WorldNode,

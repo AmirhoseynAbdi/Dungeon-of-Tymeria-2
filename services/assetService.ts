@@ -1,4 +1,31 @@
 import React from 'react';
+import {
+  CustomBackgroundAsset,
+  EnvironmentTheme,
+  EnvironmentThemeId,
+} from '../types';
+import {
+  BACKGROUND_TEMPLATES,
+  BACKGROUND_TEMPLATE_LIST,
+  BiomeType,
+  ENVIRONMENT_THEMES,
+  ENVIRONMENT_THEME_LIST,
+} from '../static/backgroundData';
+import {
+  ResolvedStageBackground,
+  resolveBiomeFromText,
+  resolveEnvironmentThemeId,
+  resolveStageBackground as resolveStageBgPure,
+} from './backgroundService';
+
+export type { BiomeType } from '../static/backgroundData';
+export {
+  BACKGROUND_TEMPLATES,
+  BACKGROUND_TEMPLATE_LIST,
+  ENVIRONMENT_THEMES,
+  ENVIRONMENT_THEME_LIST,
+} from '../static/backgroundData';
+export type { ResolvedStageBackground } from './backgroundService';
 
 const svgDataUri = (svgContent: string): string =>
   `data:image/svg+xml;utf8,${encodeURIComponent(svgContent.trim())}`;
@@ -15,25 +42,15 @@ export const GENERATED_ASSETS = {
   realmBackdrop: '/src/assets/images/bg_dark_fantasy_realm_1794148431105.jpg',
 };
 
-export type BiomeType =
-  | 'forest'
-  | 'desert'
-  | 'mountain'
-  | 'dungeon'
-  | 'swamp'
-  | 'tundra'
-  | 'city'
-  | 'town';
-
 export const BIOME_URLS: Record<BiomeType, string> = {
-  forest: '/assets/biomes/forest.jpg',
-  desert: '/assets/biomes/desert.jpg',
-  mountain: '/assets/biomes/mountain.jpg',
-  dungeon: '/assets/biomes/dungeon.jpg',
-  swamp: '/assets/biomes/swamp.jpg',
-  tundra: '/assets/biomes/tundra.jpg',
-  city: '/src/assets/images/bg_dark_fantasy_realm_1794148431105.jpg',
-  town: '/assets/biomes/forest.jpg',
+  forest: BACKGROUND_TEMPLATES.forest.imageUrl,
+  desert: BACKGROUND_TEMPLATES.desert.imageUrl,
+  mountain: BACKGROUND_TEMPLATES.mountain.imageUrl,
+  dungeon: BACKGROUND_TEMPLATES.dungeon.imageUrl,
+  swamp: BACKGROUND_TEMPLATES.swamp.imageUrl,
+  tundra: BACKGROUND_TEMPLATES.tundra.imageUrl,
+  city: BACKGROUND_TEMPLATES.city.imageUrl,
+  town: BACKGROUND_TEMPLATES.town.imageUrl,
 };
 
 const makePortraitSvg = (
@@ -100,6 +117,8 @@ const AVATAR_MAP: Record<string, string> = {
   'temple_sun.png': GENERATED_ASSETS.sunShrine,
   'mine_entrance.png': GENERATED_ASSETS.sunShrine,
   'farm_barn.png': GENERATED_ASSETS.sunShrine,
+  'woodcutting.png': GENERATED_ASSETS.sunShrine,
+  'fishing.png': GENERATED_ASSETS.sunShrine,
   'tower_magic.png': GENERATED_ASSETS.sunShrine,
   'crest_ironhold.png': GENERATED_ASSETS.sunShrine,
   'crest_alerion.png': GENERATED_ASSETS.sunShrine,
@@ -132,6 +151,8 @@ const ITEM_SVG_MAP: Record<string, string> = {
   ingot_iron: makeItemSvg('#27272a', '#d4d4d8', '<polygon points="4 16 8 9 16 9 20 16 4 16"/>'),
   grain: makeItemSvg('#422006', '#facc15', '<path d="M12 2v20"/><path d="M8 6l4 4 4-4"/><path d="M8 12l4 4 4-4"/>'),
   ale: makeItemSvg('#451a03', '#fbbf24', '<rect x="5" y="7" width="11" height="14" rx="2"/><path d="M16 9h3a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-3"/>'),
+  log_wood: makeItemSvg('#2e1a0e', '#c2834b', '<rect x="3" y="8" width="18" height="8" rx="3"/><ellipse cx="6" cy="12" rx="1.5" ry="3.5"/><path d="M10 11h8"/>'),
+  fish: makeItemSvg('#0c2231', '#67e8f9', '<path d="M6.5 12s3.5-5 8-5c2.5 0 4.5 2 6.5 5-2 3-4 5-6.5 5-4.5 0-8-5-8-5z"/><path d="M6.5 12L3 9v6l3.5-3z"/><circle cx="16" cy="11" r="1"/>'),
 };
 
 const DEFAULT_ITEM_SVG = makeItemSvg(
@@ -150,6 +171,32 @@ const DEFAULT_AVATAR_SVG = makePortraitSvg(
 
 class AssetService {
   private cache: Map<string, HTMLImageElement> = new Map();
+  private customBackgrounds: CustomBackgroundAsset[] = [];
+  private customMapImage: string | null = null;
+
+  public setCustomBackgrounds(list: CustomBackgroundAsset[] = []): void {
+    this.customBackgrounds = Array.isArray(list) ? [...list] : [];
+  }
+
+  public getCustomBackgrounds(): CustomBackgroundAsset[] {
+    return this.customBackgrounds;
+  }
+
+  public setCustomMapImage(imageUrl?: string | null): void {
+    this.customMapImage = imageUrl && imageUrl.trim() ? imageUrl : null;
+  }
+
+  public getEnvironmentThemes(): Record<EnvironmentThemeId, EnvironmentTheme> {
+    return ENVIRONMENT_THEMES;
+  }
+
+  public getEnvironmentThemeList(): EnvironmentTheme[] {
+    return ENVIRONMENT_THEME_LIST;
+  }
+
+  public getBackgroundTemplates() {
+    return BACKGROUND_TEMPLATE_LIST;
+  }
 
   public preloadImage(url: string): Promise<void> {
     if (this.cache.has(url)) {
@@ -180,71 +227,57 @@ class AssetService {
   }
 
   public resolveBiome(filename: string = ''): BiomeType {
-    const lower = filename.toLowerCase();
-    // 1. Explicit background image token priority (e.g. bg_desert.jpg, bg_city.jpg, bg_town.jpg)
-    if (lower.includes('bg_city') || lower.includes('/city')) return 'city';
-    if (lower.includes('bg_town') || lower.includes('/town')) return 'town';
-    if (lower.includes('bg_desert') || lower.includes('/desert')) return 'desert';
-    if (lower.includes('bg_swamp') || lower.includes('/swamp')) return 'swamp';
-    if (lower.includes('bg_tundra') || lower.includes('/tundra')) return 'tundra';
-    if (lower.includes('bg_dungeon') || lower.includes('/dungeon')) return 'dungeon';
-    if (lower.includes('bg_mountain') || lower.includes('/mountain')) return 'mountain';
-    if (lower.includes('bg_forest') || lower.includes('/forest')) return 'forest';
-
-    // 2. Fallback keyword matching
-    if (lower.includes('desert') || lower.includes('farm') || lower.includes('sand') || lower.includes('oasis') || lower.includes('dune') || lower.includes('sunscorched')) {
-      return 'desert';
-    }
-    if (lower.includes('swamp') || lower.includes('lake') || lower.includes('mire') || lower.includes('bog') || lower.includes('reeds') || lower.includes('ford')) {
-      return 'swamp';
-    }
-    if (lower.includes('tundra') || lower.includes('highpass') || lower.includes('snow') || lower.includes('frost') || lower.includes('ice')) {
-      return 'tundra';
-    }
-    if (lower.includes('dungeon') || lower.includes('mine') || lower.includes('cave') || lower.includes('blight') || lower.includes('ironhold') || lower.includes('cellar') || lower.includes('cages')) {
-      return 'dungeon';
-    }
-    if (lower.includes('mountain') || lower.includes('ridge') || lower.includes('cliff') || lower.includes('bridge') || lower.includes('bluff')) {
-      return 'mountain';
-    }
-    if (lower.includes('city') || lower.includes('capital') || lower.includes('citadel') || lower.includes('highhaven') || lower.includes('crown')) {
-      return 'city';
-    }
-    if (lower.includes('town') || lower.includes('village') || lower.includes('oakhaven') || lower.includes('millbrook') || lower.includes('tavern') || lower.includes('market') || lower.includes('homestead')) {
-      return 'town';
-    }
-    return 'forest';
+    return resolveBiomeFromText(filename);
   }
 
-  public getBackgroundStyle(filename: string = ''): React.CSSProperties {
-    if (filename && (filename.startsWith('data:') || filename.startsWith('/src/') || filename.startsWith('/assets/'))) {
-      return {
-        backgroundImage: `url("${filename}")`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center 52%',
-        backgroundRepeat: 'no-repeat',
-      };
-    }
-    const biome = this.resolveBiome(filename);
-    const biomeUrl = BIOME_URLS[biome];
+  public resolveEnvironmentThemeId(
+    explicitTheme?: EnvironmentThemeId | string,
+    legacyRef: string = '',
+    fallbackContext: string = ''
+  ): EnvironmentThemeId {
+    return resolveEnvironmentThemeId(explicitTheme, legacyRef, fallbackContext);
+  }
+
+  public resolveStageBackground(
+    backgroundRef: string = '',
+    fallbackContext: string = '',
+    customList?: CustomBackgroundAsset[],
+    explicitThemeId?: EnvironmentThemeId,
+    themeLibrary?: Record<EnvironmentThemeId, EnvironmentTheme>
+  ): ResolvedStageBackground {
+    return resolveStageBgPure(
+      backgroundRef,
+      fallbackContext,
+      customList ?? this.customBackgrounds,
+      explicitThemeId,
+      themeLibrary ?? ENVIRONMENT_THEMES
+    );
+  }
+
+  public getBackgroundStyle(
+    filename: string = '',
+    fallbackContext: string = '',
+    explicitThemeId?: EnvironmentThemeId
+  ): React.CSSProperties {
+    const resolved = this.resolveStageBackground(filename, fallbackContext, undefined, explicitThemeId);
     return {
-      backgroundImage: `url("${biomeUrl}")`,
+      backgroundImage: `url("${resolved.imageUrl}")`,
       backgroundSize: 'cover',
-      backgroundPosition: 'center 52%',
+      backgroundPosition: 'center 50%',
       backgroundRepeat: 'no-repeat',
     };
   }
 
-  public getBackgroundUrl(filename: string = ''): string {
-    if (filename && (filename.startsWith('data:') || filename.startsWith('/src/') || filename.startsWith('/assets/'))) {
-      return filename;
-    }
-    const biome = this.resolveBiome(filename);
-    return BIOME_URLS[biome];
+  public getBackgroundUrl(
+    filename: string = '',
+    fallbackContext: string = '',
+    explicitThemeId?: EnvironmentThemeId
+  ): string {
+    return this.resolveStageBackground(filename, fallbackContext, undefined, explicitThemeId).imageUrl;
   }
 
   public getWorldMapUrl(): string {
-    return GENERATED_ASSETS.realmBackdrop;
+    return this.customMapImage || GENERATED_ASSETS.realmBackdrop;
   }
 
   public getItemUrl(filename: string): string {

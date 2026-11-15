@@ -1,9 +1,23 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { WorldNode, Agent } from '../../types';
+import {
+  WorldNode,
+  Agent,
+  CustomBackgroundAsset,
+  AmbientCadence,
+  AmbientSoundCueId,
+} from '../../types';
 import { assetService } from '../../services/assetService';
 import { modService } from '../../services/modService';
+import { pruneDeletedCustomBackgroundFromNodes } from '../../services/backgroundService';
+import {
+  AMBIENT_CUE_OPTIONS,
+  getAmbientProfileForTheme,
+  resolveLocationAmbientPlayback,
+} from '../../services/ambientAudioConfig';
+import { audioService } from '../../services/audioService';
+import { readAndCompressBackgroundImage } from '../../utils/imageUpload';
 import { useGame } from '../../context/GameContext';
-import { TagSelector } from './shared/TagSelector';
+import { BackgroundPicker } from './BackgroundPicker';
 import {
   Save,
   ArrowLeft,
@@ -15,7 +29,8 @@ import {
   Crosshair,
   ChevronDown,
   CheckCircle2,
-  MapPin
+  MapPin,
+  Volume2
 } from 'lucide-react';
 
 interface WorldEditorProps {
@@ -25,20 +40,12 @@ interface WorldEditorProps {
 
 const NODE_TYPES = ['CITY', 'VILLAGE', 'LANDMARK', 'DUNGEON'];
 const FACTIONS = ['kingdom', 'empire', 'bandits', 'neutral', 'elves', 'dwarves'];
-const RESOURCES = [
-  'iron_ingot',
-  'gold',
-  'grain',
-  'elven_silk',
-  'mana_crystal',
-  'red_herb',
-  'blue_herb'
-];
 
 export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelectedId }) => {
-  const { actions } = useGame();
+  const { state, actions } = useGame();
   const [nodes, setNodes] = useState<Record<string, WorldNode>>({});
   const [agentsMap, setAgentsMap] = useState<Record<string, Agent>>({});
+  const [customBackgrounds, setCustomBackgrounds] = useState<CustomBackgroundAsset[]>([]);
   const [deletedNodeIds, setDeletedNodeIds] = useState<string[]>([]);
   const [mapImage, setMapImage] = useState<string>(assetService.getWorldMapUrl());
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
@@ -63,6 +70,7 @@ export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelecte
     const loadedAgents = modService.getAllAgentsAndMobs(mods);
     setNodes(loadedNodes);
     setAgentsMap(loadedAgents);
+    setCustomBackgrounds(modService.getCustomBackgrounds(mods));
     if (mods.customMapImage) setMapImage(mods.customMapImage);
 
     if (initialSelectedId === '__NEW__') {
@@ -75,7 +83,8 @@ export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelecte
         x: 50,
         y: 50,
         neighbors: ['crossroads'],
-        backgroundImage: 'default_bg.jpg',
+        environmentTheme: 'forest',
+        backgroundImage: '',
         presentAgentIds: [],
         stability: 50,
         blightLevel: 0,
@@ -197,7 +206,13 @@ export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelecte
       x: 50,
       y: 50,
       neighbors: nodes.crossroads ? ['crossroads'] : [],
-      backgroundImage: 'default_bg.jpg',
+      environmentTheme: 'forest',
+      backgroundImage: '',
+      ambientConfig: {
+        cueId: 'auto',
+        cadence: 'natural',
+        volume: 0.65,
+      },
       presentAgentIds: [],
       stability: 50,
       blightLevel: 0,
@@ -242,14 +257,15 @@ export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelecte
     showToast(`Deleted location "${targetName}"`);
   };
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setMapImage(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    try {
+      const processed = await readAndCompressBackgroundImage(file);
+      setMapImage(processed.dataUrl);
+      showToast('Updated world map artwork — click Save Map to keep.');
+    } catch (err: any) {
+      showToast(err?.message || 'Could not upload map image.');
     }
   };
 
@@ -257,6 +273,21 @@ export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelecte
     modService.saveAllWorldNodes(nodes, deletedNodeIds, mapImage);
     actions.reloadMods();
     showToast('Saved World Map & Location Card Decks!');
+  };
+
+  const handleSaveCustomBackground = (asset: CustomBackgroundAsset) => {
+    const nextList = modService.upsertCustomBackground(asset);
+    setCustomBackgrounds(nextList);
+    actions.reloadMods();
+    showToast(`Uploaded background "${asset.name}"`);
+  };
+
+  const handleDeleteCustomBackground = (assetId: string) => {
+    const nextList = modService.deleteCustomBackground(assetId);
+    setCustomBackgrounds(nextList);
+    setNodes(prev => pruneDeletedCustomBackgroundFromNodes(prev, assetId));
+    actions.reloadMods();
+    showToast('Removed custom background');
   };
 
   const updateSelectedNode = (updates: Partial<WorldNode>) => {
@@ -595,26 +626,205 @@ export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelecte
                 </div>
               </div>
 
-              {/* Biome Stage Selector */}
-              <div>
-                <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">
-                  Pop-Up Book Biome Stage
-                </label>
-                <select
-                  value={selectedNode.backgroundImage || 'bg_forest.jpg'}
-                  onChange={e => updateSelectedNode({ backgroundImage: e.target.value })}
-                  className="w-full bg-stone-950 border border-stone-700 rounded p-2 text-xs text-stone-200 outline-none focus:border-rpg-gold"
-                >
-                  <option value="bg_forest.jpg">Forest (Vines, Gnarled Trees & Ferns)</option>
-                  <option value="bg_town.jpg">Town (Tavern Sign, Market Stalls & Barrels)</option>
-                  <option value="bg_city.jpg">City (Royal Banners, Stone Towers & Streetlamps)</option>
-                  <option value="bg_desert.jpg">Desert (Saguaro Cacti, Red Rocks & Dusk Sun)</option>
-                  <option value="bg_mountain.jpg">Mountain (Craggy Boulders & Swaying Pines)</option>
-                  <option value="bg_dungeon.jpg">Dungeon (Stalactites, Chains, Torches & Minecart)</option>
-                  <option value="bg_swamp.jpg">Swamp (Weeping Moss, Cypress & Cattails)</option>
-                  <option value="bg_tundra.jpg">Tundra (Hanging Icicles, Ice Spikes & Snow Pines)</option>
-                </select>
-              </div>
+              {/* Environment Theme & Optional Custom Background Override */}
+              <BackgroundPicker
+                environmentTheme={selectedNode.environmentTheme}
+                value={selectedNode.backgroundImage || ''}
+                fallbackContext={`${selectedNode.name} ${selectedNode.type}`}
+                environmentThemes={state.environmentThemes}
+                customBackgrounds={customBackgrounds}
+                onChangeTheme={themeId => {
+                  const updatedNode: WorldNode = {
+                    ...selectedNode,
+                    environmentTheme: themeId,
+                  };
+                  const updatedNodes = {
+                    ...nodes,
+                    [selectedNode.id]: updatedNode,
+                  };
+                  setNodes(updatedNodes);
+                  modService.saveAllWorldNodes(updatedNodes, deletedNodeIds, mapImage);
+                  actions.reloadMods();
+                }}
+                onChangeCustomBackground={bgRef => {
+                  const updatedNode: WorldNode = {
+                    ...selectedNode,
+                    backgroundImage: bgRef,
+                  };
+                  const updatedNodes = {
+                    ...nodes,
+                    [selectedNode.id]: updatedNode,
+                  };
+                  setNodes(updatedNodes);
+                  modService.saveAllWorldNodes(updatedNodes, deletedNodeIds, mapImage);
+                  actions.reloadMods();
+                }}
+                onSaveCustomBackground={handleSaveCustomBackground}
+                onDeleteCustomBackground={handleDeleteCustomBackground}
+              />
+
+              {/* Ambient Soundscape (Natural Occasional Cues) */}
+              {(() => {
+                const resolvedAmbient = resolveLocationAmbientPlayback(selectedNode);
+                const selectedCue = selectedNode.ambientConfig?.cueId || 'auto';
+                const selectedCadence = selectedNode.ambientConfig?.cadence || 'natural';
+                const selectedVolume =
+                  typeof selectedNode.ambientConfig?.volume === 'number'
+                    ? selectedNode.ambientConfig.volume
+                    : 0.65;
+
+                const updateAmbientConfig = (
+                  patch: Partial<NonNullable<WorldNode['ambientConfig']>>
+                ) => {
+                  const updatedNode: WorldNode = {
+                    ...selectedNode,
+                    ambientConfig: {
+                      cueId: selectedCue,
+                      cadence: selectedCadence,
+                      volume: selectedVolume,
+                      ...patch,
+                    },
+                  };
+                  const updatedNodes = {
+                    ...nodes,
+                    [selectedNode.id]: updatedNode,
+                  };
+                  setNodes(updatedNodes);
+                  modService.saveAllWorldNodes(updatedNodes, deletedNodeIds, mapImage);
+                  actions.reloadMods();
+                };
+
+                return (
+                  <div
+                    data-testid="ambient-sound-editor"
+                    className="bg-[#0b0d0e] border border-white/10 rounded-xl p-3 space-y-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <Volume2 size={13} className="text-[#d9b664]" />
+                        <span className="text-[10px] font-semibold uppercase tracking-widest text-stone-400">
+                          Ambient Soundscape
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        data-testid="ambient-preview-btn"
+                        disabled={resolvedAmbient.cueId === 'silent'}
+                        onClick={() =>
+                          audioService.previewAmbientCue(
+                            selectedCue,
+                            resolvedAmbient.themeId,
+                            selectedVolume
+                          )
+                        }
+                        className="px-2 py-0.5 rounded bg-[#16191e] hover:bg-[#1e2229] disabled:opacity-40 border border-white/10 text-[10px] font-semibold text-[#d9b664] transition-colors cursor-pointer"
+                        title="Play one natural sound cue now"
+                      >
+                        Preview
+                      </button>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="ambient-cue-select"
+                        className="block text-[10px] font-semibold text-stone-500 uppercase mb-1"
+                      >
+                        Natural Sound Effect
+                      </label>
+                      <select
+                        id="ambient-cue-select"
+                        data-testid="ambient-cue-select"
+                        value={selectedCue}
+                        onChange={e =>
+                          updateAmbientConfig({
+                            cueId: e.target.value as AmbientSoundCueId,
+                          })
+                        }
+                        className="w-full bg-[#111316] border border-white/10 focus:border-[#d9b664] rounded-lg p-2 text-xs text-stone-200 outline-none"
+                      >
+                        {AMBIENT_CUE_OPTIONS.map(opt => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.id === 'auto'
+                              ? `Auto (${getAmbientProfileForTheme(resolvedAmbient.themeId).label})`
+                              : opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {resolvedAmbient.cueId !== 'silent' && (
+                      <>
+                        <div>
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="text-[10px] font-semibold text-stone-500 uppercase">
+                              Frequency (Comes &amp; Goes)
+                            </span>
+                            <span className="text-[10px] font-mono text-stone-400">
+                              {selectedCadence === 'sparse'
+                                ? '12–21s'
+                                : selectedCadence === 'lively'
+                                ? '3–6s'
+                                : '6–12s'}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-3 gap-1.5 bg-[#111316] p-1 rounded-lg border border-white/8">
+                            {(
+                              [
+                                { id: 'sparse', label: 'Rare' },
+                                { id: 'natural', label: 'Natural' },
+                                { id: 'lively', label: 'Frequent' },
+                              ] as Array<{ id: AmbientCadence; label: string }>
+                            ).map(opt => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                data-testid={`ambient-cadence-${opt.id}`}
+                                onClick={() => updateAmbientConfig({ cadence: opt.id })}
+                                className={`py-1 rounded text-[11px] font-medium transition-colors cursor-pointer ${
+                                  selectedCadence === opt.id
+                                    ? 'bg-[#d9b664] text-[#0b0d0e] font-semibold'
+                                    : 'text-stone-400 hover:text-stone-200'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="flex items-center justify-between mb-1">
+                            <label
+                              htmlFor="ambient-volume-slider"
+                              className="text-[10px] font-semibold text-stone-500 uppercase"
+                            >
+                              Volume
+                            </label>
+                            <span className="text-[10px] font-mono text-stone-300 tabular-nums">
+                              {Math.round(selectedVolume * 100)}%
+                            </span>
+                          </div>
+                          <input
+                            id="ambient-volume-slider"
+                            data-testid="ambient-volume-slider"
+                            type="range"
+                            min={10}
+                            max={100}
+                            step={5}
+                            value={Math.round(selectedVolume * 100)}
+                            onChange={e =>
+                              updateAmbientConfig({
+                                volume: Number(e.target.value) / 100,
+                              })
+                            }
+                            className="w-full accent-[#d9b664] cursor-pointer"
+                          />
+                        </div>
+                      </>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Description */}
               <div>
@@ -744,14 +954,6 @@ export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelecte
                   />
                 </div>
               </div>
-
-              <TagSelector
-                label="Local Resources"
-                options={RESOURCES}
-                selected={selectedNode.resources}
-                onChange={tags => updateSelectedNode({ resources: tags })}
-                color="green"
-              />
 
               {selectedNode.id !== 'crossroads' && (
                 <button

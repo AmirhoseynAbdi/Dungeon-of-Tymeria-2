@@ -2,6 +2,7 @@
 import { Agent, InventoryItem, WorldNode, ItemDefinition, EquipmentSlot } from '../types';
 import { ITEM_DEFINITIONS } from '../static/itemData';
 import { RECIPES } from '../static/recipeData';
+import { getTradeFavorPct } from './statRules';
 
 interface TradeTotals {
     playerValue: number;
@@ -44,7 +45,7 @@ class EconomyService {
     }
 
     // Is this node a PRODUCER?
-    const isProducer = node.resources.includes(itemId) || (node.producedItemTypes && node.producedItemTypes.includes(itemDef.type));
+    const isProducer = Boolean(node.producedItemTypes && node.producedItemTypes.includes(itemDef.type));
     if (isProducer) {
        localSupply += 500; // Artificial supply buffer
     }
@@ -71,12 +72,16 @@ class EconomyService {
       agents: Record<string, Agent>,
       nodes: Record<string, WorldNode>,
       buyMultiplier: number,
-      sellMultiplier: number
+      sellMultiplier: number,
+      playerCha: number = 10
   ): TradeTotals {
       const getPrice = (itemId: string) => this.calculatePrice(itemId, location, agents, nodes);
+      const chaFavorPct = getTradeFavorPct(playerCha);
+      const effectiveSellMult = sellMultiplier * (1 + chaFavorPct / 100);
+      const effectiveBuyMult = buyMultiplier * (1 - chaFavorPct / 100);
 
-      const playerValue = Math.floor(playerOffer.reduce((acc, item) => acc + getPrice(item.itemId), 0) * sellMultiplier);
-      const merchantValue = Math.floor(merchantOffer.reduce((acc, item) => acc + getPrice(item.itemId), 0) * buyMultiplier);
+      const playerValue = Math.floor(playerOffer.reduce((acc, item) => acc + getPrice(item.itemId), 0) * effectiveSellMult);
+      const merchantValue = Math.floor(merchantOffer.reduce((acc, item) => acc + getPrice(item.itemId), 0) * effectiveBuyMult);
       
       return {
           playerValue,

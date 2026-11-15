@@ -4,6 +4,12 @@ import { ITEM_DEFINITIONS } from '../static/itemData';
 import { SPELLS } from '../static/spellData';
 import { ABILITIES } from '../static/abilityData';
 import { spellService } from './spellService';
+import {
+  getAttributeMod,
+  getCritMinRoll,
+  getFortitudeMitigation,
+  getWeaponAttackAttribute,
+} from './statRules';
 
 interface CombatResult {
   hit: boolean;
@@ -27,12 +33,11 @@ interface CombatTurnResult {
 
 class CombatService {
   
-  // --- INITIATIVE (DND 5E inspired tweak to 1d4 for less variance in multi-agent) ---
+  // --- FIXED TURN ORDER PRIORITY (Completely decoupled from DEX or any stat) ---
   public rollInitiative(agent: Agent): number {
-      const dexMod = Math.floor((agent.stats.dex - 10) / 2);
-      // Change to 1d4 + DEX Mod as requested
-      const roll = Math.floor(Math.random() * 4) + 1;
-      return roll + dexMod + (agent.stats.dex * 0.01);
+      if (agent.type === 'PLAYER') return 2;
+      if (agent.type === 'NPC') return 1;
+      return 0;
   }
 
   // --- REQUIREMENT CHECKING ---
@@ -396,6 +401,11 @@ class CombatService {
       return { id: 'wait', name: 'Wait', type: 'wait', damage: '0', damageType: 'force', costs: { concentration: 1 } };
   }
 
+  private resolveWeapon(attacker: Agent, action: AgentAction): ItemDefinition | null {
+    const weaponId = action.sourceItemId || attacker.equipment?.mainHand;
+    return weaponId ? ITEM_DEFINITIONS[weaponId] || null : null;
+  }
+
   public getEstimatedHitChance(attacker: Agent, target: Agent | undefined, action: AgentAction): number {
     if (!target) return 100;
     const intent = this.determineActionIntent(action);
@@ -403,19 +413,23 @@ class CombatService {
 
     let hitMod = 0;
     if (action.type === 'spell') {
-      hitMod = Math.floor((attacker.stats.int - 10) / 2);
+      hitMod = getAttributeMod(attacker.stats.int);
     } else {
-      hitMod = Math.floor((attacker.stats.str - 10) / 2);
+      const weapon = this.resolveWeapon(attacker, action);
+      const atkAttr = getWeaponAttackAttribute(attacker, weapon);
+      hitMod = getAttributeMod(attacker.stats[atkAttr]);
     }
     hitMod += attacker.type === 'PLAYER' ? Math.floor(attacker.level / 2) + 4 : Math.floor(attacker.level / 3) + 1;
 
     const isBlind = attacker.activeBuffs && attacker.activeBuffs.some(b => b.status?.includes('blind'));
     if (isBlind) hitMod -= 5;
 
-    // d20 === 20 always hits (5%), d20 === 1 always misses (5%)
-    // Needed d20 roll: d20 + hitMod >= target.stats.ac => d20 >= target.stats.ac - hitMod
+    const critMinRoll = getCritMinRoll(attacker.stats.dex);
+    // d20 >= critMinRoll always hits (and crits), d20 === 1 always misses
     const neededRoll = target.stats.ac - hitMod;
-    const winningFaces = Math.max(1, Math.min(19, 21 - neededRoll));
+    const acWinningFaces = Math.max(1, Math.min(19, 21 - neededRoll));
+    const critFaces = 21 - critMinRoll;
+    const winningFaces = Math.max(acWinningFaces, critFaces);
     let chance = Math.round((winningFaces / 20) * 100);
 
     const targetInvisible = target.activeBuffs && target.activeBuffs.some(b => b.status?.includes('invisible'));
@@ -429,15 +443,18 @@ class CombatService {
     const logs: string[] = [];
     const floatingTexts: Record<string, FloatingText[]> = {};
     let actionVfx: VFXType = null;
-    
+
+    const weapon = this.resolveWeapon(attacker, action);
+    const weaponAtkAttr = getWeaponAttackAttribute(attacker, weapon);
+
     let hitMod = 0;
     if (action.type === 'spell') {
-      hitMod = Math.floor((attacker.stats.int - 10) / 2);
+      hitMod = getAttributeMod(attacker.stats.int);
       const spellDef = Object.values(SPELLS).find(s => s.id === action.id);
       if (spellDef && spellDef.vfx) actionVfx = spellDef.vfx;
       else actionVfx = action.damageType === 'fire' ? 'fire' : 'force';
     } else {
-        hitMod = Math.floor((attacker.stats.str - 10) / 2);
+        hitMod = getAttributeMod(attacker.stats[weaponAtkAttr]);
         if (action.type === 'ability') {
             const ability = ABILITIES[action.id];
             if (ability && ability.vfx) actionVfx = ability.vfx;
@@ -465,7 +482,8 @@ class CombatService {
     }
 
     const isSelfTarget = attacker.id === target.id;
-    const isCritical = d20 === 20;
+    const critMinRoll = getCritMinRoll(attacker.stats.dex);
+    const isCritical = d20 >= critMinRoll;
     const isMiss = d20 === 1;
 
     if (!isSelfTarget && !isAutoHit && !isCritical && (isMiss || hitRoll < target.stats.ac)) {
@@ -482,12 +500,12 @@ class CombatService {
         const abilityDef = ABILITIES[action.id];
         if (abilityDef && abilityDef.weaponDamageMult && abilityDef.weaponDamageMult > 0) {
             const weaponId = attacker.equipment.mainHand;
-            const weapon = weaponId ? ITEM_DEFINITIONS[weaponId] : null;
-            if (weapon && weapon.damageDice) {
+            const equippedWeapon = weaponId ? ITEM_DEFINITIONS[weaponId] : null;
+            if (equippedWeapon && equippedWeapon.damageDice) {
                 if (abilityDef.weaponDamageMult === 1) {
-                    finalDiceString = `${action.damage}+${weapon.damageDice}`;
+                    finalDiceString = `${action.damage}+${equippedWeapon.damageDice}`;
                 } else {
-                    const wRoll = this.rollDice(weapon.damageDice);
+                    const wRoll = this.rollDice(equippedWeapon.damageDice);
                     const scaledDmg = Math.floor(wRoll.total * abilityDef.weaponDamageMult);
                     finalDiceString = `${action.damage}+${scaledDmg}`;
                 }
@@ -499,18 +517,16 @@ class CombatService {
       const roll = this.rollDice(finalDiceString);
       damage = roll.total;
       if (action.type === 'spell') {
-          const intMod = Math.floor((attacker.stats.int - 10) / 2);
-          damage += intMod;
+          damage += getAttributeMod(attacker.stats.int);
       } else {
-          const strMod = Math.floor((attacker.stats.str - 10) / 2);
-          damage += strMod;
+          damage += getAttributeMod(attacker.stats[weaponAtkAttr]);
       }
       if (attacker.stats.damage) {
           damage += attacker.stats.damage;
       }
       if (isCritical) {
         damage = damage * 2; 
-        logs.push("Critical Hit!");
+        logs.push(critMinRoll < 20 ? `Critical Hit! (🎲 ${d20} ≥ ${critMinRoll})` : 'Critical Hit!');
       }
     }
 
@@ -529,9 +545,22 @@ class CombatService {
       }
     }
 
+    // Reworked CON Fortitude mitigation: reduces flat incoming damage (minimum 1 if hit dealt damage)
+    let fortitudeBlocked = 0;
+    if (damage > 0 && !isSelfTarget) {
+      const fortitude = getFortitudeMitigation(target.stats.con);
+      if (fortitude > 0) {
+        const afterMitigation = Math.max(1, damage - fortitude);
+        fortitudeBlocked = damage - afterMitigation;
+        damage = afterMitigation;
+      }
+    }
+
     damage = Math.max(0, damage);
     if (damage > 0) {
-        logs.push(`${attacker.name} struck ${target.name} with ${action.name} for ${damage} dmg (${isCritical ? 'NAT 20 CRIT!' : `🎲 ${hitRoll} vs AC ${target.stats.ac}`}).`);
+        const critLabel = isCritical ? (critMinRoll < 20 ? `CRIT ${d20}!` : 'NAT 20 CRIT!') : `🎲 ${hitRoll} vs AC ${target.stats.ac}`;
+        const fortNote = fortitudeBlocked > 0 ? `, -${fortitudeBlocked} Fortitude` : '';
+        logs.push(`${attacker.name} struck ${target.name} with ${action.name} for ${damage} dmg (${critLabel}${fortNote}).`);
         if (!floatingTexts[target.id]) floatingTexts[target.id] = [];
         floatingTexts[target.id].push({ 
             id: Math.random().toString(), 

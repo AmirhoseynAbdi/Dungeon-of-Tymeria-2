@@ -2,6 +2,7 @@ import {
   Ability,
   ActionDefinition,
   Agent,
+  CustomBackgroundAsset,
   EventDefinition,
   ItemDefinition,
   QuestDefinition,
@@ -17,6 +18,8 @@ import { ITEM_DEFINITIONS } from '../static/itemData';
 import { SPELLS } from '../static/spellData';
 import { ABILITIES } from '../static/abilityData';
 import { INITIAL_QUESTS } from '../static/questData';
+import { assetService } from './assetService';
+import { pruneDeletedCustomBackgroundFromNodes } from './backgroundService';
 
 export const MOD_STORAGE_KEY = 'dungeon_mods';
 
@@ -43,6 +46,7 @@ export interface ModStorageData {
   actionTemplates?: Record<string, ActionDefinition>;
   events?: EventDefinition[];
   quests?: QuestDefinition[];
+  customBackgrounds?: CustomBackgroundAsset[];
   customMapImage?: string;
   deletedIds?: DeletedIdsRegistry;
 }
@@ -534,6 +538,32 @@ class ModService {
     this.saveMods(mods);
   }
 
+  public getCustomBackgrounds(mods: ModStorageData = this.loadMods()): CustomBackgroundAsset[] {
+    return Array.isArray(mods.customBackgrounds) ? clone(mods.customBackgrounds) : [];
+  }
+
+  public upsertCustomBackground(asset: CustomBackgroundAsset): CustomBackgroundAsset[] {
+    const mods = this.loadMods();
+    const list = mods.customBackgrounds ? [...mods.customBackgrounds] : [];
+    const idx = list.findIndex(b => b.id === asset.id);
+    if (idx >= 0) list[idx] = clone(asset);
+    else list.unshift(clone(asset));
+    mods.customBackgrounds = list;
+    this.saveMods(mods);
+    return clone(list);
+  }
+
+  public deleteCustomBackground(assetId: string): CustomBackgroundAsset[] {
+    const mods = this.loadMods();
+    const nextList = (mods.customBackgrounds || []).filter(b => b.id !== assetId);
+    mods.customBackgrounds = nextList;
+    if (mods.worldNodes) {
+      mods.worldNodes = pruneDeletedCustomBackgroundFromNodes(mods.worldNodes, assetId);
+    }
+    this.saveMods(mods);
+    return clone(nextList);
+  }
+
   public saveAllWorldNodes(nodes: Record<string, WorldNode>, deletedNodeIds?: string[], customMapImage?: string): void {
     const mods = this.loadMods();
     mods.worldNodes = clone(nodes);
@@ -594,6 +624,9 @@ class ModService {
     const mergedSpawns = this.getMergedSpawnTable(mods);
     Object.keys(MOB_SPAWN_TABLE).forEach(k => delete MOB_SPAWN_TABLE[k]);
     Object.assign(MOB_SPAWN_TABLE, mergedSpawns);
+
+    assetService.setCustomBackgrounds(mods.customBackgrounds || []);
+    assetService.setCustomMapImage(mods.customMapImage || null);
   }
 }
 

@@ -186,8 +186,8 @@ const createBlankMonsterTemplate = (): Agent => ({
     maxMana: 10,
     stamina: 10,
     maxStamina: 10,
-    concentration: 2,
-    maxConcentration: 2,
+    concentration: 1,
+    maxConcentration: 1,
     ac: 12,
     xp: 60,
     maxXp: 100,
@@ -861,18 +861,14 @@ export const BestiaryEditor: React.FC<BestiaryEditorProps> = ({
                     min={0}
                     max={100}
                   />
-                  <StatStepper
-                    label="ACTION AP"
-                    value={mob.stats.maxConcentration || 2}
-                    onChange={v =>
-                      setMob({
-                        ...mob,
-                        stats: { ...mob.stats, maxConcentration: v, concentration: v }
-                      })
-                    }
-                    min={1}
-                    max={5}
-                  />
+                  <div className="flex flex-col justify-center bg-[#0b0d0e] border border-white/10 rounded-xl px-3 py-2">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+                      Turn Actions
+                    </span>
+                    <span className="text-sm font-mono font-semibold text-[#d9b664] mt-0.5">
+                      1 / Turn (Fixed)
+                    </span>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 pt-2">

@@ -61,15 +61,14 @@ const TacticalActionCard: React.FC<TacticalCardProps> = ({
 
   const costText = costs
     ? Object.entries(costs)
-        .filter(([, v]) => Number(v) > 0)
+        .filter(([k, v]) => Number(v) > 0 && k !== 'concentration')
         .map(([k, v]) => {
-          if (k === 'concentration') return `${v} AP`;
           if (k === 'mana') return `${v} MP`;
           if (k === 'stamina') return `${v} STA`;
           return `${v} ${k.toUpperCase()}`;
         })
-        .join(' · ')
-    : '1 AP';
+        .join(' · ') || '1 Action'
+    : '1 Action';
 
   return (
     <div className="relative flex items-stretch">

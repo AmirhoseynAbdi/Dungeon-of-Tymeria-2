@@ -8,6 +8,7 @@ import { RECIPES } from '../static/recipeData';
 import { assetService } from '../services/assetService';
 import { audioService } from '../services/audioService';
 import { alchemyService } from '../services/alchemyService';
+import { D20Roller } from './D20Roller';
 
 interface AlchemyModalProps {
   isOpen: boolean;
@@ -25,6 +26,7 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
   const [slots, setSlots] = useState<(string | null)[]>(Array(9).fill(null)); // 3x3 Grid
   const [isBrewing, setIsBrewing] = useState(false);
   const [brewedResult, setBrewedResult] = useState<string | null>(null);
+  const [alchemyRollConfig, setAlchemyRollConfig] = useState<any | null>(null);
   
   // Predict Result
   const activeIngredients = slots.filter(s => s !== null) as string[];
@@ -36,6 +38,7 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
           setSlots(Array(9).fill(null));
           setBrewedResult(null);
           setIsBrewing(false);
+          setAlchemyRollConfig(null);
       }
   }, [isOpen]);
 
@@ -78,6 +81,14 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
       }
   };
 
+  const finishBrewExecution = (ingredientsToBrew: string[]) => {
+      onBrew(ingredientsToBrew);
+      setIsBrewing(false);
+      const res = alchemyService.processAlchemy(ingredientsToBrew, player);
+      setBrewedResult(res.resultItemId);
+      setSlots(Array(9).fill(null));
+  };
+
   const handleBrewClick = () => {
       if (activeIngredients.length === 0) return;
 
@@ -85,16 +96,53 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
       audioService.playUiSound('click'); 
       audioService.playSpellSound('buff');
 
+      const ingredientsSnapshot = [...activeIngredients];
+      const predictedResultId = alchemyService.getPrediction(ingredientsSnapshot);
+      const hasRecipeScroll = predictedResultId
+        ? player.inventory.some(i => i.itemId === `recipe_${predictedResultId}`)
+        : false;
+
+      if (!predictedResultId) {
+          setAlchemyRollConfig({
+              title: 'Unstable Mixture · Reaction Roll',
+              subtitle: 'Unknown Ingredient Combination (1-4)',
+              attribute: 'WIS',
+              minRoll: 1,
+              maxRoll: 4,
+              rangeLabel: '1-4',
+              modifier: 0,
+              onComplete: () => {
+                  setAlchemyRollConfig(null);
+                  finishBrewExecution(ingredientsSnapshot);
+              }
+          });
+          return;
+      }
+
+      if (!hasRecipeScroll) {
+          const wisBonus = Math.max(0, (player.stats.wis - 10) * 5);
+          setAlchemyRollConfig({
+              title: 'Experimental Brew · Discovery Roll',
+              subtitle: 'Brewing without Recipe Scroll (1-100)',
+              attribute: 'WIS',
+              minRoll: 1,
+              maxRoll: 100,
+              rangeLabel: '1-100',
+              modifier: wisBonus,
+              modifierLabel: 'WIS Bonus',
+              dc: 70,
+              targetLabel: 'Target',
+              onComplete: () => {
+                  setAlchemyRollConfig(null);
+                  finishBrewExecution(ingredientsSnapshot);
+              }
+          });
+          return;
+      }
+
       setTimeout(() => {
-          onBrew(activeIngredients);
-          setIsBrewing(false);
-          
-          // Re-check logic here purely for UI display of result
-          const res = alchemyService.processAlchemy(activeIngredients, player);
-          setBrewedResult(res.resultItemId);
-          
-          setSlots(Array(9).fill(null));
-      }, 1500);
+          finishBrewExecution(ingredientsSnapshot);
+      }, 900);
   };
 
   const handleAutoFill = (recipe: Recipe) => {
@@ -115,6 +163,7 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[160] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+      {alchemyRollConfig && <D20Roller {...alchemyRollConfig} />}
       <div className="relative w-full max-w-lg bg-[#111316] rounded-2xl shadow-2xl border border-white/12 flex flex-col h-[85vh] overflow-hidden">
 
         {/* Header Tabs */}

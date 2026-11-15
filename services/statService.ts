@@ -1,6 +1,14 @@
 
-import { Agent, CharacterStats, EquipmentSlot } from '../types';
+import { Agent, Attribute, CharacterStats, EquipmentSlot } from '../types';
 import { ITEM_DEFINITIONS } from '../static/itemData';
+import {
+  FIXED_ACTIONS_PER_TURN,
+  applyStatUpgrade,
+  getAttributeMod,
+  getTurnManaRegen,
+  getTurnStaminaRegen,
+  processXpAndLevelUps,
+} from './statRules';
 
 export const statService = {
   /**
@@ -11,8 +19,7 @@ export const statService = {
     const updatedAgent = JSON.parse(JSON.stringify(agent)) as Agent;
     const { stats, equipment } = updatedAgent;
 
-    // 1. Armor Class (AC)
-    // Formula: Base 10 + DEX Mod + ArmorBonuses
+    // 1. Armor Class (AC): Base 10 + DEX Mod + ArmorBonuses
     let armorAc = 0;
 
     if (equipment) {
@@ -24,15 +31,12 @@ export const statService = {
         });
     }
 
-    const dexMod = Math.floor((stats.dex - 10) / 2);
+    const dexMod = getAttributeMod(stats.dex);
     updatedAgent.stats.ac = 10 + dexMod + armorAc;
 
-    // 2. Max HP
-    // Player Formula: 18 + (Level * 4) + (CON * 2)
-    const baseHpForClass = 18; 
-    let calculatedMaxHp = baseHpForClass + (stats.level * 4) + (stats.con * 2);
-    
-    // Apply Gear MaxHP Bonuses first to calc
+    // 2. Max HP (CON): 20 + (Level * 5) + (CON * 2) + Gear
+    let calculatedMaxHp = 20 + (stats.level * 5) + (stats.con * 2);
+
     if (equipment) {
         Object.values(equipment).forEach(id => {
             if (id) {
@@ -47,19 +51,14 @@ export const statService = {
     } else if (updatedAgent.type === 'CITY') {
         updatedAgent.stats.maxHp = Math.max(agent.stats.maxHp || 0, Math.floor(calculatedMaxHp * 1.5));
     } else {
-        // Respect tuned monster & NPC maxHp rather than inflating early enemies via player HP formula
         updatedAgent.stats.maxHp = agent.stats.maxHp > 0 ? agent.stats.maxHp : calculatedMaxHp;
     }
-    
-    // Cap current HP
+
     updatedAgent.stats.hp = Math.min(updatedAgent.stats.hp, updatedAgent.stats.maxHp);
 
+    // 3. Max Mana (INT): 20 + (Level * 3) + (INT * 3) + Gear
+    let calculatedMaxMana = 20 + (stats.level * 3) + (stats.int * 3);
 
-    // 3. Max Mana
-    // Formula: Base 20 + (Level * 2) + (INT * 3)
-    let calculatedMaxMana = 20 + (stats.level * 2) + (stats.int * 3);
-
-    // Apply Gear MaxMana
     if (equipment) {
         Object.values(equipment).forEach(id => {
             if (id) {
@@ -72,19 +71,14 @@ export const statService = {
     if (updatedAgent.type === 'PLAYER') {
         updatedAgent.stats.maxMana = calculatedMaxMana;
     } else {
-        // Mobs get a 3x multiplier to base mana so they can cast freely, 
-        // OR we use the manual value if it's even higher (e.g. 5000 for Towers)
         updatedAgent.stats.maxMana = Math.max(agent.stats.maxMana, calculatedMaxMana * 3);
     }
-    
+
     updatedAgent.stats.mana = Math.min(updatedAgent.stats.mana, updatedAgent.stats.maxMana);
 
+    // 4. Max Stamina (STR): 6 + floor(STR / 2) + Level + Gear
+    let calculatedMaxStamina = 6 + Math.floor(stats.str / 2) + (stats.level || 1);
 
-    // 4. Max Stamina
-    // Formula: (STR * 0.5) - Range 1 to 10 usually.
-    let calculatedMaxStamina = Math.max(1, Math.floor(stats.str * 0.5));
-    
-    // Apply Gear MaxStamina
     if (equipment) {
         Object.values(equipment).forEach(id => {
             if (id) {
@@ -94,32 +88,22 @@ export const statService = {
             }
         });
     }
-    
+
     if (updatedAgent.type === 'PLAYER') {
         updatedAgent.stats.maxStamina = calculatedMaxStamina;
     } else {
-        // Respect manual Agent Data overrides for bosses/NPCs
         updatedAgent.stats.maxStamina = Math.max(agent.stats.maxStamina, calculatedMaxStamina);
     }
-    
+
     if (updatedAgent.stats.stamina === undefined) updatedAgent.stats.stamina = updatedAgent.stats.maxStamina;
     updatedAgent.stats.stamina = Math.min(updatedAgent.stats.stamina, updatedAgent.stats.maxStamina);
 
-    // 5. Concentration (Action Points)
-    // Players start with 3+ AP for snappy combos; Monsters/NPCs keep 1 AP early and 2 AP at elite/boss tier
-    if (updatedAgent.type === 'PLAYER') {
-        updatedAgent.stats.maxConcentration = Math.max(3, 1 + Math.floor(stats.wis / 5));
-    } else if (updatedAgent.role === 'BOSS') {
-        updatedAgent.stats.maxConcentration = Math.min(2, Math.max(2, agent.stats.maxConcentration || 2));
-    } else {
-        const defaultEnemyAp = (updatedAgent.stats.level || 1) >= 5 ? 2 : 1;
-        const explicitAp = agent.stats.maxConcentration;
-        updatedAgent.stats.maxConcentration = explicitAp && explicitAp >= 1 && explicitAp <= 2 ? explicitAp : defaultEnemyAp;
-    }
+    // 5. Actions Per Turn: Strictly 1 action per turn for every side & combatant (independent of DEX/WIS/any stat)
+    updatedAgent.stats.maxConcentration = FIXED_ACTIONS_PER_TURN;
     if (updatedAgent.stats.concentration === undefined) {
-        updatedAgent.stats.concentration = updatedAgent.stats.maxConcentration;
+        updatedAgent.stats.concentration = FIXED_ACTIONS_PER_TURN;
     } else {
-        updatedAgent.stats.concentration = Math.min(updatedAgent.stats.concentration, updatedAgent.stats.maxConcentration);
+        updatedAgent.stats.concentration = Math.min(updatedAgent.stats.concentration, FIXED_ACTIONS_PER_TURN);
     }
 
     return updatedAgent;
@@ -129,10 +113,8 @@ export const statService = {
    * Helper to get displayable stats with active temporary buffs applied
    */
   getBuffedStats: (agent: Agent): CharacterStats => {
-    // Clone current stats (which are already derived maxes)
     const buffedStats = { ...agent.stats };
-    
-    // Add Active Buffs
+
     if (agent.activeBuffs && agent.activeBuffs.length > 0) {
         agent.activeBuffs.forEach(buff => {
             if (buff.effects) {
@@ -157,12 +139,10 @@ export const statService = {
 
   /**
    * Returns the base stats of the agent, subtracting any active temporary buffs.
-   * Useful for UI comparison (green/red numbers).
    */
   getBaseStats: (agent: Agent): CharacterStats => {
       const base = { ...agent.stats };
-      
-      // Revert active buffs to find base
+
       if (agent.activeBuffs) {
           agent.activeBuffs.forEach(buff => {
               if (!buff.isDot && buff.effects) {
@@ -182,22 +162,62 @@ export const statService = {
   },
 
   /**
-   * Start Turn: Reset Concentration and Regenerate Stamina
+   * Start Turn: Reset Action Point to 1 and Regenerate Stamina & Mana (powered by WIS)
    */
   startTurn: (agent: Agent): Agent => {
-      const updated = JSON.parse(JSON.stringify(agent));
-      
-      // 1. Reset Concentration (AP)
-      updated.stats.concentration = updated.stats.maxConcentration;
+      const updated = JSON.parse(JSON.stringify(agent)) as Agent;
 
-      // 2. Regenerate Stamina
-      // Formula: MaxStamina * 0.5 * (CurrentHP / MaxHP)
-      const hpPercent = updated.stats.hp / updated.stats.maxHp;
-      const regenAmount = Math.floor(updated.stats.maxStamina * 0.5 * hpPercent);
-      
-      updated.stats.stamina = Math.min(updated.stats.maxStamina, updated.stats.stamina + regenAmount);
+      // 1. Reset Actions Per Turn (strictly 1)
+      updated.stats.maxConcentration = FIXED_ACTIONS_PER_TURN;
+      updated.stats.concentration = FIXED_ACTIONS_PER_TURN;
+
+      // 2. Regenerate Stamina & Mana based on WIS
+      const hpPercent = updated.stats.hp / Math.max(1, updated.stats.maxHp);
+      const staminaRegen = getTurnStaminaRegen(updated.stats.wis, updated.stats.maxStamina, hpPercent);
+      updated.stats.stamina = Math.min(updated.stats.maxStamina, updated.stats.stamina + staminaRegen);
+
+      const manaRegen = getTurnManaRegen(updated.stats.wis, updated.stats.maxMana);
+      updated.stats.mana = Math.min(updated.stats.maxMana, updated.stats.mana + manaRegen);
 
       return updated;
+  },
+
+  /**
+   * Grants XP, resolves any level-ups (incrementing unspentStatPoints),
+   * recalculates derived stats, and restores vitals on level-up.
+   */
+  grantXp: (agent: Agent, gainedXp: number): { updatedAgent: Agent; levelsGained: number; pointsGained: number } => {
+      const { updatedAgent, levelsGained, pointsGained } = processXpAndLevelUps(agent, gainedXp);
+      const recalculated = statService.recalculateDerivedStats(updatedAgent);
+      if (levelsGained > 0) {
+          recalculated.stats.hp = recalculated.stats.maxHp;
+          recalculated.stats.mana = recalculated.stats.maxMana;
+          recalculated.stats.stamina = recalculated.stats.maxStamina;
+      }
+      return { updatedAgent: recalculated, levelsGained, pointsGained };
+  },
+
+  /**
+   * Spends 1 unspent stat point to increment an attribute (+1) and recalculates derived stats.
+   */
+  upgradeAttribute: (agent: Agent, attribute: Attribute): { updatedAgent: Agent; applied: boolean } => {
+      const { updatedAgent, applied } = applyStatUpgrade(agent, attribute);
+      if (!applied) return { updatedAgent: agent, applied: false };
+      const prevMaxHp = agent.stats.maxHp;
+      const prevMaxMana = agent.stats.maxMana;
+      const prevMaxSta = agent.stats.maxStamina;
+      const recalculated = statService.recalculateDerivedStats(updatedAgent);
+      // Grant the delta gained in max resources to current resources immediately
+      if (recalculated.stats.maxHp > prevMaxHp) {
+          recalculated.stats.hp = Math.min(recalculated.stats.maxHp, recalculated.stats.hp + (recalculated.stats.maxHp - prevMaxHp));
+      }
+      if (recalculated.stats.maxMana > prevMaxMana) {
+          recalculated.stats.mana = Math.min(recalculated.stats.maxMana, recalculated.stats.mana + (recalculated.stats.maxMana - prevMaxMana));
+      }
+      if (recalculated.stats.maxStamina > prevMaxSta) {
+          recalculated.stats.stamina = Math.min(recalculated.stats.maxStamina, recalculated.stats.stamina + (recalculated.stats.maxStamina - prevMaxSta));
+      }
+      return { updatedAgent: recalculated, applied: true };
   },
 
   /**

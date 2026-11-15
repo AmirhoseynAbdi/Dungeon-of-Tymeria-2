@@ -162,10 +162,10 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
       className="fixed inset-0 z-50 bg-[#060908] overflow-hidden flex flex-col justify-between select-none"
       style={{ perspective: '1200px' }}
     >
-      {/* 2.5D Pop-Up Book / 2D Cartoon Multi-Plane Biome Stage */}
+      {/* Engine Scene Stage Backdrop */}
       <PopupBiomeStage
         biome={stepBiome}
-        backgroundImage={`bg_${stepBiome}.jpg`}
+        backgroundImage={currentStep.backgroundImage || `bg_${stepBiome}.jpg`}
         locationName={currentStep.targetName}
         dragX={x}
         dragY={y}
