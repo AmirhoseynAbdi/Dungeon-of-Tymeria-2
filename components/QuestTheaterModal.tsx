@@ -21,6 +21,7 @@ import {
   ChevronRight,
   ChevronUp,
   ChevronDown,
+  Dices,
 } from 'lucide-react';
 
 interface QuestTheaterModalProps {
@@ -67,6 +68,11 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
   const optRight = currentStep.options[1];
   const optUp = currentStep.options[2];
   const optDown = currentStep.options[3];
+
+  const getQuestRollHint = (opt?: QuestStepOption): string | null => {
+    if (!opt?.isCheck || !opt.checkAttribute || !opt.difficultyClass) return null;
+    return `1-20 · ${opt.checkAttribute.toUpperCase()} DC ${opt.difficultyClass}`;
+  };
 
   const handleChoose = (opt?: QuestStepOption) => {
     if (!opt || isCompleted) return;
@@ -242,9 +248,9 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
 
         {/* Previous Step Outcome Log */}
         {progress.lastOutcomeLog && !isCompleted && (
-          <div className="mt-1.5 px-3.5 py-1.5 rounded-lg bg-[#111316]/90 border border-white/10 text-xs text-stone-200 flex items-center gap-2 shadow-lg">
-            <Sparkles size={13} className="text-[#d9b664] shrink-0" />
-            <span className="truncate">{progress.lastOutcomeLog}</span>
+          <div className="mt-1.5 px-3.5 py-2 rounded-lg bg-[#111316]/90 border border-white/10 text-xs text-stone-200 flex items-start gap-2 shadow-lg">
+            <Sparkles size={13} className="text-[#d9b664] shrink-0 mt-0.5" />
+            <span className="leading-snug">{progress.lastOutcomeLog}</span>
           </div>
         )}
       </div>
@@ -259,30 +265,44 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
                 <button
                   type="button"
                   onClick={() => handleChoose(optLeft)}
-                  className="group flex items-center gap-2 px-3 py-2 rounded-xl bg-[#111316]/85 backdrop-blur-md border border-white/12 hover:border-[#d9b664]/60 text-stone-200 hover:text-[#f3efe7] active:scale-95 transition-all shadow-lg max-w-[210px]"
+                  className="group flex items-center gap-2 px-3 py-2 rounded-xl bg-[#111316]/85 backdrop-blur-md border border-white/12 hover:border-[#d9b664]/60 text-stone-200 hover:text-[#f3efe7] active:scale-95 transition-all shadow-lg max-w-[240px]"
                 >
                   <ChevronLeft size={16} className="text-[#d9b664] shrink-0 group-hover:-translate-x-0.5 transition-transform" />
-                  <span className="text-xs font-medium text-left leading-tight line-clamp-2">
-                    {optLeft.label}
-                  </span>
+                  <div className="text-left leading-tight">
+                    <span className="text-xs font-medium line-clamp-2">{optLeft.label}</span>
+                    {getQuestRollHint(optLeft) && (
+                      <span className="block font-mono text-[10px] text-[#d9b664] mt-0.5">
+                        [{getQuestRollHint(optLeft)}]
+                      </span>
+                    )}
+                  </div>
                 </button>
               </div>
             )}
 
-            {(optRight || isSingleStoryOption) && (
-              <div className="hidden sm:block absolute right-10 md:right-16 top-[44%] -translate-y-1/2 z-30 pointer-events-auto">
-                <button
-                  type="button"
-                  onClick={() => handleChoose(optRight || optLeft)}
-                  className="group flex items-center gap-2 px-3 py-2 rounded-xl bg-[#111316]/85 backdrop-blur-md border border-white/12 hover:border-[#d9b664]/60 text-stone-200 hover:text-[#f3efe7] active:scale-95 transition-all shadow-lg max-w-[210px]"
-                >
-                  <span className="text-xs font-medium text-right leading-tight line-clamp-2">
-                    {(optRight || optLeft).label}
-                  </span>
-                  <ChevronRight size={16} className="text-[#d9b664] shrink-0 group-hover:translate-x-0.5 transition-transform" />
-                </button>
-              </div>
-            )}
+            {(optRight || isSingleStoryOption) && (() => {
+              const targetOpt = optRight || optLeft;
+              const hint = getQuestRollHint(targetOpt);
+              return (
+                <div className="hidden sm:block absolute right-10 md:right-16 top-[44%] -translate-y-1/2 z-30 pointer-events-auto">
+                  <button
+                    type="button"
+                    onClick={() => handleChoose(targetOpt)}
+                    className="group flex items-center gap-2 px-3 py-2 rounded-xl bg-[#111316]/85 backdrop-blur-md border border-white/12 hover:border-[#d9b664]/60 text-stone-200 hover:text-[#f3efe7] active:scale-95 transition-all shadow-lg max-w-[240px]"
+                  >
+                    <div className="text-right leading-tight">
+                      <span className="text-xs font-medium line-clamp-2">{targetOpt.label}</span>
+                      {hint && (
+                        <span className="block font-mono text-[10px] text-[#d9b664] mt-0.5">
+                          [{hint}]
+                        </span>
+                      )}
+                    </div>
+                    <ChevronRight size={16} className="text-[#d9b664] shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                  </button>
+                </div>
+              );
+            })()}
 
             {/* Draggable Center Subject + Dialogue Caption + Optional UP/DOWN Controls */}
             <MotionDiv
@@ -305,6 +325,11 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
                 >
                   <ChevronUp size={15} className="text-[#d9b664] shrink-0" />
                   <span>{optUp.label}</span>
+                  {getQuestRollHint(optUp) && (
+                    <span className="font-mono text-[10px] text-[#d9b664] ml-0.5">
+                      [{getQuestRollHint(optUp)}]
+                    </span>
+                  )}
                 </button>
               )}
 
@@ -345,6 +370,11 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
                 >
                   <ChevronDown size={15} className="text-[#d9b664] shrink-0" />
                   <span>{optDown.label}</span>
+                  {getQuestRollHint(optDown) && (
+                    <span className="font-mono text-[10px] text-[#d9b664] ml-0.5">
+                      [{getQuestRollHint(optDown)}]
+                    </span>
+                  )}
                 </button>
               )}
             </MotionDiv>
@@ -377,15 +407,22 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
                         : idx === 2
                         ? '↑'
                         : '↓';
+                    const hint = getQuestRollHint(opt);
                     return (
                       <button
                         key={opt.id || idx}
                         type="button"
                         onClick={() => handleChoose(opt)}
-                        className="px-2.5 py-1 rounded-lg bg-[#16191e] hover:bg-[#1e2229] text-stone-200 hover:text-[#d9b664] border border-white/10 hover:border-[#d9b664]/50 text-[11px] font-medium transition-colors cursor-pointer active:scale-95"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#16191e] hover:bg-[#1e2229] text-stone-200 hover:text-[#d9b664] border border-white/10 hover:border-[#d9b664]/50 text-[11px] font-medium transition-colors cursor-pointer active:scale-95"
                       >
-                        <span className="text-[#d9b664] mr-1">{arrow}</span>
-                        {opt.label}
+                        <span className="text-[#d9b664]">{arrow}</span>
+                        <span>{opt.label}</span>
+                        {hint && (
+                          <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[#d9b664] ml-0.5">
+                            <Dices size={10} />
+                            [{hint}]
+                          </span>
+                        )}
                       </button>
                     );
                   })}

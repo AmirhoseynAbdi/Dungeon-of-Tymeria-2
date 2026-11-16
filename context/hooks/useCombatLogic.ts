@@ -438,14 +438,12 @@ export const useCombatLogic = ({
         const rollMeta = primaryTarget ? getCombatActionRollMeta(playerAgent, primaryTarget, action) : null;
 
         if (rollMeta && setDiceRollRequest) {
-            const logLine = pResult.logs[0] || '';
-            const isMiss = logLine.toLowerCase().includes('misses');
-            const dmgMatch = logLine.match(/for\s+(\d+)\s+(?:dmg|HP)/i) || logLine.match(/(\d+)\s+HP/i);
-            const parsedAmount = dmgMatch ? parseInt(dmgMatch[1], 10) : null;
+            const breakdown = pResult.rollBreakdown;
+            const summaryText = pResult.logs[pResult.logs.length - 1] || pResult.logs[0] || '';
 
-            if (rollMeta.isAttackCheck && isMiss) {
-                const targetAc = rollMeta.dc || 10;
-                const missRoll = Math.max(1, Math.min(19, targetAc - rollMeta.modifier - 2));
+            if (rollMeta.isAttackCheck && breakdown?.isMiss) {
+                const targetAc = breakdown.targetAc || rollMeta.dc || 10;
+                const missRoll = Math.max(1, Math.min(19, breakdown.hitD20 || 2));
                 setDiceRollRequest({
                     title: rollMeta.title,
                     subtitle: `Attack Roll (1-20) vs ${primaryTarget.name} (AC ${targetAc})`,
@@ -453,11 +451,11 @@ export const useCombatLogic = ({
                     minRoll: 1,
                     maxRoll: 20,
                     rangeLabel: '1-20',
-                    modifier: rollMeta.modifier,
+                    modifier: breakdown.hitMod,
                     dc: targetAc,
                     targetLabel: 'AC',
                     predeterminedRoll: missRoll,
-                    subResultText: logLine,
+                    subResultText: pResult.logs.join(' · '),
                     onComplete: () => {
                         setDiceRollRequest(null);
                         runVfxAndApply();
@@ -466,13 +464,35 @@ export const useCombatLogic = ({
                 return;
             }
 
-            // Show the weapon/skill/spell damage or heal roll range (e.g., 1-4, 1-6, 1-8, 1-10, 2-12)
+            // Show the true pre-multiplier base die roll alongside any Crit/Weakness/Resistance/Fortitude scaling
             const dmgMin = rollMeta.damageRange.min;
             const dmgMax = rollMeta.damageRange.max;
-            const rawRoll =
-                parsedAmount !== null
-                    ? Math.min(dmgMax, Math.max(dmgMin, parsedAmount - rollMeta.modifier))
-                    : undefined;
+            let rawRoll: number | undefined;
+            let effectiveModifier = rollMeta.modifier;
+            let scaledResult: { label: string; finalValueText: string } | undefined;
+
+            if (breakdown && breakdown.baseDiceRoll > 0) {
+                rawRoll = Math.min(dmgMax, Math.max(dmgMin, breakdown.baseDiceRoll));
+                effectiveModifier = breakdown.attributeMod + breakdown.bonusDamage;
+                const tags: string[] = [];
+                if (breakdown.isCritical) tags.push('CRIT ×2');
+                if (breakdown.weakened) tags.push('WEAKNESS ×2');
+                if (breakdown.resisted) tags.push('RESISTED ÷2');
+                if (breakdown.fortitudeBlocked > 0) tags.push(`-${breakdown.fortitudeBlocked} Fortitude`);
+
+                if (tags.length > 0) {
+                    scaledResult = {
+                        label: tags.join(' · '),
+                        finalValueText: `Final Damage: ${breakdown.finalDamage}`,
+                    };
+                }
+            } else {
+                const healMatch = summaryText.match(/for\s+(\d+)\s+HP/i) || summaryText.match(/(\d+)\s+HP/i);
+                const parsedHeal = healMatch ? parseInt(healMatch[1], 10) : null;
+                if (parsedHeal !== null) {
+                    rawRoll = Math.min(dmgMax, Math.max(dmgMin, parsedHeal - rollMeta.modifier));
+                }
+            }
 
             setDiceRollRequest({
                 title: rollMeta.title,
@@ -483,11 +503,12 @@ export const useCombatLogic = ({
                 minRoll: dmgMin,
                 maxRoll: dmgMax,
                 rangeLabel: rollMeta.damageRange.rangeLabel,
-                modifier: rollMeta.modifier,
+                modifier: effectiveModifier,
                 modifierLabel: `${rollMeta.attribute} Mod`,
                 dc: undefined,
                 predeterminedRoll: rawRoll,
-                subResultText: logLine,
+                scaledResult,
+                subResultText: summaryText,
                 onComplete: () => {
                     setDiceRollRequest(null);
                     runVfxAndApply();

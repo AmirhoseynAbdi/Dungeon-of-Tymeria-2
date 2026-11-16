@@ -28,7 +28,10 @@ import { audioService } from '../services/audioService';
 import { modService } from '../services/modService';
 import { populateAgentInventoryWithChance } from '../services/spawnService';
 import { resolveNextQuestStepIndex } from '../services/questService';
-import { EncounterOutcomeReport } from '../services/encounterOutcomeService';
+import {
+  EncounterOutcomeReport,
+  buildEncounterOutcomeReport,
+} from '../services/encounterOutcomeService';
 
 // Logic Hooks
 import { useTurnLogic } from './hooks/useTurnLogic';
@@ -90,11 +93,13 @@ interface GameContextType {
     setCurrentVfx: (vfx: any) => void;
     handleAgentClick: (agentId: string) => void;
     handlePassTurn: (skipEvent?: boolean) => void;
+    handleCampRest: () => void;
     setUiState: React.Dispatch<React.SetStateAction<GameState['uiState']>>;
     handleEquipItem: (itemId: string, slot?: any) => void;
     handleUnequipItem: (slot: any) => void;
     handleCombatEquip: (itemId: string) => void;
     handleUseItem: (itemId: string) => void;
+    handleQuickEquipBest: () => { upgradedCount: number; names: string[] };
     handleCastSpell: (spell: Spell) => void;
     setGameSettings: React.Dispatch<React.SetStateAction<GameSettings>>;
     handleEventAction: (option: EventOption, event: GameEvent) => void;
@@ -162,7 +167,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [playerAgentId, setPlayerAgentId] = useState<string>(INITIAL_PLAYER.id);
   const [activeEvent, setActiveEvent] = useState<GameEvent | null>(null);
   const [activeEncounterOutcome, setActiveEncounterOutcome] = useState<EncounterOutcomeReport | null>(null);
-  const [activeTradePartnerId, setActiveTradePartnerId] = useState<string | null>(null);
+  const [activeTradePartnerId, setActiveTradePartnerId] = useState<string | null>(() => {
+    if (typeof window !== 'undefined') {
+      const p = new URLSearchParams(window.location.search).get('trade');
+      if (p) return p === '1' ? 'npc_merchant_eldric' : p;
+    }
+    return null;
+  });
   const [combatState, setCombatState] = useState<CombatState>({
     isActive: false, opponentIds: [], allyIds: [], thinkingAgentId: undefined, turnCount: 0,
     combatLog: [], vfxQueue: [], vfxTimestamp: 0, floatingTexts: {}, screenShake: false, turnQueue: [], currentTurnIndex: 0
@@ -170,21 +181,36 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [currentVfx, setCurrentVfx] = useState<any | null>(null);
   const [diceRollRequest, setDiceRollRequest] = useState<any | null>(null);
   const [gameSettings, setGameSettings] = useState<GameSettings>({
-    controlMode: 'swipe', eventMode: 'manual', isMuted: false, isVibrationEnabled: true, fontSize: 'normal'
+    controlMode: 'swipe',
+    eventMode: 'manual',
+    diceSpeed: 'normal',
+    isMuted: false,
+    masterVolume: 85,
+    sfxVolume: 80,
+    ambientVolume: 70,
+    isSfxMuted: false,
+    isAmbientMuted: false,
+    ambientCadence: 'auto',
+    combatDucking: true,
+    isVibrationEnabled: true,
+    fontSize: 'normal',
   });
-  const [uiState, setUiState] = useState({
-    isMapOpen: false,
-    isInventoryOpen: false,
-    isHeroOpen: false,
-    isSettingsOpen: false,
-    isSpellBookOpen: false,
-    isTradeOpen: false,
-    isCombatOpen: false,
-    isAlchemyOpen: false,
-    isQuestJournalOpen: false,
-    isLevelUpOpen: false,
-    isTutorialsOpen: false,
-    isIntroOpen: false,
+  const [uiState, setUiState] = useState(() => {
+    const hasTradeParam = typeof window !== 'undefined' && Boolean(new URLSearchParams(window.location.search).get('trade'));
+    return {
+      isMapOpen: false,
+      isInventoryOpen: false,
+      isHeroOpen: false,
+      isSettingsOpen: false,
+      isSpellBookOpen: false,
+      isTradeOpen: hasTradeParam,
+      isCombatOpen: false,
+      isAlchemyOpen: false,
+      isQuestJournalOpen: false,
+      isLevelUpOpen: false,
+      isTutorialsOpen: false,
+      isIntroOpen: false,
+    };
   });
   const [turnCount, setTurnCount] = useState(0);
   const [resourceNpcLastGatheredTurn, setResourceNpcLastGatheredTurn] = useState<Record<string, number>>({});
@@ -309,6 +335,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     currentLocation,
     environmentThemes,
     isMuted: gameSettings.isMuted,
+    masterVolume: gameSettings.masterVolume,
+    sfxVolume: gameSettings.sfxVolume,
+    ambientVolume: gameSettings.ambientVolume,
+    isSfxMuted: gameSettings.isSfxMuted,
+    isAmbientMuted: gameSettings.isAmbientMuted,
+    ambientCadence: gameSettings.ambientCadence,
+    combatDucking: gameSettings.combatDucking,
     isCombatOpen: uiState.isCombatOpen,
   });
 
@@ -564,13 +597,37 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     executeQuestStepOutcome(quest, currentStepIdx, option, true);
   }, [quests, questState.activeQuests, playerAgent, executeQuestStepOutcome]);
 
-  const handlePassTurnWithQuestRefresh = useCallback((skipEvent?: boolean) => {
+  const handlePassTurnWithQuestRefresh = useCallback((_skipEvent?: boolean) => {
     setActiveEncounterOutcome(null);
     setQuestState(prev => ({
       ...prev,
       refusedQuestIdsThisTurn: [],
     }));
-    turnLogic.handlePassTurn(skipEvent);
+    turnLogic.handlePassTurn();
+  }, [turnLogic]);
+
+  const handleCampRest = useCallback(() => {
+    const restResult = turnLogic.handleCampRest();
+    if (!restResult) return;
+    setQuestState(prev => ({
+      ...prev,
+      refusedQuestIdsThisTurn: [],
+    }));
+    setActiveEncounterOutcome(
+      buildEncounterOutcomeReport({
+        beforePlayer: restResult.beforePlayer,
+        afterPlayer: restResult.afterPlayer,
+        targetAgent: {
+          ...restResult.beforePlayer,
+          id: `camp_${restResult.location?.id || 'realm'}`,
+          name: `${restResult.location?.name || 'Wilderness'} Camp`,
+          icon: restResult.beforePlayer.icon,
+        },
+        actionLabel: 'Rest & Make Camp',
+        logs: restResult.logs,
+        success: true,
+      })
+    );
   }, [turnLogic]);
 
   const clearEncounterOutcome = useCallback(() => {
@@ -654,9 +711,19 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const applyLoadedSave = useCallback((saved: SaveData, targetProfileId: SaveProfileId) => {
+    const baselineAgents = modService.getAllAgentsAndMobs();
     const normalizedAgents: Record<string, Agent> = {};
     Object.entries(saved.agents).forEach(([id, ag]) => {
-      normalizedAgents[id] = statService.recalculateDerivedStats(ag);
+      const base = baselineAgents[id];
+      const mergedAgent: Agent = base
+        ? {
+            ...ag,
+            type: base.type === 'RESOURCE_NPC' ? 'RESOURCE_NPC' : ag.type,
+            resourceConfig: ag.resourceConfig || base.resourceConfig,
+            dialogues: Array.isArray(ag.dialogues) && ag.dialogues.length > 0 ? ag.dialogues : base.dialogues,
+          }
+        : ag;
+      normalizedAgents[id] = statService.recalculateDerivedStats(mergedAgent);
     });
     const nextQuestState: PlayerQuestState = {
       ...DEFAULT_QUEST_STATE,
@@ -678,7 +745,18 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLogs(saved.logs);
     setPlayerAgentId(saved.playerAgentId);
     setCombatState(saved.combatState);
-    setGameSettings(saved.gameSettings);
+    setGameSettings((prev) => ({
+      ...prev,
+      diceSpeed: 'normal',
+      masterVolume: 85,
+      sfxVolume: 80,
+      ambientVolume: 70,
+      isSfxMuted: false,
+      isAmbientMuted: false,
+      ambientCadence: 'auto',
+      combatDucking: true,
+      ...(saved.gameSettings || {}),
+    }));
     setTurnCount(nextTurnCount);
     setResourceNpcLastGatheredTurn(nextLastGathered);
     setActiveEvent(null);
@@ -717,6 +795,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       applyLoadedSave(saved, initialProfileId);
     } else {
       initGame();
+    }
+    if (typeof window !== 'undefined') {
+      const tradeParam = new URLSearchParams(window.location.search).get('trade');
+      if (tradeParam) {
+        const partnerId = tradeParam === '1' ? 'npc_merchant_eldric' : tradeParam;
+        setActiveTradePartnerId(partnerId);
+        setUiState((prev) => ({ ...prev, isTradeOpen: true, isIntroOpen: false }));
+      }
     }
     setIsLoading(false);
   }, [initGame, applyLoadedSave]);
@@ -890,11 +976,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setActiveTradePartnerId,
       // Hook Actions
       handlePassTurn: handlePassTurnWithQuestRefresh,
+      handleCampRest,
       handleTravel: handleTravelWithClear,
       handleEquipItem: inventoryLogic.handleEquipItem,
       handleUnequipItem: inventoryLogic.handleUnequipItem,
       handleCombatEquip: inventoryLogic.handleCombatEquip,
       handleUseItem: inventoryLogic.handleUseItem,
+      handleQuickEquipBest: inventoryLogic.handleQuickEquipBest,
       handleCastSpell: inventoryLogic.handleCastSpell,
       handleAlchemyBrew: inventoryLogic.handleAlchemyBrew,
       handleCombatAction: combatLogic.handleCombatAction,

@@ -1,5 +1,4 @@
-
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Agent, Spell } from '../types';
 import { audioService } from '../services/audioService';
 import { spellService } from '../services/spellService';
@@ -13,6 +12,19 @@ interface SpellBookModalProps {
 }
 
 export const SpellBookModal: React.FC<SpellBookModalProps> = ({ isOpen, onClose, agent, onCast }) => {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        audioService.playUiSound('click');
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const handleCastClick = (spell: Spell) => {

@@ -153,11 +153,11 @@ export const INTRO_SLIDES: IntroSlide[] = [
     highlights: [
       {
         label: 'On-Screen Outcome & Gains',
-        detail: 'Every action displays what happened plus +Items, +Gold, +XP & +HP gained—click Next Encounter when ready',
+        detail: 'Every action displays what happened plus +Items, +Gold, +XP, +HP, +MP & +STA gained—click Next Encounter when ready',
       },
       {
-        label: '3 Control Modes & Skip',
-        detail: 'Use Swipe, Buttons, or WASD/Arrows; Skip cycles cards free while Next Turn advances world time',
+        label: '3 Control Modes & Hunter D-Pad',
+        detail: 'Use Swipe gestures, Buttons, or Hunter Mode (WASD/Arrows + on-screen D-Pad) and Rest/Camp on cleared locations',
       },
     ],
     backdropTheme: 'town',
@@ -170,18 +170,18 @@ export const INTRO_SLIDES: IntroSlide[] = [
     eyebrow: 'Step 3 of 5 · Hero HUD, 3D D20 Rolls & Attributes',
     title: 'Vitals, 3D D20 Roll Ranges & 6 Core Attributes',
     narrative:
-      'Your Hero Card in the top-left tracks Health (HP), Mana (MP), Stamina (STA), Armor Class (AC), and Gold. Every action that needs a roll tumbles a 3D D20 displaying its exact roll numbers (1-20 for checks/attacks, 1-6 / 1-8 / 1-10 for weapon & spell damage, 1-3 to 1-15 for gathering). Every Level Up grants +2 Stat Points:',
+      'Your Hero Card in the top-left tracks Health (HP), Mana (MP), Stamina (STA), Armor Class (AC), and Gold. Every action that needs a roll tumbles a 3D D20 (Normal or Quick speed in Settings) displaying exact roll numbers (1-20, 1-6, 1-10, 1-15) and exact Crit ×2, Weakness ×2, Resistance ÷2 & Fortitude math:',
     spotlightTarget: 'hero-hud',
-    spotlightLabel: 'Top-Left HUD · Hero Vitals, Sheet & Level-Up Banner',
+    spotlightLabel: 'Top-Left HUD · Hero Vitals, Quick Equip & Level-Up Banner',
     cardPlacement: 'bottom-right',
     highlights: [
       {
-        label: '3D D20 Roll Ranges',
-        detail: 'Shows exact roll numbers (1-20, 1-6, 1-10, 1-15, 1-100) + attribute modifiers on every roll action',
+        label: '3D D20 Roll Ranges & Quick Dice',
+        detail: 'Shows exact base roll + modifiers + Crit/Weakness multipliers; toggle Normal/Quick roll speed in Settings',
       },
       {
-        label: '+2 Stat Points / Level',
-        detail: 'Upgrade attributes via the golden Level Up banner or inside Hero & Stats',
+        label: 'Inventory Inspector & Quick Equip',
+        detail: 'Inspect any item stats before equipping/using, filter by Materials & Quest, or click Quick Equip Best Gear',
       },
     ],
     backdropTheme: 'dungeon',
@@ -312,28 +312,28 @@ export const TUTORIAL_TABS: TutorialTab[] = [
               'Up to 4 contextual options can appear on a single card (e.g., Attack, Greet, Trade, Gather, Pray, or Leave).',
           },
           {
-            title: 'Buttons & Hunter Mode (WASD / Arrows)',
+            title: 'Buttons & Hunter Mode (WASD / Arrows / D-Pad)',
             summary:
-              'Switch anytime in Menu → settings between Swipe gestures, Clickable Buttons, or Hunter mode (WASD, Arrow keys, or on-screen D-Pad).',
+              'Switch anytime in Menu → settings between Swipe gestures, Clickable Buttons, or Hunter mode (WASD/Arrow keys plus an on-screen directional D-Pad).',
           },
           {
-            title: '3D D20 Dice Rolls & Custom Roll Ranges',
+            title: '3D D20 Dice Rolls, Crit Math & Quick Speed',
             summary:
-              'Every action that requires a roll tumbles a 3D 20-faceted icosahedron displaying its exact roll number range (e.g., 1-20 for checks/attacks, 1-3 to 1-15 for resource gathering, 1-6 to 2-12 for combat damage, and 1-100 for experimental alchemy).',
+              'Every action that requires a roll tumbles a 3D D20 displaying its exact roll range (1-20, 1-3 to 1-15, 1-6 to 2-12, 1-100) plus separate Crit (×2), Weakness (×2), Resistance (÷2), and Fortitude damage steps.',
             detail:
-              'Once the D20 settles on your rolled face, review the full formula (Base Roll + Attribute Modifier = Total) and click Continue at your own pace.',
+              'Switch Dice Roll Speed between Normal (1.05s) and Quick (0.45s) in Sound & Game Settings, and click Continue at your own pace.',
           },
           {
             title: 'On-Screen Outcome & Gains Card (Next Encounter)',
             summary:
-              'After taking an action on an encounter card, an on-screen summary card writes out what happened and displays every item, Gold, XP, HP, Mana, or stat change you gained.',
+              'After taking an action on an encounter card, an on-screen summary card writes out what happened and displays every item, Gold, XP, HP, Mana, Stamina, or stat change you gained.',
             detail:
               'Take your time reading the outcome and click "Next Encounter" (or press Space / Enter) whenever you are ready to transition to the next encounter in the deck.',
           },
           {
-            title: 'Skip Card vs. Next Turn',
+            title: 'Skip Card, Rest / Make Camp & Next Turn',
             summary:
-              'Use "skip" in the Menu to cycle past the current card without advancing world time. Use "next turn" to pass a full turn.',
+              'Use "skip" in the Menu to cycle past a card without passing time. When a location deck is cleared, click "Rest / Make Camp" to recover HP, Mana & full Stamina while advancing 1 turn, or click "Next Turn".',
             detail:
               'Passing a turn ticks active buffs & debuffs, refreshes resource station cooldowns, and respawns cleared local encounters.',
           },
@@ -454,9 +454,11 @@ export const TUTORIAL_TABS: TutorialTab[] = [
               'Every attribute shows exact "+1" previews (HP, Mana, Stamina, Crit %, Fortitude, or Gather Yield) before you spend a point.',
           },
           {
-            title: '7-Slot Paper Doll Gear',
+            title: 'Inventory Inspector & Quick Equip Best Gear',
             summary:
-              'Equip Main Hand, Off Hand, Head, Body, Legs, Ring, and Amulet items from Inventory to boost AC, attributes, and elemental affinities.',
+              'Filter your Inventory by All, Equipment, Consumables, or Materials & Quest, and select any item to inspect its stats and effects before equipping or using it.',
+            detail:
+              'Open Hero & Stats anytime and click "Quick Equip Best Gear" to automatically equip your strongest gear across all 7 slots.',
           },
         ],
       },
@@ -555,9 +557,16 @@ export const TUTORIAL_TABS: TutorialTab[] = [
         heading: 'Settings & World Editor Studio',
         items: [
           {
-            title: 'Gameplay & Accessibility Settings',
+            title: 'Sound Channels, Ambient Cadence & Combat Ducking',
             summary:
-              'Configure Manual vs. Auto Narrative pacing, Sound/Ambient Audio mute, Haptics, Font Size (Normal / Large / Huge), and Control Mode.',
+              'Adjust Master, SFX & Dice, and Ambient Soundscape volume sliders independently, mute individual channels, test live audio cues, pick Sparse/Natural/Lively ambient cadence, and toggle Combat Ducking.',
+            detail:
+              'Access Sound & Settings from either the Title Screen or the in-game Menu. Press Escape anytime to close open modals.',
+          },
+          {
+            title: 'Gameplay Pacing, Quick Dice & Control Modes',
+            summary:
+              'Choose Manual or Auto Narrative travel pacing, Normal or Quick 3D D20 roll speed, Haptics, Font Size (Normal / Large / Huge), and Swipe / Buttons / Hunter D-Pad controls.',
           },
           {
             title: 'Editor & Mods Studio',

@@ -25,6 +25,7 @@ export const INITIAL_WORLD_NODES: Record<string, WorldNode> = {
       'npc_merchant_eldric',
       'npc_alchemist_elara',
       'fac_temple_sun',
+      'fac_woodcutting_station',
       'mob_crossroads_goblin',
       'mob_crossroads_bandit',
     ],

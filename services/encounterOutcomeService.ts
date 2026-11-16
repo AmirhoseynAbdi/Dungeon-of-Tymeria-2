@@ -3,7 +3,7 @@ import { ITEM_DEFINITIONS } from '../static/itemData';
 
 export interface EncounterGainEntry {
   id: string;
-  kind: 'item_gain' | 'item_loss' | 'gold' | 'xp' | 'hp' | 'mana' | 'level' | 'stat';
+  kind: 'item_gain' | 'item_loss' | 'gold' | 'xp' | 'hp' | 'mana' | 'stamina' | 'level' | 'stat';
   label: string;
   amountText: string;
   isPositive: boolean;
@@ -93,6 +93,18 @@ export function computePlayerGains(
       label: 'Mana',
       amountText: manaDiff > 0 ? `+${manaDiff} MP` : `${manaDiff} MP`,
       isPositive: manaDiff > 0,
+    });
+  }
+
+  // 5b. Stamina delta
+  const staminaDiff = (afterPlayer.stats?.stamina || 0) - (beforePlayer.stats?.stamina || 0);
+  if (staminaDiff !== 0) {
+    gains.push({
+      id: 'stamina',
+      kind: 'stamina',
+      label: 'Stamina',
+      amountText: staminaDiff > 0 ? `+${staminaDiff} STA` : `${staminaDiff} STA`,
+      isPositive: staminaDiff > 0,
     });
   }
 

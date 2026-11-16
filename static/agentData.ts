@@ -287,7 +287,12 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     factions: ['MERCHANTS', 'KINGDOM'],
     relationships: [],
     questIds: [],
-    tradeConfig: { buys: ['RESOURCE', 'CONSUMABLE', 'WEAPON', 'ARMOR', 'QUEST', 'LUXURY'], sells: ['CONSUMABLE', 'WEAPON', 'ARMOR', 'RESOURCE'] }
+    tradeConfig: { buys: ['RESOURCE', 'CONSUMABLE', 'WEAPON', 'ARMOR', 'QUEST', 'LUXURY'], sells: ['CONSUMABLE', 'WEAPON', 'ARMOR', 'RESOURCE'] },
+    dialogues: [
+      'Finest wares in the realm—care to trade?',
+      'Bandits have made the Highhaven roads perilous, so steel and healing draughts are in high demand.',
+      'Bring me iron ore or fresh timber and I will pay honest coin.'
+    ]
   },
   'npc_alchemist_elara': {
     id: 'npc_alchemist_elara',
@@ -324,7 +329,12 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     factions: ['MAGES', 'MERCHANTS'],
     relationships: [],
     questIds: [],
-    tradeConfig: { buys: ['RESOURCE', 'CONSUMABLE'], sells: ['RESOURCE', 'CONSUMABLE'] }
+    tradeConfig: { buys: ['RESOURCE', 'CONSUMABLE'], sells: ['RESOURCE', 'CONSUMABLE'] },
+    dialogues: [
+      'Potions, elixirs, and rare reagents—what do you seek?',
+      'Bloodroot and spring water mend flesh, while moonbell restores arcane focus.',
+      'Feel free to use my alembic if you have gathered fresh herbs.'
+    ]
   },
   'npc_guard_gorim': {
     id: 'npc_guard_gorim',
@@ -354,7 +364,12 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     weaknesses: [],
     factions: ['DWARVES', 'KINGDOM'],
     relationships: [],
-    questIds: []
+    questIds: [],
+    dialogues: [
+      'Halt, traveler! State your business at the gates of Ironhold.',
+      'Orc raiders from Frostwind Pass have been testing our outer patrols.',
+      'Keep your blade sheathed inside the citadel walls and we will have no trouble.'
+    ]
   },
   'npc_trader_silas': {
     id: 'npc_trader_silas',
@@ -390,7 +405,12 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     factions: ['MERCHANTS'],
     relationships: [],
     questIds: [],
-    tradeConfig: { buys: ['LUXURY', 'RESOURCE', 'QUEST', 'WEAPON', 'ARMOR'], sells: ['LUXURY', 'CONSUMABLE', 'WEAPON'] }
+    tradeConfig: { buys: ['LUXURY', 'RESOURCE', 'QUEST', 'WEAPON', 'ARMOR'], sells: ['LUXURY', 'CONSUMABLE', 'WEAPON'] },
+    dialogues: [
+      'Everything in Alerion has a price—from desert silk to royal secrets.',
+      'Timber is scarce under the scorching sun; bring me logs from Whispering Woods for a handsome margin.',
+      'Care to inspect my private caravan stock?'
+    ]
   },
 
   // --- WORLD FACILITIES & LANDMARKS ---
@@ -419,7 +439,12 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     weaknesses: [],
     factions: ['KINGDOM'],
     relationships: [],
-    questIds: []
+    questIds: [],
+    dialogues: [
+      'Warm golden light radiates from the ancient stone altar.',
+      'Wayfarers who kneel here find their wounds mended and their spirits steadied.',
+      'Faint sun-runes hum along the weathered pillars, warding off the Blight.'
+    ]
   },
   'fac_deep_mine': {
     id: 'fac_deep_mine',
@@ -586,7 +611,12 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     weaknesses: [],
     factions: ['MAGES', 'ELVES'],
     relationships: [],
-    questIds: []
+    questIds: [],
+    dialogues: [
+      'Ancient grimoires and celestial charts hum with ley-line energy inside the spire.',
+      'Those who study the star-scrolls here awaken deeper arcane mastery.',
+      'Beyond the northern ridge lies the Blighted Gate—prepare well before marching there.'
+    ]
   },
 
   // --- SEEDED MONSTER CARDS ACROSS EVERY LOCATION ---
@@ -742,7 +772,12 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     factions: ['MERCHANTS', 'KINGDOM'],
     relationships: [],
     questIds: [],
-    tradeConfig: { buys: ['RESOURCE', 'CONSUMABLE', 'LUXURY'], sells: ['CONSUMABLE', 'LUXURY', 'RESOURCE'] }
+    tradeConfig: { buys: ['RESOURCE', 'CONSUMABLE', 'LUXURY'], sells: ['CONSUMABLE', 'LUXURY', 'RESOURCE'] },
+    dialogues: [
+      'Pull up a stool by the hearth! Cold Dwarven Ale and fresh river trout on tap.',
+      'Travelers from Whispering Woods say the wolves have grown bold since the Blight stirred.',
+      'If you have spare grain or fish, I am buying for the tavern kitchen.'
+    ]
   },
   'npc_watch_captain_varn': {
     id: 'npc_watch_captain_varn',
@@ -772,6 +807,11 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     weaknesses: [],
     factions: ['KINGDOM'],
     relationships: [],
-    questIds: []
+    questIds: [],
+    dialogues: [
+      'Halt! The Royal Watch keeps strict order inside Highhaven Crown City.',
+      'Reports from the northern border speak of Warlord Grok massing forces at the Blighted Gate.',
+      'Prove yourself an ally of the Crown and these gates will always stand open to you.'
+    ]
   }
 };

@@ -10,6 +10,7 @@ import {
   AlertCircle,
   Package,
   Dices,
+  Activity,
 } from 'lucide-react';
 import { WorldNode } from '../types';
 import { EncounterOutcomeReport, EncounterGainEntry } from '../services/encounterOutcomeService';
@@ -72,6 +73,9 @@ export const EncounterOutcomeCard: React.FC<EncounterOutcomeCardProps> = ({
           className={gain.isPositive ? 'text-emerald-400 shrink-0' : 'text-rose-400 shrink-0'}
         />
       );
+    }
+    if (gain.kind === 'stamina') {
+      return <Activity size={16} className="text-amber-400 shrink-0" />;
     }
     if (gain.kind === 'xp' || gain.kind === 'level') {
       return <Sparkles size={16} className="text-amber-300 shrink-0" />;

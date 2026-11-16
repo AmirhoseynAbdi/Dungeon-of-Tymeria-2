@@ -223,6 +223,12 @@ export const useInteractionLogic = ({
 
     setActiveEvent(null);
 
+    // Stepping away / leaving an encounter advances directly to the next encounter without a blocking outcome screen
+    if (option.id === 'opt_resource_leave' || option.action?.id === 'act_leave') {
+      setActiveEncounterOutcome?.(null);
+      return;
+    }
+
     if (setActiveEncounterOutcome) {
       const checkFailed = !result.success || result.logs.some((l) => l.includes('FAILED'));
       const outcomeReport = buildEncounterOutcomeReport({
@@ -245,7 +251,6 @@ export const useInteractionLogic = ({
 
     if (option.action?.type === 'GATHER_RESOURCE_NPC') {
       const itemsCatalog = modService.getMergedItems();
-      const beforePlayerSnapshot = JSON.parse(JSON.stringify(playerAgent)) as Agent;
       const config = normalizeResourceConfig(target.resourceConfig);
       const cooldownCheck = canGatherFromResourceNpc(
         target.id,
@@ -254,16 +259,15 @@ export const useInteractionLogic = ({
         resourceNpcLastGatheredTurn
       );
 
-      const applyGatherWithRoll = (predeterminedBaseRoll?: number) => {
-        const gatherResult = gatherFromResourceNpc({
-          player: playerAgent,
-          resourceAgent: target,
-          currentTurn,
-          lastGatheredMap: resourceNpcLastGatheredTurn,
-          itemsCatalog,
-          predeterminedBaseRoll,
-        });
+      const gatherResult = gatherFromResourceNpc({
+        player: playerAgent,
+        resourceAgent: target,
+        currentTurn,
+        lastGatheredMap: resourceNpcLastGatheredTurn,
+        itemsCatalog,
+      });
 
+      const commitGatherResult = () => {
         if (gatherResult.success) {
           const nextAgentsSnapshot = {
             ...agents,
@@ -277,30 +281,14 @@ export const useInteractionLogic = ({
           gatherResult.logs.forEach((l) => addLog(l, 'error'));
         }
         setActiveEvent(null);
-
-        if (setActiveEncounterOutcome) {
-          const rangeStr = `${config.minAmount}-${config.maxAmount}`;
-          const rollSummary = gatherResult.success
-            ? `D20 Gather Roll (${rangeStr}): Rolled ${gatherResult.baseQuantity} + ${gatherResult.statBonus} ${gatherResult.scalingStat.toUpperCase()} = ${gatherResult.totalQuantity}`
-            : undefined;
-          const report = buildEncounterOutcomeReport({
-            beforePlayer: beforePlayerSnapshot,
-            afterPlayer: gatherResult.updatedPlayer,
-            targetAgent: target,
-            actionLabel: option.label,
-            logs: gatherResult.logs,
-            rollSummary,
-            success: gatherResult.success,
-            itemsCatalog,
-          });
-          setActiveEncounterOutcome(report);
-        }
+        setActiveEncounterOutcome?.(null);
       };
 
-      if (cooldownCheck.allowed && setDiceRollRequest) {
+      if (cooldownCheck.allowed && gatherResult.success && setDiceRollRequest) {
         const yieldInfo = getEffectiveYieldRange(config, playerAgent.stats);
         const rangeLabel = `${config.minAmount}-${config.maxAmount}`;
         setActiveEvent(null);
+        setActiveEncounterOutcome?.(null);
         setDiceRollRequest({
           title: `${target.name} · Gather`,
           subtitle: `Base Roll (${rangeLabel}) + ${yieldInfo.scalingStat.toUpperCase()} Bonus`,
@@ -310,16 +298,20 @@ export const useInteractionLogic = ({
           rangeLabel,
           modifier: yieldInfo.statBonus,
           modifierLabel: `${yieldInfo.scalingStat.toUpperCase()} Bonus`,
+          predeterminedRoll: gatherResult.baseQuantity,
+          subResultText: gatherResult.itemName
+            ? `+${gatherResult.totalQuantity}x ${gatherResult.itemName}`
+            : undefined,
           dc: undefined,
-          onComplete: (roll: number) => {
+          onComplete: () => {
             setDiceRollRequest(null);
-            applyGatherWithRoll(roll);
+            commitGatherResult();
           },
         });
         return;
       }
 
-      applyGatherWithRoll();
+      commitGatherResult();
       return;
     }
 

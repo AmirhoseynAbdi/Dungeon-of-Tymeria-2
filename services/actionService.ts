@@ -35,16 +35,44 @@ class ActionService {
       if (!lastKey) return target;
 
       // --- AUTO-INIT MISSING ARRAYS ---
-      // If we are pushing/adding to a field that is currently undefined, initialize it as array
-      if (current[lastKey] === undefined && (effect.op === 'PUSH' || effect.op === 'ADD' || effect.op === 'REMOVE')) {
+      // If we are pushing/adding/setting to an array field that is currently undefined, initialize it as array
+      if (current[lastKey] === undefined && (effect.op === 'PUSH' || effect.op === 'ADD' || effect.op === 'REMOVE' || (effect.op === 'SET' && lastKey === 'dialogues'))) {
           // Heuristic: If value is object with itemId, it's inventory. Otherwise generic array.
           if (lastKey === 'inventory') current[lastKey] = [];
           else if (lastKey === 'activeBuffs') current[lastKey] = [];
           else if (lastKey === 'questIds') current[lastKey] = [];
           else if (lastKey === 'factions') current[lastKey] = [];
+          else if (lastKey === 'dialogues') current[lastKey] = [];
       }
 
       const currentVal = current[lastKey];
+
+      // --- 0. DIALOGUES ARRAY HANDLING (Silent Narrative State) ---
+      if (lastKey === 'dialogues') {
+          const existingLines: string[] = Array.isArray(currentVal) ? [...currentVal] : [];
+          const incomingLines: string[] = Array.isArray(effect.value)
+              ? effect.value.map((v: any) => String(v).trim()).filter(Boolean)
+              : typeof effect.value === 'string'
+              ? effect.value
+                    .split(/[|\n]/)
+                    .map((s) => s.trim())
+                    .filter(Boolean)
+              : [];
+
+          if (effect.op === 'SET') {
+              current[lastKey] = incomingLines;
+          } else if (effect.op === 'PUSH' || effect.op === 'ADD') {
+              incomingLines.forEach((line) => {
+                  if (!existingLines.includes(line)) {
+                      existingLines.push(line);
+                  }
+              });
+              current[lastKey] = existingLines;
+          } else if (effect.op === 'REMOVE') {
+              current[lastKey] = existingLines.filter((line) => !incomingLines.includes(line));
+          }
+          return target;
+      }
 
       // --- 1. INVENTORY HANDLING (Special Object Array) ---
       if (lastKey === 'inventory' && Array.isArray(currentVal)) {
@@ -84,9 +112,6 @@ class ActionService {
 
       // --- 2. GENERIC ARRAY HANDLING (Strings/Tags) ---
       if (Array.isArray(currentVal)) {
-          // Ensure we don't push complex objects into simple string arrays (like factions)
-          // unless the field specifically expects objects (like activeBuffs handled below?)
-          
           // Special Case: Active Buffs
           if (lastKey === 'activeBuffs') {
               if (effect.op === 'PUSH' && typeof effect.value === 'object') {
@@ -184,6 +209,17 @@ class ActionService {
           });
       }
 
+      // Silent narrative dialogue evolution for the next time the player meets this NPC
+      if (Array.isArray(outcome.nextDialogues)) {
+          const cleaned = outcome.nextDialogues.map(line => String(line).trim()).filter(Boolean);
+          if (cleaned.length > 0 && t) {
+              t = {
+                  ...JSON.parse(JSON.stringify(t)),
+                  dialogues: cleaned,
+              };
+          }
+      }
+
       return { player: p, target: t, location: l, logs };
   }
 
@@ -202,7 +238,12 @@ class ActionService {
     if (action.reqGold && tempPlayer.gold < action.reqGold) {
         return { success: false, logs: ["Not enough gold."] };
     }
-    if (action.reqGold) {
+    const hasExplicitGoldSubInSuccess = Boolean(
+        action.success?.effects?.some(
+            (e) => e.target === 'PLAYER' && e.field === 'gold' && e.op === 'SUB'
+        )
+    );
+    if (action.reqGold && !hasExplicitGoldSubInSuccess) {
         tempPlayer.gold -= action.reqGold;
         result.logs.push(`Paid ${action.reqGold} gold.`);
     }

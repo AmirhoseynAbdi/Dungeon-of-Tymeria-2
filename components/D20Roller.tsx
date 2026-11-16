@@ -20,6 +20,11 @@ interface D20RollerProps {
   targetLabel?: string;
   predeterminedRoll?: number;
   subResultText?: string;
+  scaledResult?: {
+    label: string;
+    finalValueText: string;
+  };
+  rollSpeed?: 'normal' | 'quick';
   onComplete?: (roll: number, total: number) => void;
 }
 
@@ -38,6 +43,8 @@ export const D20Roller: React.FC<D20RollerProps> = ({
   targetLabel = 'DC',
   predeterminedRoll,
   subResultText,
+  scaledResult,
+  rollSpeed = 'normal',
   onComplete,
 }) => {
   const safeMin = Math.max(1, Math.floor(minRoll));
@@ -101,10 +108,11 @@ export const D20Roller: React.FC<D20RollerProps> = ({
       : true;
 
     // True 3D tumbling animation decelerating smoothly to (0, 0, 0) where Face 0 faces camera
-    const startRx = Math.PI * 6; // 3 full X rotations
-    const startRy = -Math.PI * 4; // 2 full Y rotations
-    const startRz = Math.PI * 2; // 1 full Z rotation
-    const durationMs = 1050;
+    const isQuick = rollSpeed === 'quick';
+    const startRx = isQuick ? Math.PI * 4 : Math.PI * 6; // 2 or 3 full X rotations
+    const startRy = isQuick ? -Math.PI * 2 : -Math.PI * 4;
+    const startRz = isQuick ? Math.PI * 2 : Math.PI * 2;
+    const durationMs = isQuick ? 460 : 1050;
     const startTime = performance.now();
 
     const animateFrame = (now: number) => {
@@ -162,7 +170,7 @@ export const D20Roller: React.FC<D20RollerProps> = ({
         rafRef.current = null;
       }
     };
-  }, [safeMin, safeMax, predeterminedRoll, modifier, dc, hasThreshold]);
+  }, [safeMin, safeMax, predeterminedRoll, modifier, dc, hasThreshold, rollSpeed]);
 
   const handleActionClick = useCallback(() => {
     if (rolling) {
@@ -390,7 +398,19 @@ export const D20Roller: React.FC<D20RollerProps> = ({
                     resultState === 'success' ? 'text-amber-300' : 'text-red-400'
                   }`}
                 >
-                  {resultState === 'success' ? 'Success' : 'Failed'}
+                  {safeMin === 1 && safeMax === 20 && finalRoll === 20
+                    ? 'Natural 20 · Success'
+                    : safeMin === 1 && safeMax === 20 && finalRoll === 1
+                    ? 'Natural 1 · Failed'
+                    : resultState === 'success'
+                    ? 'Success'
+                    : 'Failed'}
+                </div>
+              ) : scaledResult ? (
+                <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5 text-xs font-mono tabular-nums">
+                  <span className="text-amber-300 font-semibold">{scaledResult.label}</span>
+                  <span className="text-stone-500">·</span>
+                  <span className="text-emerald-300 font-bold">{scaledResult.finalValueText}</span>
                 </div>
               ) : (
                 <div className="text-xs font-mono uppercase tracking-wider text-emerald-300 mt-1">

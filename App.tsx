@@ -245,6 +245,7 @@ const App: React.FC = () => {
       return (
         <MainMenu
           activeProfileId={state.activeProfileId}
+          isModalOpen={isSettingsOpen || isTutorialsOpen}
           onStartNewProfile={(profileId) => {
             actions.selectProfileAndStartNew(profileId);
             setView('GAME');
@@ -266,6 +267,9 @@ const App: React.FC = () => {
           }}
           onTutorials={() => {
             actions.setUiState((prev) => ({ ...prev, isTutorialsOpen: true }));
+          }}
+          onSettings={() => {
+            actions.setUiState((prev) => ({ ...prev, isSettingsOpen: true }));
           }}
         />
       );
@@ -315,11 +319,30 @@ const App: React.FC = () => {
               activeEncounterOutcome={state.activeEncounterOutcome}
               onDismissEncounterOutcome={actions.clearEncounterOutcome}
               isDiceRolling={Boolean(diceRollRequest)}
+              isOverlayBlocked={
+                isMapOpen ||
+                isInventoryOpen ||
+                isHeroOpen ||
+                isSettingsOpen ||
+                isSpellBookOpen ||
+                isTradeOpen ||
+                isCombatOpen ||
+                isAlchemyOpen ||
+                isQuestJournalOpen ||
+                isLevelUpOpen ||
+                isTutorialsOpen ||
+                isIntroOpen ||
+                Boolean(diceRollRequest) ||
+                Boolean(activeEvent) ||
+                Boolean(questState.activeTheaterQuestId) ||
+                Boolean(state.activeEncounterOutcome)
+              }
               onAcceptQuest={actions.acceptQuest}
               onRefuseQuest={actions.refuseQuest}
               onAgentClick={actions.handleAgentClick}
               onEventAction={actions.handleEventAction}
               onPassTurn={() => actions.handlePassTurn(false)}
+              onCampRest={actions.handleCampRest}
               onOpenMap={() => actions.setUiState((prev) => ({ ...prev, isMapOpen: true }))}
               onOpenHero={() => actions.setUiState((prev) => ({ ...prev, isHeroOpen: true }))}
               onOpenLevelUp={() => actions.setUiState((prev) => ({ ...prev, isLevelUpOpen: true }))}
@@ -460,6 +483,7 @@ const App: React.FC = () => {
             agent={playerAgent}
             onUnequip={actions.handleUnequipItem}
             onUpgradeStat={actions.handleUpgradeStat}
+            onQuickEquipBest={actions.handleQuickEquipBest}
           />
         )}
         {playerAgent && (
@@ -478,19 +502,6 @@ const App: React.FC = () => {
             onCast={actions.handleCastSpell}
           />
         )}
-        <SettingsModal
-          isOpen={isSettingsOpen}
-          onClose={() => actions.setUiState((prev) => ({ ...prev, isSettingsOpen: false }))}
-          settings={gameSettings}
-          activeProfileLabel={SAVE_PROFILE_LABELS[state.activeProfileId]}
-          onUpdateSettings={(newSettings) =>
-            actions.setGameSettings((prev) => ({ ...prev, ...newSettings }))
-          }
-          onResetGame={() => {
-            actions.handleReset(state.activeProfileId);
-            setView('MENU');
-          }}
-        />
 
         <EventModal
           event={activeEvent}
@@ -514,6 +525,8 @@ const App: React.FC = () => {
             targetLabel={diceRollRequest.targetLabel}
             predeterminedRoll={diceRollRequest.predeterminedRoll}
             subResultText={diceRollRequest.subResultText}
+            scaledResult={diceRollRequest.scaledResult}
+            rollSpeed={gameSettings.diceSpeed || 'normal'}
             onComplete={diceRollRequest.onComplete}
           />
         )}
@@ -524,6 +537,7 @@ const App: React.FC = () => {
             onClose={() => actions.setUiState((prev) => ({ ...prev, isAlchemyOpen: false }))}
             player={playerAgent}
             onBrew={actions.handleAlchemyBrew}
+            diceSpeed={gameSettings.diceSpeed || 'normal'}
           />
         )}
 
@@ -540,6 +554,7 @@ const App: React.FC = () => {
             agents={agents}
             nodes={worldNodes}
             onTradeComplete={actions.updateAgentsAfterTrade}
+            diceSpeed={gameSettings.diceSpeed || 'normal'}
           />
         )}
 
@@ -591,6 +606,20 @@ const App: React.FC = () => {
     <div className="w-screen h-screen bg-black flex items-center justify-center overflow-hidden select-none">
       <div className="w-full h-full max-w-[1920px] bg-stone-950 shadow-2xl overflow-hidden flex flex-col relative">
         {renderContent()}
+        <SettingsModal
+          isOpen={isSettingsOpen}
+          onClose={() => actions.setUiState((prev) => ({ ...prev, isSettingsOpen: false }))}
+          settings={gameSettings}
+          activeProfileLabel={SAVE_PROFILE_LABELS[state.activeProfileId]}
+          activeAmbientLabel={state.activeAmbientLabel}
+          activeAmbientTheme={state.activeAmbientTheme}
+          onUpdateSettings={(newSettings) =>
+            actions.setGameSettings((prev) => ({ ...prev, ...newSettings }))
+          }
+          onExitToMenu={() => {
+            setView('MENU');
+          }}
+        />
         <TutorialsModal
           isOpen={isTutorialsOpen}
           onClose={() => actions.setUiState((prev) => ({ ...prev, isTutorialsOpen: false }))}

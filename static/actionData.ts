@@ -59,6 +59,11 @@ export const ACT_PRAY: ActionDefinition = {
               value: { attribute: 'wis', amount: 2, duration: 10, name: 'Divine Blessing' } 
           }
       ],
+      nextDialogues: [
+          "The golden braziers flare in recognition as you approach the altar again.",
+          "A priestess bows softly: 'The Dawnfather's grace still lingers upon your brow.'",
+          "Kneel whenever the road grows dark, blessed traveler."
+      ],
       trigger: 'CLOSE'
   }
 };
@@ -114,6 +119,11 @@ export const ACT_STUDY: ActionDefinition = {
               value: { attribute: 'int', amount: 2, duration: 10, name: 'Arcane Focus' } 
           }
       ],
+      nextDialogues: [
+          "The floating grimoires part before you, recognizing an initiate of the cipher.",
+          "New marginalia glow in silver ink: 'The Blight's root lies beneath the old ley convergence.'",
+          "Turn the pages carefully—deeper theorems await your study."
+      ],
       trigger: 'CLOSE'
   }
 };
@@ -145,6 +155,11 @@ export const ACT_START_MERCHANT_QUEST: ActionDefinition = {
         effects: [
             { target: 'PLAYER', field: 'questIds', op: 'PUSH', value: 'MERCHANT_ESCORT' }
         ],
+        nextDialogues: [
+            "Thank the gods you're still with my caravan—these roads are crawling with raiders.",
+            "Once we clear the pass, you'll have first pick of my finest stock.",
+            "Keep your weapon ready; I heard movement in the brush."
+        ],
         trigger: 'CLOSE'
     }
 };
@@ -158,6 +173,11 @@ export const ACT_PAY_BANDIT_TRIBUTE: ActionDefinition = {
       effects: [
           { target: 'PLAYER', field: 'gold', op: 'SUB', value: 50 }
       ],
+      nextDialogues: [
+          "Well, well—our favorite paying traveler returns to the toll road.",
+          "Keep your purse strings loose and we'll keep our blades sheathed.",
+          "The tariff hasn't gone down, friend."
+      ],
       trigger: 'CLOSE'
   }
 };
@@ -169,6 +189,10 @@ export const ACT_INTIMIDATE_BANDIT: ActionDefinition = {
   difficultyClass: 14,
   success: {
      log: "The bandit pales and backs off.",
+     nextDialogues: [
+         "Easy there! I remember that glare—we want no trouble with you.",
+         "Take the road, traveler. My crew knows better than to cross you twice."
+     ],
      trigger: 'CLOSE'
   },
   failure: {
@@ -183,8 +207,23 @@ export const ACT_PERSUADE_GUARD: ActionDefinition = {
     isCheck: true,
     checkAttribute: 'cha',
     difficultyClass: 10,
-    success: { log: "'Move along, citizen.'", trigger: 'CLOSE' },
-    failure: { log: "'Watch yourself, traveler.'", trigger: 'CLOSE' }
+    success: {
+        log: "'Move along, citizen.'",
+        nextDialogues: [
+            "Ah, it's you again. You're vouched for inside the walls.",
+            "Captain Varn says the outer watch could use more dependable folk like you.",
+            "Stay sharp if you head toward the Blighted marshes."
+        ],
+        trigger: 'CLOSE'
+    },
+    failure: {
+        log: "'Watch yourself, traveler.'",
+        nextDialogues: [
+            "Back again? Keep your hands where I can see them.",
+            "Smooth talk won't get you past the watch twice—move along."
+        ],
+        trigger: 'CLOSE'
+    }
 };
 
 export const ACT_BRIBE_GUARD: ActionDefinition = {
@@ -194,6 +233,11 @@ export const ACT_BRIBE_GUARD: ActionDefinition = {
       log: "The guard nods and looks the other way.",
       effects: [
           { target: 'PLAYER', field: 'gold', op: 'SUB', value: 20 }
+      ],
+      nextDialogues: [
+          "A discreet friend of the watch is always welcome at this gate.",
+          "The night patrol leaves the eastern post unguarded around midnight—just so you know.",
+          "Pleasure doing business with someone who understands how the city works."
       ],
       trigger: 'CLOSE'
   }
@@ -233,6 +277,11 @@ export const ACT_LISTEN_SECRETS: ActionDefinition = {
   success: {
     log: 'You learn valuable whispers of the realm. (+25 XP)',
     effects: [{ target: 'PLAYER', field: 'stats.xp', op: 'ADD', value: 25 }],
+    nextDialogues: [
+      "Keep your voice low—the magistrate's envoys were asking after you.",
+      "Word from the frontier says the Warlord is gathering siege engines near the pass.",
+      "If you need supplies before the storm hits, speak to the merchants now."
+    ],
     trigger: 'CLOSE',
   },
 };
@@ -287,6 +336,10 @@ export const ACT_PICKPOCKET: ActionDefinition = {
       { target: 'PLAYER', field: 'gold', op: 'ADD', value: 25 },
       { target: 'PLAYER', field: 'stats.xp', op: 'ADD', value: 15 },
     ],
+    nextDialogues: [
+      "Strange... my coin pouch feels lighter than it did this morning.",
+      "Cutpurses have been working the crowd lately—keep a hand on your belt."
+    ],
     trigger: 'CLOSE',
   },
   failure: {
@@ -332,6 +385,7 @@ export const ACTION_TEMPLATES: Record<string, ActionDefinition> = {
   act_persuade_guard: ACT_PERSUADE_GUARD,
   act_bribe_guard: ACT_BRIBE_GUARD,
   act_cleanse_blight: ACT_CLEANSE_BLIGHT,
+  act_listen_secrets: ACT_LISTEN_SECRETS,
   act_stealth_ambush: ACT_STEALTH_AMBUSH,
   act_scout_weakness: ACT_SCOUT_WEAKNESS,
   act_pickpocket: ACT_PICKPOCKET,

@@ -680,6 +680,35 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
             );
           })()}
 
+          {/* NPC DIALOGUES CONFIGURATION */}
+          <div className="bg-stone-900/60 p-4 md:p-6 rounded-xl border border-stone-800 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2">
+              <h3 className="text-rpg-gold font-serif font-bold tracking-wider text-sm">
+                NPC Dialogue Lines (Skippable Speech Sequence)
+              </h3>
+              <span className="text-[11px] font-mono text-stone-400">
+                {(agent.dialogues || []).filter(Boolean).length} custom line(s)
+              </span>
+            </div>
+            <p className="text-xs text-stone-400">
+              Enter one dialogue line per row. Players can click &ldquo;Next ▸&rdquo; on the encounter speech bubble to cycle through these lines, and Action Outcomes can silently replace them for future encounters.
+            </p>
+            <textarea
+              rows={3}
+              data-testid="agent-dialogues-textarea"
+              value={(agent.dialogues || []).join('\n')}
+              onChange={(e) => {
+                const lines = e.target.value.split('\n');
+                setAgent({
+                  ...agent,
+                  dialogues: lines,
+                });
+              }}
+              placeholder={"Finest wares in the realm—care to trade?\nCaravans from Ironhold were delayed by raiders.\nSpeak up if you spot a bargain."}
+              className="w-full bg-stone-950 border border-stone-700 rounded-lg p-2.5 text-xs text-stone-100 focus:border-rpg-gold outline-none font-serif leading-relaxed"
+            />
+          </div>
+
           {/* SECTION 2: STATS */}
           <div className="bg-stone-900/60 p-4 md:p-6 rounded-xl border border-stone-800">
             <h3 className="text-rpg-gold font-serif font-bold tracking-wider mb-6 border-b border-stone-800 pb-2">

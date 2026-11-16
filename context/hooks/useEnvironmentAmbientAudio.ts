@@ -15,6 +15,13 @@ interface UseEnvironmentAmbientAudioParams {
   currentLocation?: WorldNode | null;
   environmentThemes: Record<EnvironmentThemeId, EnvironmentTheme>;
   isMuted: boolean;
+  masterVolume?: number;
+  sfxVolume?: number;
+  ambientVolume?: number;
+  isSfxMuted?: boolean;
+  isAmbientMuted?: boolean;
+  ambientCadence?: 'auto' | 'sparse' | 'natural' | 'lively';
+  combatDucking?: boolean;
   isCombatOpen?: boolean;
 }
 
@@ -32,6 +39,13 @@ export const useEnvironmentAmbientAudio = ({
   currentLocation,
   environmentThemes,
   isMuted,
+  masterVolume = 85,
+  sfxVolume = 80,
+  ambientVolume = 70,
+  isSfxMuted = false,
+  isAmbientMuted = false,
+  ambientCadence = 'auto',
+  combatDucking = true,
   isCombatOpen = false,
 }: UseEnvironmentAmbientAudioParams): EnvironmentAmbientAudioResult => {
   const activeAmbientProfile = useMemo(() => {
@@ -52,10 +66,28 @@ export const useEnvironmentAmbientAudio = ({
     environmentThemes,
   ]);
 
-  // Sync mute preference with AudioService
+  // Sync full sound preferences with AudioService
   useEffect(() => {
-    audioService.setMuted(isMuted);
-  }, [isMuted]);
+    audioService.applySoundSettings({
+      isMuted,
+      masterVolume,
+      sfxVolume,
+      ambientVolume,
+      isSfxMuted,
+      isAmbientMuted,
+      ambientCadence,
+      combatDucking,
+    });
+  }, [
+    isMuted,
+    masterVolume,
+    sfxVolume,
+    ambientVolume,
+    isSfxMuted,
+    isAmbientMuted,
+    ambientCadence,
+    combatDucking,
+  ]);
 
   // Trigger natural ambient soundscape playback whenever theme or location sound settings change
   useEffect(() => {

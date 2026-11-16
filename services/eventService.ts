@@ -72,7 +72,7 @@ class EventService {
       const gatherActionLabel = config.gatherLabel || 'Gather Materials';
 
       return {
-        id: `evt_resource_${target.id}_${Date.now()}`,
+        id: `evt_resource_${target.id}_t${currentTurn}_${cooldown.allowed ? 'ready' : 'cd'}`,
         definitionId: 'evt_resource_npc_gather',
         targetAgentId: target.id,
         locationId: location.id,
@@ -136,7 +136,7 @@ class EventService {
       });
 
     return {
-      id: `evt_${target.id}_${Date.now()}`,
+      id: `evt_${target.id}_${matched.id}`,
       definitionId: matched.id,
       targetAgentId: target.id,
       locationId: location.id,

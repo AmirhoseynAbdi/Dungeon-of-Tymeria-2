@@ -21,7 +21,7 @@ import { assetService } from '../services/assetService';
 import { CardTransition } from './CardTransition';
 import { EncounterOutcomeCard } from './EncounterOutcomeCard';
 import { CharacterHeader } from './CharacterHeader';
-import { Shuffle, Compass, Layers } from 'lucide-react';
+import { Shuffle, Compass, Layers, Flame } from 'lucide-react';
 
 interface LocationExplorerProps {
   location: WorldNode;
@@ -34,11 +34,13 @@ interface LocationExplorerProps {
   activeEncounterOutcome?: EncounterOutcomeReport | null;
   onDismissEncounterOutcome?: () => void;
   isDiceRolling?: boolean;
+  isOverlayBlocked?: boolean;
   onAcceptQuest?: (questId: string) => void;
   onRefuseQuest?: (questId: string) => void;
   onAgentClick: (agentId: string) => void;
   onEventAction?: (option: EventOption, event: GameEvent) => void;
   onPassTurn?: () => void;
+  onCampRest?: () => void;
   onOpenMap?: () => void;
   onOpenHero?: () => void;
   onOpenLevelUp?: () => void;
@@ -73,10 +75,14 @@ const MODAL_TRIGGER_ACTION_TYPES = new Set([
   'TRADE',
   'ALCHEMY',
   'MAP',
+  'GATHER_RESOURCE_NPC',
 ]);
 
 function isDirectModalAction(option: EventOption): boolean {
   if (!option.action) return false;
+  if (option.id === 'opt_resource_leave' || option.action.id === 'act_leave') {
+    return true;
+  }
   if (option.action.type && MODAL_TRIGGER_ACTION_TYPES.has(option.action.type)) {
     return true;
   }
@@ -101,11 +107,13 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
   activeEncounterOutcome = null,
   onDismissEncounterOutcome,
   isDiceRolling = false,
+  isOverlayBlocked = false,
   onAcceptQuest,
   onRefuseQuest,
   onAgentClick,
   onEventAction,
   onPassTurn,
+  onCampRest,
   onOpenMap,
   onOpenHero,
   onOpenLevelUp,
@@ -207,6 +215,9 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
       const locationIds = [
         ...(location.associatedAgentId ? [location.associatedAgentId] : []),
         ...location.presentAgentIds,
+        ...(Object.values(resolvedAgentsMap) as Agent[])
+          .filter((a) => a && a.locationId === location.id && a.id !== playerAgentId)
+          .map((a) => a.id),
       ];
 
       locationIds.forEach((id) => {
@@ -270,15 +281,22 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
     });
   }, [deckIds, resolvedAgentsMap, playerAgentId]);
 
+  const [hasDiceRollStarted, setHasDiceRollStarted] = useState<boolean>(false);
+
   // If a D20 check finished rolling and went straight into Combat instead of an OutcomeCard, advance deck
   useEffect(() => {
-    if (awaitingCheckResolution && !isDiceRolling) {
+    if (awaitingCheckResolution && isDiceRolling && !hasDiceRollStarted) {
+      setHasDiceRollStarted(true);
+      return;
+    }
+    if (awaitingCheckResolution && hasDiceRollStarted && !isDiceRolling) {
       setAwaitingCheckResolution(false);
+      setHasDiceRollStarted(false);
       if (!activeEncounterOutcome) {
         advanceToNextEncounter();
       }
     }
-  }, [awaitingCheckResolution, isDiceRolling, activeEncounterOutcome, advanceToNextEncounter]);
+  }, [awaitingCheckResolution, hasDiceRollStarted, isDiceRolling, activeEncounterOutcome, advanceToNextEncounter]);
 
   const handleContinueFromOutcome = useCallback(() => {
     onDismissEncounterOutcome?.();
@@ -300,8 +318,9 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
       return;
     }
 
-    if (option.action?.isCheck || option.action?.type === 'GATHER_RESOURCE_NPC') {
+    if (option.action?.isCheck) {
       setAwaitingCheckResolution(true);
+      setHasDiceRollStarted(false);
     }
 
     if (onEventAction) {
@@ -310,7 +329,7 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
       onAgentClick(activeCardAgent.id);
     }
 
-    // If the action opens a sub-modal directly (Combat, Trade, Alchemy, Map), advance deck index now
+    // If the action opens a sub-modal directly (Combat, Trade, Alchemy, Map, Resource Gather, Leave), advance deck index now
     // Otherwise, wait for the player to read the EncounterOutcomeCard and click "Next Encounter"
     if (isDirectModalAction(option)) {
       advanceToNextEncounter();
@@ -327,6 +346,14 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
     if (onPassTurn) {
       onPassTurn();
     }
+    const freshIds = buildCombinedDeck();
+    setDeckIds(freshIds);
+    setCurrentIndex(0);
+    setDeckSeed((prev) => prev + 1);
+  };
+
+  const handleCampRestDeck = () => {
+    onCampRest?.();
     const freshIds = buildCombinedDeck();
     setDeckIds(freshIds);
     setCurrentIndex(0);
@@ -375,6 +402,10 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
               event={activeCardEvent}
               agent={activeCardAgent}
               location={location}
+              playerAgent={playerAgent}
+              currentTurn={currentTurn}
+              resourceNpcLastGatheredTurn={resourceNpcLastGatheredTurn}
+              isOverlayBlocked={isOverlayBlocked}
               mode={controlMode}
               onAction={handleCardOption}
               deckPositionLabel={`${resolvedIndex + 1}/${deckIds.length}`}
@@ -408,11 +439,26 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
                   </p>
                 </div>
 
-                <div className="flex gap-2.5 w-full pt-1">
+                <div className="flex flex-wrap gap-2.5 w-full pt-1">
+                  {onCampRest && (
+                    <button
+                      type="button"
+                      data-testid="camp-rest-btn"
+                      onClick={handleCampRestDeck}
+                      className="flex-1 min-w-[130px] flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-[#d9b664] hover:bg-[#e5c67a] text-[#0b0d0e] font-semibold text-xs transition-colors active:scale-95 cursor-pointer whitespace-nowrap"
+                    >
+                      <Flame size={14} />
+                      Rest / Make Camp
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={handleShuffleNextTurn}
-                    className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-[#d9b664] hover:bg-[#e5c67a] text-[#0b0d0e] font-semibold text-xs transition-colors active:scale-95 cursor-pointer"
+                    className={`flex-1 min-w-[120px] flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl font-semibold text-xs transition-colors active:scale-95 cursor-pointer whitespace-nowrap ${
+                      onCampRest
+                        ? 'bg-[#191d22] hover:bg-[#232830] text-stone-200 border border-white/10'
+                        : 'bg-[#d9b664] hover:bg-[#e5c67a] text-[#0b0d0e]'
+                    }`}
                   >
                     <Shuffle size={14} />
                     Next Turn
@@ -421,7 +467,7 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
                     <button
                       type="button"
                       onClick={onOpenMap}
-                      className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-[#191d22] hover:bg-[#232830] text-stone-200 border border-white/10 font-semibold text-xs transition-colors active:scale-95 cursor-pointer"
+                      className="flex-1 min-w-[120px] flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-[#191d22] hover:bg-[#232830] text-stone-200 border border-white/10 font-semibold text-xs transition-colors active:scale-95 cursor-pointer whitespace-nowrap"
                     >
                       <Compass size={14} />
                       Open Map

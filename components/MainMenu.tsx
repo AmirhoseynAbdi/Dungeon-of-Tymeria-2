@@ -11,12 +11,14 @@ import { assetService } from '../services/assetService';
 
 interface MainMenuProps {
   activeProfileId: SaveProfileId;
+  isModalOpen?: boolean;
   onStartNewProfile: (profileId: SaveProfileId) => void;
   onContinueProfile: (profileId: SaveProfileId) => void;
   onDeleteProfile: (profileId: SaveProfileId) => void;
   onMods: () => void;
   onTools: () => void;
   onTutorials: () => void;
+  onSettings?: () => void;
 }
 
 const formatSavedTimestamp = (timestamp?: number): string => {
@@ -30,11 +32,13 @@ const formatSavedTimestamp = (timestamp?: number): string => {
 
 export const MainMenu: React.FC<MainMenuProps> = ({
   activeProfileId,
+  isModalOpen = false,
   onStartNewProfile,
   onContinueProfile,
   onDeleteProfile,
   onTools,
   onTutorials,
+  onSettings,
 }) => {
   const [profiles, setProfiles] = useState<SaveProfileSummary[]>(() =>
     storageService.getAllProfileSummaries()
@@ -59,6 +63,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (isModalOpen) return;
       if (e.key === 'Enter' || e.key === ' ') {
         const tag = (e.target as HTMLElement)?.tagName;
         if (tag === 'BUTTON' || tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -73,7 +78,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [profiles, activeProfileId, onContinueProfile, onStartNewProfile]);
+  }, [isModalOpen, profiles, activeProfileId, onContinueProfile, onStartNewProfile]);
 
   const anySaveExists = profiles.some((p) => !p.isEmpty);
 
@@ -316,19 +321,27 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         </div>
 
         {/* Bottom Actions */}
-        <div className="w-full max-w-md grid grid-cols-2 gap-3">
+        <div className="w-full max-w-lg grid grid-cols-3 gap-3">
           <button
             type="button"
             data-testid="title-tutorials-btn"
             onClick={() => handleAction(onTutorials)}
-            className="w-full min-h-[40px] py-2.5 px-4 rounded-xl bg-[#15181c] hover:bg-[#1c2026] text-[#d9b664] hover:text-[#e5c67a] border border-[#d9b664]/30 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
+            className="w-full min-h-[40px] py-2.5 px-3 rounded-xl bg-[#15181c] hover:bg-[#1c2026] text-[#d9b664] hover:text-[#e5c67a] border border-[#d9b664]/30 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
           >
             Tutorials
           </button>
           <button
             type="button"
+            data-testid="title-settings-btn"
+            onClick={() => handleAction(() => onSettings?.())}
+            className="w-full min-h-[40px] py-2.5 px-3 rounded-xl bg-[#15181c] hover:bg-[#1c2026] text-stone-200 hover:text-white border border-white/10 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
+          >
+            Sound &amp; Settings
+          </button>
+          <button
+            type="button"
             onClick={() => handleAction(onTools)}
-            className="w-full min-h-[40px] py-2.5 px-4 rounded-xl bg-[#15181c] hover:bg-[#1c2026] text-stone-300 hover:text-white border border-white/10 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
+            className="w-full min-h-[40px] py-2.5 px-3 rounded-xl bg-[#15181c] hover:bg-[#1c2026] text-stone-300 hover:text-white border border-white/10 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
           >
             Editor &amp; Mods
           </button>

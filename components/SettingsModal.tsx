@@ -1,40 +1,146 @@
-
-import React from 'react';
+import React, { useEffect } from 'react';
+import {
+  Volume2,
+  VolumeX,
+  Sparkles,
+  Trees,
+  Smartphone,
+  ShieldAlert,
+  Play,
+  Dices,
+  LogOut,
+  X,
+} from 'lucide-react';
 import { audioService } from '../services/audioService';
 import { hapticService } from '../services/hapticService';
-import { GameSettings } from '../types';
+import { AmbientCadence, EnvironmentThemeId, GameSettings } from '../types';
 
 interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   settings: GameSettings;
   onUpdateSettings: (newSettings: Partial<GameSettings>) => void;
-  onResetGame: () => void;
+  onExitToMenu: () => void;
   activeProfileLabel?: string;
+  activeAmbientLabel?: string;
+  activeAmbientTheme?: EnvironmentThemeId;
 }
 
-export const SettingsModal: React.FC<SettingsModalProps> = ({ 
-  isOpen, 
-  onClose, 
-  settings, 
-  onUpdateSettings, 
-  onResetGame,
-  activeProfileLabel
+export const SettingsModal: React.FC<SettingsModalProps> = ({
+  isOpen,
+  onClose,
+  settings,
+  onUpdateSettings,
+  onExitToMenu,
+  activeProfileLabel,
+  activeAmbientLabel,
+  activeAmbientTheme = 'forest' as EnvironmentThemeId,
 }) => {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        audioService.playUiSound('click');
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
-  const handleToggleMute = () => {
-    const newMuteState = audioService.toggleMute();
-    onUpdateSettings({ isMuted: newMuteState });
+  const masterVolume = settings.masterVolume ?? 85;
+  const sfxVolume = settings.sfxVolume ?? 80;
+  const ambientVolume = settings.ambientVolume ?? 70;
+  const isSfxMuted = Boolean(settings.isSfxMuted);
+  const isAmbientMuted = Boolean(settings.isAmbientMuted);
+  const ambientCadence = settings.ambientCadence ?? 'auto';
+  const combatDucking = settings.combatDucking ?? true;
+  const diceSpeed = settings.diceSpeed ?? 'normal';
+
+  const applyAndPersist = (patch: Partial<GameSettings>) => {
+    const merged = { ...settings, ...patch };
+    audioService.applySoundSettings(merged);
+    onUpdateSettings(patch);
+  };
+
+  const handleToggleMasterMute = () => {
+    const nextMuted = !settings.isMuted;
+    applyAndPersist({ isMuted: nextMuted });
+    if (!nextMuted) {
+      audioService.playUiSound('click');
+    }
+  };
+
+  const handleMasterVolumeChange = (val: number) => {
+    const clamped = Math.max(0, Math.min(100, val));
+    applyAndPersist({
+      masterVolume: clamped,
+      isMuted: clamped === 0 ? true : false,
+    });
+  };
+
+  const handleToggleSfxMute = () => {
+    const nextMuted = !isSfxMuted;
+    applyAndPersist({ isSfxMuted: nextMuted });
+    if (!nextMuted && !settings.isMuted) {
+      audioService.playUiSound('click');
+    }
+  };
+
+  const handleSfxVolumeChange = (val: number) => {
+    const clamped = Math.max(0, Math.min(100, val));
+    applyAndPersist({
+      sfxVolume: clamped,
+      isSfxMuted: clamped === 0,
+    });
+  };
+
+  const handleToggleAmbientMute = () => {
+    const nextMuted = !isAmbientMuted;
+    applyAndPersist({ isAmbientMuted: nextMuted });
     audioService.playUiSound('click');
+  };
+
+  const handleAmbientVolumeChange = (val: number) => {
+    const clamped = Math.max(0, Math.min(100, val));
+    applyAndPersist({
+      ambientVolume: clamped,
+      isAmbientMuted: clamped === 0,
+    });
+  };
+
+  const handleAmbientCadenceChange = (cadence: 'auto' | AmbientCadence) => {
+    applyAndPersist({ ambientCadence: cadence });
+    audioService.playUiSound('click');
+  };
+
+  const handleToggleCombatDucking = () => {
+    applyAndPersist({ combatDucking: !combatDucking });
+    audioService.playUiSound('click');
+  };
+
+  const handleTestSfx = () => {
+    if (settings.isMuted || isSfxMuted) {
+      applyAndPersist({ isMuted: false, isSfxMuted: false });
+    }
+    audioService.playUiSound('success');
+  };
+
+  const handleTestAmbient = () => {
+    if (settings.isMuted || isAmbientMuted) {
+      applyAndPersist({ isMuted: false, isAmbientMuted: false });
+    }
+    audioService.previewAmbientCue('auto', activeAmbientTheme, (ambientVolume || 70) / 100);
   };
 
   const handleToggleVibration = () => {
     const newState = !settings.isVibrationEnabled;
     onUpdateSettings({ isVibrationEnabled: newState });
-    // Update service immediately so the click feedback uses the new setting
-    hapticService.setEnabled(newState); 
-    if (newState) hapticService.impactMedium(); // Demonstrate vibration
+    hapticService.setEnabled(newState);
+    if (newState) hapticService.impactMedium();
     audioService.playUiSound('click');
   };
 
@@ -49,119 +155,351 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     audioService.playUiSound('click');
   };
 
+  const handleDiceSpeedChange = (speed: 'normal' | 'quick') => {
+    onUpdateSettings({ diceSpeed: speed });
+    audioService.playUiSound('click');
+  };
+
   const handleFontSizeChange = (size: 'normal' | 'large' | 'huge') => {
     onUpdateSettings({ fontSize: size });
     audioService.playUiSound('click');
   };
 
-  const handleReset = () => {
-    onResetGame();
+  const handleExitToMenu = () => {
+    audioService.playUiSound('click');
     onClose();
+    onExitToMenu();
   };
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-      <div className="relative w-full max-w-sm bg-[#111316] rounded-2xl shadow-2xl border border-white/12 flex flex-col overflow-hidden max-h-[90vh]">
-
+    <div
+      data-testid="settings-modal"
+      className="fixed inset-0 z-[115] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md select-none"
+    >
+      <div className="relative w-full max-w-md bg-[#111316] rounded-2xl shadow-2xl border border-white/12 flex flex-col overflow-hidden max-h-[90vh]">
         {/* Header */}
-        <div className="flex justify-between items-center px-5 py-4 border-b border-white/10 bg-[#16191e]">
-          <h2 className="text-lg font-serif text-[#f3efe7] font-semibold tracking-tight">Settings</h2>
+        <div className="flex justify-between items-center px-5 py-3.5 border-b border-white/10 bg-[#16191e]">
+          <div>
+            <h2 className="text-lg font-serif text-[#f3efe7] font-semibold tracking-tight">
+              Sound &amp; Game Settings
+            </h2>
+            <p className="text-[11px] text-stone-400">
+              Configure audio channels, environmental soundscapes, and controls
+            </p>
+          </div>
           <button
-            onClick={() => { audioService.playUiSound('click'); onClose(); }}
+            type="button"
+            onClick={() => {
+              audioService.playUiSound('click');
+              onClose();
+            }}
             aria-label="Close Settings"
-            className="text-stone-400 hover:text-white p-1.5 rounded-lg bg-[#0b0d0e] border border-white/10 transition-colors"
+            className="text-stone-400 hover:text-white p-1.5 rounded-lg bg-[#0b0d0e] border border-white/10 transition-colors cursor-pointer"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
+            <X size={18} />
           </button>
         </div>
 
-        {/* Content */}
-        <div className="p-5 space-y-6 overflow-y-auto no-scrollbar bg-[#0b0d0e]">
-
-          {/* Gameplay Settings */}
-          <div className="space-y-3">
-            <h3 className="text-[10px] font-semibold text-stone-500 uppercase tracking-widest">Gameplay</h3>
-
-            {/* Event Mode Toggle */}
-            <div className="flex gap-1 bg-[#111316] p-1 rounded-xl border border-white/8">
+        {/* Scrollable Content */}
+        <div className="p-4 sm:p-5 space-y-5 overflow-y-auto no-scrollbar bg-[#0b0d0e]">
+          {/* SOUND SETTINGS SECTION */}
+          <div className="space-y-3 rounded-xl bg-[#111316] border border-white/10 p-3.5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[11px] font-semibold text-[#d9b664] uppercase tracking-widest flex items-center gap-1.5">
+                <Volume2 size={13} />
+                <span>Sound Settings</span>
+              </h3>
               <button
-                onClick={() => handleEventModeChange('manual')}
-                className={`flex-1 py-2 rounded-lg text-xs font-medium transition-colors ${
-                  settings.eventMode === 'manual' ? 'bg-[#16191e] text-[#f3efe7] border border-white/10' : 'text-stone-500 hover:text-stone-300'
+                type="button"
+                data-testid="toggle-master-mute-btn"
+                onClick={handleToggleMasterMute}
+                className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  settings.isMuted
+                    ? 'bg-rose-950/35 border-rose-500/40 text-rose-300'
+                    : 'bg-[#16191e] border-[#d9b664]/40 text-[#f3efe7]'
                 }`}
               >
-                Manual
+                {settings.isMuted ? <VolumeX size={13} /> : <Volume2 size={13} className="text-[#d9b664]" />}
+                <span>{settings.isMuted ? 'Master Muted' : 'Master On'}</span>
               </button>
+            </div>
+
+            {/* Master Volume Slider */}
+            <div className="space-y-1.5 pt-1">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-stone-200 font-medium">Master Volume</span>
+                <span className="font-mono text-[11px] text-[#d9b664] tabular-nums">
+                  {settings.isMuted ? '0%' : `${masterVolume}%`}
+                </span>
+              </div>
+              <input
+                type="range"
+                aria-label="Master Volume"
+                data-testid="slider-master-volume"
+                min={0}
+                max={100}
+                step={5}
+                value={settings.isMuted ? 0 : masterVolume}
+                onChange={(e) => handleMasterVolumeChange(Number(e.target.value))}
+                className="w-full h-1.5 rounded-lg appearance-none bg-[#1c2026] accent-[#d9b664] cursor-pointer"
+              />
+            </div>
+
+            {/* Sound Effects (SFX) Channel */}
+            <div className="space-y-1.5 pt-2 border-t border-white/[0.06]">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    data-testid="toggle-sfx-mute-btn"
+                    onClick={handleToggleSfxMute}
+                    className={`px-2 py-0.5 rounded-md border text-[10px] font-mono uppercase transition-colors cursor-pointer ${
+                      isSfxMuted || settings.isMuted
+                        ? 'bg-rose-950/30 border-rose-500/30 text-rose-300'
+                        : 'bg-[#16191e] border-white/10 text-emerald-300'
+                    }`}
+                  >
+                    {isSfxMuted || settings.isMuted ? 'Off' : 'On'}
+                  </button>
+                  <span className="text-xs text-stone-200 font-medium flex items-center gap-1">
+                    <Sparkles size={12} className="text-[#d9b664]" />
+                    SFX &amp; Dice Rolls
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[11px] text-stone-300 tabular-nums">
+                    {isSfxMuted || settings.isMuted ? '0%' : `${sfxVolume}%`}
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="test-sfx-btn"
+                    onClick={handleTestSfx}
+                    className="px-2 py-0.5 rounded-md bg-[#16191e] hover:bg-[#1f242c] border border-white/10 text-[10px] font-medium text-[#d9b664] flex items-center gap-1 transition-colors cursor-pointer"
+                  >
+                    <Play size={9} />
+                    Test
+                  </button>
+                </div>
+              </div>
+              <input
+                type="range"
+                aria-label="SFX Volume"
+                data-testid="slider-sfx-volume"
+                min={0}
+                max={100}
+                step={5}
+                value={isSfxMuted || settings.isMuted ? 0 : sfxVolume}
+                onChange={(e) => handleSfxVolumeChange(Number(e.target.value))}
+                className="w-full h-1.5 rounded-lg appearance-none bg-[#1c2026] accent-[#d9b664] cursor-pointer"
+              />
+            </div>
+
+            {/* Ambient Soundscape Channel */}
+            <div className="space-y-1.5 pt-2 border-t border-white/[0.06]">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    data-testid="toggle-ambient-mute-btn"
+                    onClick={handleToggleAmbientMute}
+                    className={`px-2 py-0.5 rounded-md border text-[10px] font-mono uppercase transition-colors cursor-pointer ${
+                      isAmbientMuted || settings.isMuted
+                        ? 'bg-rose-950/30 border-rose-500/30 text-rose-300'
+                        : 'bg-[#16191e] border-white/10 text-emerald-300'
+                    }`}
+                  >
+                    {isAmbientMuted || settings.isMuted ? 'Off' : 'On'}
+                  </button>
+                  <span className="text-xs text-stone-200 font-medium flex items-center gap-1">
+                    <Trees size={12} className="text-[#d9b664]" />
+                    Ambient Soundscape
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[11px] text-stone-300 tabular-nums">
+                    {isAmbientMuted || settings.isMuted ? '0%' : `${ambientVolume}%`}
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="test-ambient-btn"
+                    onClick={handleTestAmbient}
+                    className="px-2 py-0.5 rounded-md bg-[#16191e] hover:bg-[#1f242c] border border-white/10 text-[10px] font-medium text-[#d9b664] flex items-center gap-1 transition-colors cursor-pointer"
+                  >
+                    <Play size={9} />
+                    Test
+                  </button>
+                </div>
+              </div>
+              <input
+                type="range"
+                aria-label="Ambient Soundscape Volume"
+                data-testid="slider-ambient-volume"
+                min={0}
+                max={100}
+                step={5}
+                value={isAmbientMuted || settings.isMuted ? 0 : ambientVolume}
+                onChange={(e) => handleAmbientVolumeChange(Number(e.target.value))}
+                className="w-full h-1.5 rounded-lg appearance-none bg-[#1c2026] accent-[#d9b664] cursor-pointer"
+              />
+              {activeAmbientLabel && (
+                <div className="text-[10px] font-mono text-stone-400">
+                  Active Realm Cue · <span className="text-stone-300">{activeAmbientLabel}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Ambient Frequency / Cadence */}
+            <div className="space-y-1.5 pt-2 border-t border-white/[0.06]">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-stone-300 font-medium">Ambient Cue Frequency</span>
+                <span className="font-mono text-[10px] text-stone-400 capitalize">
+                  {ambientCadence}
+                </span>
+              </div>
+              <div className="grid grid-cols-4 gap-1.5">
+                {(['auto', 'sparse', 'natural', 'lively'] as const).map((cadence) => (
+                  <button
+                    key={cadence}
+                    type="button"
+                    onClick={() => handleAmbientCadenceChange(cadence)}
+                    className={`py-1.5 rounded-lg border text-[11px] font-medium capitalize transition-colors cursor-pointer ${
+                      ambientCadence === cadence
+                        ? 'bg-[#d9b664] text-[#0b0d0e] border-[#d9b664]'
+                        : 'bg-[#16191e] text-stone-400 border-white/8 hover:text-stone-200'
+                    }`}
+                  >
+                    {cadence}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Combat Ducking & Haptics */}
+            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-white/[0.06]">
               <button
-                onClick={() => handleEventModeChange('auto')}
-                className={`flex-1 py-2 rounded-lg text-xs font-medium transition-colors ${
-                  settings.eventMode === 'auto' ? 'bg-[#16191e] text-[#d9b664] border border-[#d9b664]/40' : 'text-stone-500 hover:text-stone-300'
+                type="button"
+                onClick={handleToggleCombatDucking}
+                className={`px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer flex items-center justify-between ${
+                  combatDucking
+                    ? 'bg-[#16191e] border-white/12 text-stone-100'
+                    : 'bg-[#0b0d0e] border-white/8 text-stone-400'
                 }`}
               >
-                Auto Narrative
+                <span className="text-[11px] font-medium flex items-center gap-1.5">
+                  <ShieldAlert size={13} className={combatDucking ? 'text-[#d9b664]' : 'text-stone-500'} />
+                  <span>Combat Ducking</span>
+                </span>
+                <span className="font-mono text-[10px] text-[#d9b664]">
+                  {combatDucking ? 'ON' : 'OFF'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleToggleVibration}
+                className={`px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer flex items-center justify-between ${
+                  settings.isVibrationEnabled
+                    ? 'bg-[#16191e] border-white/12 text-stone-100'
+                    : 'bg-[#0b0d0e] border-white/8 text-stone-400'
+                }`}
+              >
+                <span className="text-[11px] font-medium flex items-center gap-1.5">
+                  <Smartphone
+                    size={13}
+                    className={settings.isVibrationEnabled ? 'text-[#d9b664]' : 'text-stone-500'}
+                  />
+                  <span>Haptics</span>
+                </span>
+                <span className="font-mono text-[10px] text-[#d9b664]">
+                  {settings.isVibrationEnabled ? 'ON' : 'OFF'}
+                </span>
               </button>
             </div>
           </div>
 
-          {/* Audio & Haptic Settings */}
-          <div className="space-y-2.5">
-            <h3 className="text-[10px] font-semibold text-stone-500 uppercase tracking-widest">Sensory</h3>
+          {/* Gameplay Pacing Settings */}
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <h3 className="text-[10px] font-semibold text-stone-500 uppercase tracking-widest">
+                Gameplay Pacing
+              </h3>
+              <div className="flex gap-1 bg-[#111316] p-1 rounded-xl border border-white/8">
+                <button
+                  type="button"
+                  onClick={() => handleEventModeChange('manual')}
+                  className={`flex-1 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                    settings.eventMode === 'manual'
+                      ? 'bg-[#16191e] text-[#f3efe7] border border-white/10'
+                      : 'text-stone-500 hover:text-stone-300'
+                  }`}
+                >
+                  Manual
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleEventModeChange('auto')}
+                  className={`flex-1 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                    settings.eventMode === 'auto'
+                      ? 'bg-[#16191e] text-[#d9b664] border border-[#d9b664]/40'
+                      : 'text-stone-500 hover:text-stone-300'
+                  }`}
+                >
+                  Auto Narrative
+                </button>
+              </div>
+            </div>
 
-            <button
-              onClick={handleToggleMute}
-              className={`w-full flex justify-between items-center px-3.5 py-2.5 rounded-xl border transition-colors ${
-                settings.isMuted
-                  ? 'bg-rose-950/25 border-rose-500/30 text-stone-400'
-                  : 'bg-[#111316] border-white/10 text-stone-100'
-              }`}
-            >
-              <span className="font-medium text-xs">{settings.isMuted ? 'Sound Muted' : 'Sound On'}</span>
-              {settings.isMuted ? (
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
-                </svg>
-              ) : (
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-[#d9b664]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
-                </svg>
-              )}
-            </button>
-
-            <button
-              onClick={handleToggleVibration}
-              className={`w-full flex justify-between items-center px-3.5 py-2.5 rounded-xl border transition-colors ${
-                !settings.isVibrationEnabled
-                  ? 'bg-[#111316] border-white/8 text-stone-400'
-                  : 'bg-[#111316] border-white/10 text-stone-100'
-              }`}
-            >
-              <span className="font-medium text-xs">{settings.isVibrationEnabled ? 'Haptics On' : 'Haptics Off'}</span>
-              {settings.isVibrationEnabled ? (
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-[#d9b664]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8l2-2m0 0l2 2M6 6L4 4m2 2l2 2" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 8l-2-2m0 0l-2 2m2-2l2 2m-2 2l2 2" />
-                </svg>
-              ) : (
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                </svg>
-              )}
-            </button>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[10px] font-semibold text-stone-500 uppercase tracking-widest">
+                <span className="flex items-center gap-1.5">
+                  <Dices size={11} className="text-[#d9b664]" />
+                  Dice Roll Speed
+                </span>
+                <span className="font-mono text-stone-400">
+                  {diceSpeed === 'quick' ? '0.45s' : '1.05s'}
+                </span>
+              </div>
+              <div className="flex gap-1 bg-[#111316] p-1 rounded-xl border border-white/8">
+                <button
+                  type="button"
+                  data-testid="dice-speed-normal"
+                  onClick={() => handleDiceSpeedChange('normal')}
+                  className={`flex-1 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                    diceSpeed === 'normal'
+                      ? 'bg-[#16191e] text-[#f3efe7] border border-white/10'
+                      : 'text-stone-500 hover:text-stone-300'
+                  }`}
+                >
+                  Normal
+                </button>
+                <button
+                  type="button"
+                  data-testid="dice-speed-quick"
+                  onClick={() => handleDiceSpeedChange('quick')}
+                  className={`flex-1 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                    diceSpeed === 'quick'
+                      ? 'bg-[#16191e] text-[#d9b664] border border-[#d9b664]/40'
+                      : 'text-stone-500 hover:text-stone-300'
+                  }`}
+                >
+                  Quick
+                </button>
+              </div>
+            </div>
           </div>
 
           {/* Font Size Settings */}
           <div className="space-y-2">
-            <h3 className="text-[10px] font-semibold text-stone-500 uppercase tracking-widest">Font Size</h3>
+            <h3 className="text-[10px] font-semibold text-stone-500 uppercase tracking-widest">
+              Font Size
+            </h3>
             <div className="flex gap-1.5">
-              {(['normal', 'large', 'huge'] as const).map(size => (
+              {(['normal', 'large', 'huge'] as const).map((size) => (
                 <button
                   key={size}
+                  type="button"
                   onClick={() => handleFontSizeChange(size)}
-                  className={`flex-1 py-2 rounded-xl border text-xs font-medium capitalize transition-colors ${
+                  className={`flex-1 py-2 rounded-xl border text-xs font-medium capitalize transition-colors cursor-pointer ${
                     settings.fontSize === size
                       ? 'bg-[#d9b664] text-[#0b0d0e] border-[#d9b664]'
                       : 'bg-[#111316] text-stone-400 border-white/8 hover:text-stone-200'
@@ -175,70 +513,67 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           {/* Control Settings */}
           <div className="space-y-2">
-            <h3 className="text-[10px] font-semibold text-stone-500 uppercase tracking-widest">Interaction Mode</h3>
+            <h3 className="text-[10px] font-semibold text-stone-500 uppercase tracking-widest">
+              Interaction Mode
+            </h3>
             <div className="grid grid-cols-3 gap-2">
               <button
+                type="button"
                 onClick={() => handleControlChange('swipe')}
-                className={`p-3 rounded-xl border text-xs font-medium flex flex-col items-center gap-1.5 transition-colors ${
+                className={`p-2.5 rounded-xl border text-xs font-medium flex flex-col items-center gap-1 transition-colors cursor-pointer ${
                   settings.controlMode === 'swipe'
                     ? 'bg-[#d9b664] text-[#0b0d0e] border-[#d9b664]'
                     : 'bg-[#111316] text-stone-400 border-white/8 hover:text-stone-200'
                 }`}
               >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11" />
-                </svg>
-                Swipe
+                <span>Swipe</span>
               </button>
               <button
+                type="button"
                 onClick={() => handleControlChange('button')}
-                className={`p-3 rounded-xl border text-xs font-medium flex flex-col items-center gap-1.5 transition-colors ${
+                className={`p-2.5 rounded-xl border text-xs font-medium flex flex-col items-center gap-1 transition-colors cursor-pointer ${
                   settings.controlMode === 'button'
                     ? 'bg-[#d9b664] text-[#0b0d0e] border-[#d9b664]'
                     : 'bg-[#111316] text-stone-400 border-white/8 hover:text-stone-200'
                 }`}
               >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122" />
-                </svg>
-                Buttons
+                <span>Buttons</span>
               </button>
               <button
+                type="button"
                 onClick={() => handleControlChange('hunter')}
-                className={`p-3 rounded-xl border text-xs font-medium flex flex-col items-center gap-1.5 transition-colors ${
+                className={`p-2.5 rounded-xl border text-xs font-medium flex flex-col items-center gap-1 transition-colors cursor-pointer ${
                   settings.controlMode === 'hunter'
                     ? 'bg-[#d9b664] text-[#0b0d0e] border-[#d9b664]'
                     : 'bg-[#111316] text-stone-400 border-white/8 hover:text-stone-200'
                 }`}
               >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
-                </svg>
-                Hunter
+                <span>Hunter</span>
               </button>
             </div>
-            <p className="text-[11px] text-stone-500 text-center pt-1">
+            <p className="text-[11px] text-stone-500 text-center pt-0.5">
               {settings.controlMode === 'swipe' && 'Swipe cards left, right, up, or down.'}
               {settings.controlMode === 'button' && 'Use standard action buttons.'}
               {settings.controlMode === 'hunter' && 'Use WASD keys or on-screen D-Pad.'}
             </p>
           </div>
 
-          {/* Danger Zone */}
+          {/* Session Navigation */}
           <div className="pt-3 border-t border-white/8 space-y-2">
             {activeProfileLabel && (
               <div className="text-[11px] text-stone-400 text-center">
-                Active Slot · <span className="text-stone-200 font-medium">{activeProfileLabel}</span>
+                Active Slot · <span className="text-stone-200 font-medium">{activeProfileLabel}</span>{' '}
+                <span className="text-stone-500">(Progress Saved)</span>
               </div>
             )}
             <button
-              onClick={handleReset}
-              className="w-full bg-rose-950/35 hover:bg-rose-900/50 text-rose-200 border border-rose-500/35 py-2.5 rounded-xl font-semibold uppercase tracking-wider text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              type="button"
+              data-testid="exit-to-menu-btn"
+              onClick={handleExitToMenu}
+              className="w-full bg-[#16191e] hover:bg-[#1f242c] text-[#f3efe7] border border-white/15 hover:border-[#d9b664]/50 py-2.5 rounded-xl font-semibold uppercase tracking-wider text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-              </svg>
-              {activeProfileLabel ? `Reset ${activeProfileLabel}` : 'Reset Game'}
+              <LogOut size={14} className="text-[#d9b664]" />
+              <span>Exit to Menu</span>
             </button>
           </div>
         </div>

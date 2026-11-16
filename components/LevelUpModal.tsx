@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowUpCircle, Sparkles, X, Plus } from 'lucide-react';
 import { Agent, Attribute } from '../types';
@@ -21,6 +21,18 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
   onUpgradeStat,
   onClose,
 }) => {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const { stats } = agent;

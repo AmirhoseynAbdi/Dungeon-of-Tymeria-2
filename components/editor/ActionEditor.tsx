@@ -209,6 +209,23 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
           </select>
         </div>
 
+        <div>
+          <label className="block text-[10px] uppercase font-bold text-amber-400/90 mb-1">
+            Silent Next-Encounter NPC Dialogues (One line per row)
+          </label>
+          <textarea
+            rows={2}
+            value={(outcome.nextDialogues || []).join('\n')}
+            onChange={e => {
+              const raw = e.target.value;
+              const lines = raw.trim() ? raw.split('\n') : undefined;
+              onChange({ ...outcome, nextDialogues: lines });
+            }}
+            className="w-full bg-stone-900 border border-stone-800 rounded p-2 text-xs text-stone-200 font-serif"
+            placeholder="Optional: updates the NPC's dialogue lines for the next time the player meets them (hidden from outcome card)."
+          />
+        </div>
+
         <div className="border-t border-stone-800 pt-2">
           <div className="flex justify-between items-center mb-2">
             <label className="text-[10px] uppercase font-bold text-stone-500">Effects</label>

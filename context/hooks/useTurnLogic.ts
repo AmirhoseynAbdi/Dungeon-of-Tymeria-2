@@ -3,7 +3,6 @@ import { Agent, WorldNode, GameSettings } from '../../types';
 import { spawnService } from '../../services/spawnService';
 import { spellService } from '../../services/spellService';
 import { mapService } from '../../services/mapService';
-import { eventService } from '../../services/eventService';
 import { audioService } from '../../services/audioService';
 import { hapticService } from '../../services/hapticService';
 
@@ -22,7 +21,7 @@ interface TurnLogicProps {
 
 export const useTurnLogic = ({
     agents, worldNodes, playerAgentId, gameSettings,
-    setAgents, setWorldNodes, advanceTurn, setActiveEvent, addLog, autoSave
+    setAgents, setWorldNodes, advanceTurn, addLog, autoSave
 }: TurnLogicProps) => {
 
     const processTurnLogic = (currentAgents: Record<string, Agent>, currentNodes: Record<string, WorldNode>) => {
@@ -51,13 +50,54 @@ export const useTurnLogic = ({
         return { nextAgents, nextNodes, turnLogs, nextTurnCount };
     };
 
-    const handlePassTurn = (skipEvent = false) => {
+    const handlePassTurn = () => {
         const { nextAgents, nextNodes, turnLogs, nextTurnCount } = processTurnLogic(agents, worldNodes);
         turnLogs.forEach(l => addLog(l));
         setAgents(nextAgents);
         setWorldNodes(nextNodes);
         addLog("Time passes...", 'system');
         autoSave(nextAgents, nextNodes, undefined, nextTurnCount);
+    };
+
+    const handleCampRest = (): { beforePlayer: Agent; afterPlayer: Agent; logs: string[]; location: WorldNode } | null => {
+        const currentPlayer = agents[playerAgentId];
+        if (!currentPlayer) return null;
+
+        const beforePlayer = JSON.parse(JSON.stringify(currentPlayer)) as Agent;
+        const hpGain = Math.max(8, Math.round(currentPlayer.stats.maxHp * 0.35));
+        const manaGain = Math.max(6, Math.round(currentPlayer.stats.maxMana * 0.5));
+
+        const restedPlayer: Agent = {
+            ...currentPlayer,
+            stats: {
+                ...currentPlayer.stats,
+                hp: Math.min(currentPlayer.stats.maxHp, currentPlayer.stats.hp + hpGain),
+                mana: Math.min(currentPlayer.stats.maxMana, currentPlayer.stats.mana + manaGain),
+                stamina: currentPlayer.stats.maxStamina,
+            },
+        };
+
+        const intermediateAgents = { ...agents, [playerAgentId]: restedPlayer };
+        const { nextAgents, nextNodes, turnLogs, nextTurnCount } = processTurnLogic(intermediateAgents, worldNodes);
+
+        const afterPlayer = nextAgents[playerAgentId] || restedPlayer;
+        const loc = nextNodes[afterPlayer.locationId] || worldNodes[afterPlayer.locationId];
+        const summaryLog = `You set up camp at ${loc?.name || 'the clearing'}, tended wounds, and recovered strength (+HP / +MP / Full Stamina).`;
+
+        setAgents(nextAgents);
+        setWorldNodes(nextNodes);
+        addLog(summaryLog, 'system');
+        turnLogs.forEach(l => addLog(l));
+        audioService.playUiSound('success');
+        hapticService.impactLight();
+        autoSave(nextAgents, nextNodes, undefined, nextTurnCount);
+
+        return {
+            beforePlayer,
+            afterPlayer,
+            logs: [summaryLog, ...turnLogs],
+            location: loc,
+        };
     };
 
     const handleTravel = (toNodeId: string) => {
@@ -73,8 +113,8 @@ export const useTurnLogic = ({
         }
 
         const updatedPlayer = { ...playerAgent, locationId: toNodeId };
-        let intermediateAgents = { ...agents, [playerAgent.id]: updatedPlayer };
-        let intermediateNodes = { ...worldNodes };
+        const intermediateAgents = { ...agents, [playerAgent.id]: updatedPlayer };
+        const intermediateNodes = { ...worldNodes };
 
         const oldNode = intermediateNodes[playerAgent.locationId];
         const newNode = intermediateNodes[toNodeId];
@@ -99,11 +139,9 @@ export const useTurnLogic = ({
         setAgents(nextAgents);
         setWorldNodes(nextNodes);
 
-        if (gameSettings.eventMode === 'auto') {
-            const nextPlayer = nextAgents[playerAgentId];
-            const destinationNode = nextNodes[toNodeId];
-            const autoEvent = eventService.findBestEventForLocation(destinationNode, nextAgents, nextPlayer);
-            if (autoEvent) setActiveEvent(autoEvent);
+        if (gameSettings.eventMode === 'auto' && newNode) {
+            const encounterCount = newNode.presentAgentIds.filter(id => id !== playerAgentId).length;
+            addLog(`Scouted ${newNode.name} (${encounterCount} encounters ready on stage).`, 'info');
         }
 
         autoSave(nextAgents, nextNodes, undefined, nextTurnCount);
@@ -111,7 +149,8 @@ export const useTurnLogic = ({
 
     return {
         handlePassTurn,
+        handleCampRest,
         handleTravel,
-        processTurnLogic // Exposed for advanced usage if needed
+        processTurnLogic
     };
 };

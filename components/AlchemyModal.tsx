@@ -15,12 +15,13 @@ interface AlchemyModalProps {
   onClose: () => void;
   player: Agent;
   onBrew: (ingredients: string[]) => void;
+  diceSpeed?: 'normal' | 'quick';
 }
 
 const MotionImg = motion.img as any;
 
 export const AlchemyModal: React.FC<AlchemyModalProps> = ({ 
-    isOpen, onClose, player, onBrew 
+    isOpen, onClose, player, onBrew, diceSpeed = 'normal' 
 }) => {
   const [activeTab, setActiveTab] = useState<'LAB' | 'RECIPES'>('LAB');
   const [slots, setSlots] = useState<(string | null)[]>(Array(9).fill(null)); // 3x3 Grid
@@ -41,6 +42,19 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
           setAlchemyRollConfig(null);
       }
   }, [isOpen]);
+
+  useEffect(() => {
+      if (!isOpen || alchemyRollConfig) return;
+      const onKeyDown = (e: KeyboardEvent) => {
+          if (e.key === 'Escape') {
+              e.preventDefault();
+              audioService.playUiSound('click');
+              onClose();
+          }
+      };
+      window.addEventListener('keydown', onKeyDown);
+      return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, alchemyRollConfig, onClose]);
 
   // Clear brewed result if inputs change after a brew
   useEffect(() => {
@@ -142,7 +156,7 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
 
       setTimeout(() => {
           finishBrewExecution(ingredientsSnapshot);
-      }, 900);
+      }, diceSpeed === 'quick' ? 350 : 750);
   };
 
   const handleAutoFill = (recipe: Recipe) => {
@@ -161,9 +175,12 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
 
   const validIngredients = alchemyService.getValidIngredients(player);
 
+  const resultPreviewId = brewedResult || predictionId;
+  const resultPreviewDef = resultPreviewId ? ITEM_DEFINITIONS[resultPreviewId] : null;
+
   return (
     <div className="fixed inset-0 z-[160] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-      {alchemyRollConfig && <D20Roller {...alchemyRollConfig} />}
+      {alchemyRollConfig && <D20Roller {...alchemyRollConfig} rollSpeed={diceSpeed} />}
       <div className="relative w-full max-w-lg bg-[#111316] rounded-2xl shadow-2xl border border-white/12 flex flex-col h-[85vh] overflow-hidden">
 
         {/* Header Tabs */}
@@ -247,29 +264,41 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                 </div>
 
                 {/* Result Output */}
-                <div
-                  className={`w-22 h-22 sm:w-24 sm:h-24 rounded-xl border flex items-center justify-center relative overflow-hidden transition-colors ${
-                    brewedResult
-                      ? 'bg-emerald-950/25 border-emerald-500/50'
-                      : predictionId
-                      ? 'bg-sky-950/20 border-sky-500/35'
-                      : 'bg-[#0b0d0e] border-white/8'
-                  }`}
-                >
-                  {brewedResult ? (
-                    <MotionImg
-                      initial={{ scale: 0.5, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      src={assetService.getItemUrl(ITEM_DEFINITIONS[brewedResult]?.icon)}
-                      className="w-14 h-14 object-contain"
-                    />
-                  ) : predictionId ? (
-                    <div className="opacity-50 flex flex-col items-center">
-                      <img src={assetService.getItemUrl(ITEM_DEFINITIONS[predictionId]?.icon)} className="w-11 h-11 mb-1 object-contain" />
-                      <span className="text-[9px] uppercase font-semibold text-sky-300">Preview</span>
+                <div className="flex flex-col items-center gap-1.5 min-w-[96px] max-w-[125px]">
+                  <div
+                    className={`w-22 h-22 sm:w-24 sm:h-24 rounded-xl border flex items-center justify-center relative overflow-hidden transition-colors ${
+                      brewedResult
+                        ? 'bg-emerald-950/25 border-emerald-500/50'
+                        : predictionId
+                        ? 'bg-sky-950/20 border-sky-500/35'
+                        : 'bg-[#0b0d0e] border-white/8'
+                    }`}
+                  >
+                    {brewedResult ? (
+                      <MotionImg
+                        initial={{ scale: 0.5, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        src={assetService.getItemUrl(ITEM_DEFINITIONS[brewedResult]?.icon)}
+                        className="w-14 h-14 object-contain"
+                      />
+                    ) : predictionId ? (
+                      <div className="opacity-70 flex flex-col items-center">
+                        <img src={assetService.getItemUrl(ITEM_DEFINITIONS[predictionId]?.icon)} className="w-11 h-11 mb-1 object-contain" />
+                        <span className="text-[9px] uppercase font-semibold text-sky-300">Preview</span>
+                      </div>
+                    ) : (
+                      <HelpCircle size={26} className="text-stone-700" />
+                    )}
+                  </div>
+                  {resultPreviewDef && (
+                    <div className="text-center w-full">
+                      <div className={`text-[11px] font-medium truncate ${brewedResult ? 'text-emerald-300' : 'text-sky-300'}`}>
+                        {resultPreviewDef.name}
+                      </div>
+                      <div className="text-[10px] text-stone-400 line-clamp-2 leading-tight">
+                        {resultPreviewDef.description}
+                      </div>
                     </div>
-                  ) : (
-                    <HelpCircle size={26} className="text-stone-700" />
                   )}
                 </div>
               </div>
@@ -321,43 +350,56 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
             <div className="p-4 space-y-2.5">
               {RECIPES.map((recipe, idx) => {
                 const resultDef = ITEM_DEFINITIONS[recipe.result];
-
-                const missingIngredients = recipe.ingredients.filter(reqId => {
-                  const inBag = player.inventory.find(i => i.itemId === reqId)?.quantity || 0;
-                  return inBag < 1;
+                const requiredCounts: Record<string, number> = {};
+                recipe.ingredients.forEach((ing) => {
+                  requiredCounts[ing] = (requiredCounts[ing] || 0) + 1;
                 });
-                const canMake = missingIngredients.length === 0;
+                const ingredientRequirements = Object.entries(requiredCounts).map(([ingId, needQty]) => {
+                  const ownedQty = player.inventory.find((i) => i.itemId === ingId)?.quantity || 0;
+                  return {
+                    id: ingId,
+                    name: ITEM_DEFINITIONS[ingId]?.name || ingId,
+                    needQty,
+                    ownedQty,
+                    satisfied: ownedQty >= needQty,
+                  };
+                });
+                const canMake = ingredientRequirements.every((req) => req.satisfied);
 
                 return (
                   <div
                     key={idx}
-                    className="bg-[#111316] border border-white/8 rounded-xl p-3 flex items-center justify-between hover:border-white/20 transition-colors"
+                    data-testid={`alchemy-recipe-${recipe.result}`}
+                    className="bg-[#111316] border border-white/8 rounded-xl p-3 flex items-center justify-between gap-3 hover:border-white/20 transition-colors"
                   >
-                    <div className="flex items-center gap-3">
-                      <div className="w-11 h-11 bg-[#0b0d0e] rounded-xl border border-white/8 flex items-center justify-center shrink-0">
+                    <div className="flex items-start gap-3 min-w-0 flex-1">
+                      <div className="w-11 h-11 bg-[#0b0d0e] rounded-xl border border-white/8 flex items-center justify-center shrink-0 mt-0.5">
                         <img src={assetService.getItemUrl(resultDef.icon)} className="w-8 h-8 object-contain" />
                       </div>
-                      <div>
-                        <div className="font-semibold text-[#f3efe7] text-sm">{resultDef.name}</div>
-                        <div className="flex gap-1 mt-1">
-                          {recipe.ingredients.map((ing, i) => (
-                            <div
-                              key={i}
-                              className="w-5 h-5 bg-[#16191e] rounded-full flex items-center justify-center border border-white/10"
-                              title={ITEM_DEFINITIONS[ing]?.name}
+                      <div className="min-w-0 flex-1">
+                        <div className="font-semibold text-[#f3efe7] text-sm truncate">{resultDef.name}</div>
+                        <div className="text-[11px] text-stone-400 line-clamp-1 mb-1">
+                          {resultDef.description}
+                        </div>
+                        <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-[11px] font-mono tabular-nums">
+                          {ingredientRequirements.map((req) => (
+                            <span
+                              key={req.id}
+                              className={req.satisfied ? 'text-emerald-300' : 'text-rose-400'}
                             >
-                              <img src={assetService.getItemUrl(ITEM_DEFINITIONS[ing]?.icon)} className="w-3 h-3 object-contain" />
-                            </div>
+                              {req.name} ({req.ownedQty}/{req.needQty})
+                            </span>
                           ))}
                         </div>
                       </div>
                     </div>
                     <button
+                      type="button"
                       onClick={() => handleAutoFill(recipe)}
                       disabled={!canMake}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wide border transition-colors ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wide border transition-colors shrink-0 whitespace-nowrap ${
                         canMake
-                          ? 'bg-[#16191e] text-[#d9b664] border-[#d9b664]/45 hover:bg-[#d9b664] hover:text-[#0b0d0e]'
+                          ? 'bg-[#16191e] text-[#d9b664] border-[#d9b664]/45 hover:bg-[#d9b664] hover:text-[#0b0d0e] cursor-pointer'
                           : 'bg-transparent text-stone-600 border-white/8 cursor-not-allowed'
                       }`}
                     >

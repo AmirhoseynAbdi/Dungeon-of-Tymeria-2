@@ -1,9 +1,11 @@
 import React from 'react';
 import { Agent, Spell, CombatState } from '../../types';
 import { ITEM_DEFINITIONS } from '../../static/itemData';
+import { SPELLS } from '../../static/spellData';
 import { statService } from '../../services/statService';
 import { spellService } from '../../services/spellService';
 import { alchemyService } from '../../services/alchemyService';
+import { economyService } from '../../services/economyService';
 import { audioService } from '../../services/audioService';
 import { hapticService } from '../../services/hapticService';
 
@@ -107,6 +109,22 @@ export const useInventoryLogic = ({
 
         // Consumables are Instant (0 AP) in combat so players can heal or buff smoothly without stranding turns
 
+        if (def.teachesSpellId) {
+            const spellDef = Object.values(SPELLS).find((s) => s.id === def.teachesSpellId);
+            if (spellDef) {
+                const alreadyKnown = updatedPlayer.knownSpells.some((s) => s.id === spellDef.id);
+                if (!alreadyKnown) {
+                    updatedPlayer.knownSpells = [...updatedPlayer.knownSpells, spellDef];
+                    addLog(`Learned spell: ${spellDef.name}!`, 'magic');
+                    used = true;
+                } else {
+                    addLog(`You already know ${spellDef.name}.`, 'info');
+                    audioService.playUiSound('error');
+                    return;
+                }
+            }
+        }
+
         if (def.effect) {
             if (def.effect.hp) {
                 updatedPlayer.stats.hp = Math.min(updatedPlayer.stats.maxHp, updatedPlayer.stats.hp + def.effect.hp);
@@ -126,7 +144,7 @@ export const useInventoryLogic = ({
             used = true;
         }
 
-        if (used && def.consumeOnUse) {
+        if (used && (def.consumeOnUse || def.teachesSpellId)) {
             const idx = updatedPlayer.inventory.findIndex(i => i.itemId === itemId);
             if (idx > -1) {
                 if (updatedPlayer.inventory[idx].quantity > 1) updatedPlayer.inventory[idx].quantity--;
@@ -141,6 +159,56 @@ export const useInventoryLogic = ({
         if (combatState.isActive && used) {
             setCombatState(prev => ({ ...prev, combatLog: [...prev.combatLog, `${playerAgent.name} uses ${def.name}.`] }));
         }
+    };
+
+    const handleQuickEquipBest = (): { upgradedCount: number; names: string[] } => {
+        if (!playerAgent) return { upgradedCount: 0, names: [] };
+        const plan = economyService.getBestEquipmentPlan(playerAgent);
+        if (plan.upgrades.length === 0) {
+            audioService.playUiSound('click');
+            return { upgradedCount: 0, names: [] };
+        }
+
+        const nextBag = playerAgent.inventory.map((it) => ({ ...it }));
+        const returnToBag = (itemId: string) => {
+            const def = ITEM_DEFINITIONS[itemId];
+            const ex = nextBag.find((i) => i.itemId === itemId);
+            if (ex && def?.stackable) ex.quantity += 1;
+            else nextBag.push({ itemId, quantity: 1 });
+        };
+        const takeFromBag = (itemId: string) => {
+            const idx = nextBag.findIndex((i) => i.itemId === itemId);
+            if (idx > -1) {
+                if (nextBag[idx].quantity > 1) nextBag[idx].quantity -= 1;
+                else nextBag.splice(idx, 1);
+            }
+        };
+
+        // Return all currently equipped items to pool first, then re-equip optimal set
+        const currentEquip = { ...playerAgent.equipment };
+        Object.values(currentEquip).forEach((itemId) => {
+            if (itemId) returnToBag(itemId);
+        });
+
+        const nextEquipment: Agent['equipment'] = {};
+        Object.entries(plan.recommendedSlots).forEach(([slot, itemId]) => {
+            if (itemId) {
+                takeFromBag(itemId);
+                (nextEquipment as any)[slot] = itemId;
+            }
+        });
+
+        const upgradedAgent = statService.recalculateDerivedStats({
+            ...playerAgent,
+            inventory: nextBag,
+            equipment: nextEquipment,
+        });
+
+        setAgents((prev) => ({ ...prev, [playerAgentId]: upgradedAgent }));
+        audioService.playUiSound('equip');
+        const names = plan.upgrades.map((u) => u.itemName);
+        addLog(`Quick Equipped best gear: ${names.join(', ')}.`, 'loot');
+        return { upgradedCount: plan.upgrades.length, names };
     };
 
     const handleAlchemyBrew = (ingredients: string[]) => {
@@ -196,6 +264,7 @@ export const useInventoryLogic = ({
         handleUnequipItem,
         handleCombatEquip,
         handleUseItem,
+        handleQuickEquipBest,
         handleAlchemyBrew,
         handleCastSpell
     };

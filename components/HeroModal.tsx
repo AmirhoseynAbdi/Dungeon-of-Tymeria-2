@@ -1,5 +1,5 @@
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Agent, Attribute, EquipmentSlot, DamageType } from '../types';
 import { ITEM_DEFINITIONS } from '../static/itemData';
@@ -13,7 +13,7 @@ import { splitPortraitIndicators } from '../services/statusEffectService';
 import { PortraitStatusBarRow, PortraitStatusChip } from './StatusIndicatorIcon';
 import { 
     Shirt, Footprints, Sword, Shield, Crown, Gem, CircleDot, Ban, 
-    X, Heart, Zap, Activity, Flame, Skull, ShieldAlert, Crosshair, Plus 
+    X, Heart, Zap, Activity, Flame, Skull, ShieldAlert, Crosshair, Plus, Sparkles 
 } from 'lucide-react';
 
 interface HeroModalProps {
@@ -22,6 +22,7 @@ interface HeroModalProps {
   agent: Agent;
   onUnequip?: (slot: EquipmentSlot) => void;
   onUpgradeStat?: (attribute: Attribute) => void;
+  onQuickEquipBest?: () => { upgradedCount: number; names: string[] };
 }
 
 // Visual mapping for the Paper Doll grid
@@ -71,8 +72,31 @@ const ResistanceTag: React.FC<{ type: DamageType; isWeakness?: boolean }> = ({ t
   </div>
 );
 
-export const HeroModal: React.FC<HeroModalProps> = ({ isOpen, onClose, agent, onUnequip, onUpgradeStat }) => {
+export const HeroModal: React.FC<HeroModalProps> = ({
+  isOpen,
+  onClose,
+  agent,
+  onUnequip,
+  onUpgradeStat,
+  onQuickEquipBest,
+}) => {
   const [mobileTab, setMobileTab] = useState<'OVERVIEW' | 'GEAR' | 'MAGIC'>('OVERVIEW');
+  const [quickEquipNote, setQuickEquipNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setQuickEquipNote(null);
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   const baseStats = useMemo(() => statService.getBaseStats(agent), [agent]);
   const derived = useMemo(() => calculateDerivedSummary(agent.stats), [agent.stats]);
@@ -85,6 +109,16 @@ export const HeroModal: React.FC<HeroModalProps> = ({ isOpen, onClose, agent, on
   const unspentPoints = stats.unspentStatPoints || 0;
 
   if (!isOpen) return null;
+
+  const handleQuickEquipClick = () => {
+    if (!onQuickEquipBest) return;
+    const res = onQuickEquipBest();
+    if (res.upgradedCount > 0) {
+      setQuickEquipNote(`Equipped ${res.names.join(', ')}`);
+    } else {
+      setQuickEquipNote('Optimal gear already equipped.');
+    }
+  };
 
   const EquipmentSlotBox = ({ slot }: { slot: EquipmentSlot }) => {
     const config = DOLL_LAYOUT[slot];
@@ -362,6 +396,28 @@ export const HeroModal: React.FC<HeroModalProps> = ({ isOpen, onClose, agent, on
                 )}
               </div>
             </div>
+
+            {onQuickEquipBest && (
+              <div className="mt-3 w-full max-w-sm space-y-1.5">
+                <button
+                  type="button"
+                  data-testid="hero-quick-equip-btn"
+                  onClick={handleQuickEquipClick}
+                  className="w-full py-2 px-3 rounded-xl bg-[#16191e] hover:bg-[#1e232a] border border-[#d9b664]/45 text-[#d9b664] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Sparkles size={13} />
+                  <span>Quick Equip Best Gear</span>
+                </button>
+                {quickEquipNote && (
+                  <div
+                    data-testid="hero-quick-equip-note"
+                    className="text-[11px] text-center text-emerald-300 font-mono truncate px-2"
+                  >
+                    {quickEquipNote}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Portrait Status Bars Dock */}
             {statusIndicators.length > 0 && (

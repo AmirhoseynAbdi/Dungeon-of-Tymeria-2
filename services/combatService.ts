@@ -11,6 +11,23 @@ import {
   getWeaponAttackAttribute,
 } from './statRules';
 
+export interface CombatRollBreakdown {
+  baseDiceRoll: number;
+  attributeMod: number;
+  bonusDamage: number;
+  baseTotal: number;
+  isCritical: boolean;
+  resisted: boolean;
+  weakened: boolean;
+  fortitudeBlocked: number;
+  finalDamage: number;
+  hitD20: number;
+  hitMod: number;
+  hitTotal: number;
+  targetAc: number;
+  isMiss: boolean;
+}
+
 interface CombatResult {
   hit: boolean;
   damage: number;
@@ -18,6 +35,7 @@ interface CombatResult {
   logs: string[];
   vfx: VFXType;
   floatingTexts: Record<string, FloatingText[]>;
+  rollBreakdown?: CombatRollBreakdown;
 }
 
 interface CombatTurnResult {
@@ -29,6 +47,7 @@ interface CombatTurnResult {
   combatStatus: 'CONTINUE' | 'VICTORY' | 'DEFEAT' | 'CITY_FALLEN';
   floatingTexts: Record<string, FloatingText[]>;
   triggerShake: boolean;
+  rollBreakdown?: CombatRollBreakdown;
 }
 
 class CombatService {
@@ -490,10 +509,39 @@ class CombatService {
       logs.push(`${attacker.name} used ${action.name} on ${target.name} — Missed (🎲 ${hitRoll} vs AC ${target.stats.ac})!`);
       if (!floatingTexts[target.id]) floatingTexts[target.id] = [];
       floatingTexts[target.id].push({ id: Math.random().toString(), text: 'MISS', color: 'text-stone-400' });
-      return { hit: false, damage: 0, isCritical: false, logs, vfx: 'miss', floatingTexts }; 
+      return {
+        hit: false,
+        damage: 0,
+        isCritical: false,
+        logs,
+        vfx: 'miss',
+        floatingTexts,
+        rollBreakdown: {
+          baseDiceRoll: 0,
+          attributeMod: 0,
+          bonusDamage: 0,
+          baseTotal: 0,
+          isCritical: false,
+          resisted: false,
+          weakened: false,
+          fortitudeBlocked: 0,
+          finalDamage: 0,
+          hitD20: d20,
+          hitMod,
+          hitTotal: hitRoll,
+          targetAc: target.stats.ac,
+          isMiss: true,
+        },
+      }; 
     }
 
     let damage = 0;
+    let baseDiceRoll = 0;
+    let attributeMod = 0;
+    let bonusDamage = 0;
+    let baseTotal = 0;
+    let resisted = false;
+    let weakened = false;
     let finalDiceString = action.damage;
     
     if (action.type === 'ability') {
@@ -515,15 +563,13 @@ class CombatService {
 
     if (finalDiceString && finalDiceString !== '0') {
       const roll = this.rollDice(finalDiceString);
-      damage = roll.total;
-      if (action.type === 'spell') {
-          damage += getAttributeMod(attacker.stats.int);
-      } else {
-          damage += getAttributeMod(attacker.stats[weaponAtkAttr]);
-      }
-      if (attacker.stats.damage) {
-          damage += attacker.stats.damage;
-      }
+      baseDiceRoll = roll.total;
+      attributeMod = action.type === 'spell'
+        ? getAttributeMod(attacker.stats.int)
+        : getAttributeMod(attacker.stats[weaponAtkAttr]);
+      bonusDamage = attacker.stats.damage || 0;
+      baseTotal = baseDiceRoll + attributeMod + bonusDamage;
+      damage = baseTotal;
       if (isCritical) {
         damage = damage * 2; 
         logs.push(critMinRoll < 20 ? `Critical Hit! (🎲 ${d20} ≥ ${critMinRoll})` : 'Critical Hit!');
@@ -532,12 +578,14 @@ class CombatService {
 
     if (action.damageType) {
       if (target.resistances.includes(action.damageType)) {
+        resisted = true;
         damage = Math.floor(damage / 2);
         logs.push(`Resisted (${action.damageType})`);
         if (!floatingTexts[target.id]) floatingTexts[target.id] = [];
         floatingTexts[target.id].push({ id: Math.random().toString(), text: 'Resist', color: 'text-blue-300' });
       }
       if (target.weaknesses.includes(action.damageType)) {
+        weakened = true;
         damage = damage * 2;
         logs.push(`Weakness (${action.damageType})`);
         if (!floatingTexts[target.id]) floatingTexts[target.id] = [];
@@ -576,7 +624,30 @@ class CombatService {
     if (action.type !== 'spell' && !actionVfx && action.type !== 'item') {
         actionVfx = 'slash';
     }
-    return { hit: true, damage, isCritical, logs, vfx: actionVfx, floatingTexts };
+    return {
+      hit: true,
+      damage,
+      isCritical,
+      logs,
+      vfx: actionVfx,
+      floatingTexts,
+      rollBreakdown: {
+        baseDiceRoll,
+        attributeMod,
+        bonusDamage,
+        baseTotal,
+        isCritical,
+        resisted,
+        weakened,
+        fortitudeBlocked,
+        finalDamage: damage,
+        hitD20: d20,
+        hitMod,
+        hitTotal: hitRoll,
+        targetAc: target.stats.ac,
+        isMiss: false,
+      },
+    };
   }
 
   public processTurn(
@@ -628,11 +699,15 @@ class CombatService {
       }
 
       const isAttack = (action.damage && action.damage !== '0') || action.type === 'attack';
+      let primaryBreakdown: CombatRollBreakdown | undefined;
       if (isAttack) {
           let atLeastOneHit = false;
           let tempVfx: VFXType = null;
-          targetList.forEach(t => {
+          targetList.forEach((t, idx) => {
               const result = this.resolveAction(updatedActor, t, action);
+              if (idx === 0 && result.rollBreakdown) {
+                primaryBreakdown = result.rollBreakdown;
+              }
               logs.push(...result.logs);
               Object.entries(result.floatingTexts).forEach(([id, texts]) => {
                   if (!floatingTexts[id]) floatingTexts[id] = [];
@@ -702,7 +777,17 @@ class CombatService {
       if (areOpponentsDefeated) {
           status = 'VICTORY';
       }
-      return { updatedPlayer: isPlayerTurn ? updatedActor : undefined, updatedOpponents, updatedAllies: isPlayerTurn ? updatedAllies : { ...updatedAllies, [actor.id]: updatedActor }, logs, vfx, combatStatus: status, floatingTexts, triggerShake };
+      return {
+        updatedPlayer: isPlayerTurn ? updatedActor : undefined,
+        updatedOpponents,
+        updatedAllies: isPlayerTurn ? updatedAllies : { ...updatedAllies, [actor.id]: updatedActor },
+        logs,
+        vfx,
+        combatStatus: status,
+        floatingTexts,
+        triggerShake,
+        rollBreakdown: primaryBreakdown,
+      };
   }
 
   public processPlayerTurn(player: Agent, opponents: Record<string, Agent>, allies: Record<string, Agent>, action: AgentAction): CombatTurnResult {

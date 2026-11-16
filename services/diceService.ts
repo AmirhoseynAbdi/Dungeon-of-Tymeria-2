@@ -29,6 +29,11 @@ export interface DiceRollModalConfig {
   targetLabel?: string;
   predeterminedRoll?: number;
   subResultText?: string;
+  scaledResult?: {
+    label: string;
+    finalValueText: string;
+  };
+  rollSpeed?: 'normal' | 'quick';
   onComplete?: (roll: number, total: number) => void;
 }
 

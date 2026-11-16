@@ -28,6 +28,19 @@ export const MapModal: React.FC<MapModalProps> = ({
     }
   }, [isOpen, playerAgent]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        audioService.playUiSound('click');
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const handleNodeClick = (nodeId: string) => {

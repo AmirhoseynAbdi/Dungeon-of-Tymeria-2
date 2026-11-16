@@ -249,6 +249,7 @@ export interface Agent {
       sells: ItemType[];
   };
   resourceConfig?: ResourceNpcConfig;
+  dialogues?: string[];
 }
 
 export type EnvironmentThemeId =
@@ -351,6 +352,7 @@ export interface ActionOutcome {
     log?: string;
     effects?: ActionEffect[];
     trigger?: SystemTrigger;
+    nextDialogues?: string[];
 }
 
 export interface ActionDefinition {
@@ -439,7 +441,15 @@ export interface DiceRollRequest {
 export interface GameSettings {
     controlMode: 'swipe' | 'button' | 'hunter';
     eventMode: 'manual' | 'auto';
+    diceSpeed?: 'normal' | 'quick';
     isMuted: boolean;
+    masterVolume?: number; // 0 - 100 (default 85)
+    sfxVolume?: number; // 0 - 100 (default 80)
+    ambientVolume?: number; // 0 - 100 (default 70)
+    isSfxMuted?: boolean;
+    isAmbientMuted?: boolean;
+    ambientCadence?: 'auto' | AmbientCadence;
+    combatDucking?: boolean;
     isVibrationEnabled: boolean;
     fontSize: 'normal' | 'large' | 'huge';
 }

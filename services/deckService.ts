@@ -33,6 +33,11 @@ export function buildLocationDeck(
   if (Array.isArray(location.presentAgentIds)) {
     rawIds.push(...location.presentAgentIds);
   }
+  Object.values(agents).forEach((a) => {
+    if (a && a.locationId === location.id && a.id !== playerAgentId) {
+      rawIds.push(a.id);
+    }
+  });
 
   const uniqueValidIds = Array.from(new Set(rawIds)).filter((id) => {
     if (!id || id === playerAgentId) return false;

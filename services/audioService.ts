@@ -34,6 +34,13 @@ class AudioService {
   private noiseBuffers: Partial<Record<NoiseColor, AudioBuffer>> = {};
 
   private isMuted: boolean = false;
+  private masterVolume: number = 0.85; // 0..1
+  private sfxVolume: number = 0.8; // 0..1
+  private ambientVolume: number = 0.7; // 0..1
+  private isSfxMuted: boolean = false;
+  private isAmbientMuted: boolean = false;
+  private ambientCadenceOverride: 'auto' | AmbientCadence = 'auto';
+  private combatDuckingEnabled: boolean = true;
   private isCombatDucked: boolean = false;
   private targetAmbient: AmbientPlaybackTarget | null = null;
   private ambientTimerId: number | null = null;
@@ -54,7 +61,7 @@ class AudioService {
       this.compressor.release.value = 0.12;
 
       this.masterGain = this.audioContext.createGain();
-      this.masterGain.gain.value = this.isMuted ? 0 : 0.85;
+      this.masterGain.gain.value = this.getMasterGainTargetLevel();
 
       this.ambientBusGain = this.audioContext.createGain();
       this.ambientBusGain.gain.value = this.getAmbientBusTargetLevel();
@@ -66,9 +73,16 @@ class AudioService {
     return this.audioContext;
   }
 
+  private getMasterGainTargetLevel(): number {
+    if (this.isMuted) return 0;
+    return Math.max(0, Math.min(1, this.masterVolume));
+  }
+
   private getAmbientBusTargetLevel(): number {
-    const base = this.targetAmbient?.volume ?? 0.65;
-    return this.isCombatDucked ? base * 0.45 : base;
+    if (this.isMuted || this.isAmbientMuted || this.ambientVolume <= 0) return 0;
+    const base = (this.targetAmbient?.volume ?? 0.65) * (this.ambientVolume / 0.7);
+    const clampedBase = Math.max(0, Math.min(1.2, base));
+    return this.isCombatDucked && this.combatDuckingEnabled ? clampedBase * 0.45 : clampedBase;
   }
 
   private getOutputNode(ctx: AudioContext): AudioNode {
@@ -946,11 +960,23 @@ class AudioService {
 
   private scheduleNextAmbientCue(immediateFirst: boolean = false): void {
     this.clearAmbientTimer();
-    if (typeof window === 'undefined' || !this.targetAmbient || this.targetAmbient.cueId === 'silent') {
+    if (
+      typeof window === 'undefined' ||
+      !this.targetAmbient ||
+      this.targetAmbient.cueId === 'silent' ||
+      this.isMuted ||
+      this.isAmbientMuted ||
+      this.ambientVolume <= 0
+    ) {
       return;
     }
 
-    const [minMs, maxMs] = CADENCE_INTERVALS_MS[this.targetAmbient.cadence] || CADENCE_INTERVALS_MS.natural;
+    const effectiveCadence: AmbientCadence =
+      this.ambientCadenceOverride !== 'auto'
+        ? this.ambientCadenceOverride
+        : this.targetAmbient.cadence;
+    const [minMs, maxMs] =
+      CADENCE_INTERVALS_MS[effectiveCadence] || CADENCE_INTERVALS_MS.natural;
     const delay = immediateFirst
       ? 550 + Math.random() * 650
       : minMs + Math.random() * (maxMs - minMs);
@@ -960,7 +986,13 @@ class AudioService {
       this.ambientTimerId = null;
       if (this.targetAmbient !== scheduledTarget) return;
       const ctx = this.audioContext;
-      if (ctx && ctx.state === 'running' && !this.isMuted) {
+      if (
+        ctx &&
+        ctx.state === 'running' &&
+        !this.isMuted &&
+        !this.isAmbientMuted &&
+        this.ambientVolume > 0
+      ) {
         this.triggerNaturalAmbientCue(ctx, scheduledTarget.cueId);
       }
       this.scheduleNextAmbientCue(false);
@@ -968,6 +1000,70 @@ class AudioService {
   }
 
   // --- PUBLIC API ---
+
+  public applySoundSettings(settings: {
+    isMuted?: boolean;
+    masterVolume?: number;
+    sfxVolume?: number;
+    ambientVolume?: number;
+    isSfxMuted?: boolean;
+    isAmbientMuted?: boolean;
+    ambientCadence?: 'auto' | AmbientCadence;
+    combatDucking?: boolean;
+  }): void {
+    const prevAmbientMuted = this.isAmbientMuted;
+    const prevCadence = this.ambientCadenceOverride;
+
+    if (typeof settings.masterVolume === 'number') {
+      this.masterVolume = Math.max(0, Math.min(100, settings.masterVolume)) / 100;
+    }
+    if (typeof settings.sfxVolume === 'number') {
+      this.sfxVolume = Math.max(0, Math.min(100, settings.sfxVolume)) / 100;
+    }
+    if (typeof settings.ambientVolume === 'number') {
+      this.ambientVolume = Math.max(0, Math.min(100, settings.ambientVolume)) / 100;
+    }
+    if (typeof settings.isSfxMuted === 'boolean') {
+      this.isSfxMuted = settings.isSfxMuted;
+    }
+    if (typeof settings.isAmbientMuted === 'boolean') {
+      this.isAmbientMuted = settings.isAmbientMuted;
+    }
+    if (settings.ambientCadence) {
+      this.ambientCadenceOverride = settings.ambientCadence;
+    }
+    if (typeof settings.combatDucking === 'boolean') {
+      this.combatDuckingEnabled = settings.combatDucking;
+    }
+    if (typeof settings.isMuted === 'boolean') {
+      this.setMuted(settings.isMuted);
+    } else if (this.audioContext && this.masterGain) {
+      this.masterGain.gain.setTargetAtTime(
+        this.getMasterGainTargetLevel(),
+        this.audioContext.currentTime,
+        0.04
+      );
+    }
+
+    if (this.audioContext && this.ambientBusGain) {
+      this.ambientBusGain.gain.setTargetAtTime(
+        this.getAmbientBusTargetLevel(),
+        this.audioContext.currentTime,
+        0.08
+      );
+    }
+
+    if (this.isAmbientMuted || this.ambientVolume <= 0) {
+      this.clearAmbientTimer();
+    } else if (
+      !this.isMuted &&
+      (prevAmbientMuted !== this.isAmbientMuted ||
+        prevCadence !== this.ambientCadenceOverride ||
+        this.ambientTimerId === null)
+    ) {
+      this.scheduleNextAmbientCue(true);
+    }
+  }
 
   public toggleMute(): boolean {
     this.setMuted(!this.isMuted);
@@ -979,7 +1075,7 @@ class AudioService {
     const ctx = this.audioContext;
     if (ctx && this.masterGain) {
       const now = ctx.currentTime;
-      this.masterGain.gain.setValueAtTime(muted ? 0 : 0.85, now);
+      this.masterGain.gain.setValueAtTime(this.getMasterGainTargetLevel(), now);
     }
     if (muted) {
       this.clearAmbientTimer();
@@ -1109,24 +1205,25 @@ class AudioService {
   }
 
   public playUiSound(type: UiSoundKey): void {
-    if (this.isMuted) return;
+    if (this.isMuted || this.isSfxMuted || this.sfxVolume <= 0) return;
     const ctx = this.getContext();
     if (!ctx) return;
 
+    const sfxScale = this.sfxVolume / 0.8;
     const trigger = () => {
       let vol = 0.55;
       if (type === 'error') vol = 0.45;
       if (type === 'clash') vol = 0.72;
       if (type === 'hurt') vol = 0.75;
       if (type === 'miss') vol = 0.5;
-      this.synthesizeSoundEffect(type, vol);
+      this.synthesizeSoundEffect(type, Math.min(1, vol * sfxScale));
     };
 
     if (ctx.state === 'suspended') {
       ctx
         .resume()
         .then(() => {
-          if (!this.isMuted) {
+          if (!this.isMuted && !this.isSfxMuted && this.sfxVolume > 0) {
             trigger();
             if (this.targetAmbient && this.targetAmbient.cueId !== 'silent' && this.ambientTimerId === null) {
               this.scheduleNextAmbientCue(true);
@@ -1140,18 +1237,19 @@ class AudioService {
   }
 
   public playSpellSound(type: string): void {
-    if (this.isMuted) return;
+    if (this.isMuted || this.isSfxMuted || this.sfxVolume <= 0) return;
     const ctx = this.getContext();
     if (!ctx) return;
 
     const soundKey = resolveSpellSoundKey(type);
-    const trigger = () => this.synthesizeSoundEffect(soundKey, 0.65);
+    const sfxScale = this.sfxVolume / 0.8;
+    const trigger = () => this.synthesizeSoundEffect(soundKey, Math.min(1, 0.65 * sfxScale));
 
     if (ctx.state === 'suspended') {
       ctx
         .resume()
         .then(() => {
-          if (!this.isMuted) {
+          if (!this.isMuted && !this.isSfxMuted && this.sfxVolume > 0) {
             trigger();
             if (this.targetAmbient && this.targetAmbient.cueId !== 'silent' && this.ambientTimerId === null) {
               this.scheduleNextAmbientCue(true);
