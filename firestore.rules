@@ -1,0 +1,210 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Pillar 3: Reusable Global Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlotId(slotId) {
+      return slotId is string && slotId in ['slot_1', 'slot_2', 'slot_3'];
+    }
+
+    function hasVerifiedAuthForProvider(provider) {
+      return (provider == 'google' && request.auth.token.email_verified == true) ||
+             (provider == 'password');
+    }
+
+    // Pillar 2: Validation Blueprint — UserProfile (synced with firebase-blueprint.json)
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'username', 'authProvider', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'username', 'authProvider', 'createdAt', 'updatedAt']) &&
+        data.uid is string &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.uid == userId &&
+        data.username is string &&
+        data.username.size() >= 2 &&
+        data.username.size() <= 32 &&
+        data.username.matches('^[a-zA-Z0-9_\\-\\. ]+$') &&
+        data.authProvider is string &&
+        data.authProvider in ['google', 'password'] &&
+        hasVerifiedAuthForProvider(data.authProvider) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Pillar 2: Validation Blueprint — CloudSaveSlot (synced with firebase-blueprint.json)
+    function isValidCloudSaveSlot(data, userId, slotId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'slotId',
+          'version',
+          'characterName',
+          'characterClass',
+          'characterOrigin',
+          'characterPortrait',
+          'level',
+          'turnCount',
+          'gold',
+          'locationName',
+          'savePayload',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'slotId',
+          'version',
+          'characterName',
+          'characterClass',
+          'characterOrigin',
+          'characterPortrait',
+          'level',
+          'turnCount',
+          'gold',
+          'locationName',
+          'savePayload',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidSlotId(data.slotId) &&
+        data.slotId == slotId &&
+        data.version is int &&
+        data.version == 7 &&
+        data.characterName is string &&
+        data.characterName.size() >= 1 &&
+        data.characterName.size() <= 32 &&
+        data.characterClass is string &&
+        data.characterClass.size() >= 1 &&
+        data.characterClass.size() <= 32 &&
+        data.characterOrigin is string &&
+        data.characterOrigin.size() >= 1 &&
+        data.characterOrigin.size() <= 40 &&
+        data.characterPortrait is string &&
+        data.characterPortrait.size() >= 1 &&
+        data.characterPortrait.size() <= 200 &&
+        data.level is int &&
+        data.level >= 1 &&
+        data.level <= 99 &&
+        data.turnCount is int &&
+        data.turnCount >= 0 &&
+        data.turnCount <= 1000000 &&
+        data.gold is int &&
+        data.gold >= 0 &&
+        data.gold <= 100000000 &&
+        data.locationName is string &&
+        data.locationName.size() >= 1 &&
+        data.locationName.size() <= 80 &&
+        data.savePayload is map &&
+        data.savePayload.keys().size() >= 5 &&
+        data.savePayload.keys().size() <= 30 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Collection: /users/{userId} (Owner-only PII-isolated account profile)
+    match /users/{userId} {
+      allow list: if false;
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().authProvider == existing().authProvider &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['username', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(userId) && isOwner(userId);
+
+      // Subcollection: /users/{userId}/saves/{slotId} (Master-Gated Cloud Save Slots)
+      match /saves/{slotId} {
+        allow get: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidSlotId(slotId) &&
+          isOwner(userId) &&
+          exists(/databases/$(database)/documents/users/$(userId));
+
+        // Pillar 8: Secure List Query — validates resource.data without get()/exists()
+        allow list: if isSignedIn() &&
+          request.auth.uid == userId &&
+          resource.data.ownerId == request.auth.uid;
+
+        allow create: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidSlotId(slotId) &&
+          isOwner(userId) &&
+          isValidCloudSaveSlot(incoming(), userId, slotId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidSlotId(slotId) &&
+          isOwner(userId) &&
+          isValidCloudSaveSlot(incoming(), userId, slotId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().slotId == existing().slotId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            // Action: Save / Overwrite Slot Progress
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'version',
+              'characterName',
+              'characterClass',
+              'characterOrigin',
+              'characterPortrait',
+              'level',
+              'turnCount',
+              'gold',
+              'locationName',
+              'savePayload',
+              'updatedAt'
+            ])
+          ) &&
+          exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidSlotId(slotId) &&
+          isOwner(userId) &&
+          exists(/databases/$(database)/documents/users/$(userId));
+      }
+    }
+  }
+}

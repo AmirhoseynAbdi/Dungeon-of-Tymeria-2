@@ -12,6 +12,7 @@ export const TRADE_TYPE_ORDER: ItemType[] = [
   'CONSUMABLE',
   'RESOURCE',
   'LUXURY',
+  'LORE',
   'QUEST',
 ];
 
@@ -22,6 +23,7 @@ export const TRADE_TYPE_LABELS: Record<ItemType, string> = {
   CONSUMABLE: 'Consumables & Scrolls',
   RESOURCE: 'Materials & Reagents',
   LUXURY: 'Trade Goods & Valuables',
+  LORE: 'Lore & Notebooks',
   QUEST: 'Quest Items',
 };
 
@@ -403,10 +405,14 @@ class EconomyService {
       return { recommendedSlots, upgrades };
   }
 
-  public categorizeInventory(agent: Agent): { gear: any[], consumables: any[], materials: any[] } {
+  public categorizeInventory(
+    agent: Agent,
+    itemsCatalog: Record<string, ItemDefinition> = ITEM_DEFINITIONS
+  ): { gear: any[]; consumables: any[]; materials: any[]; lore: any[] } {
       const gear: any[] = [];
       const consumables: any[] = [];
       const materials: any[] = [];
+      const lore: any[] = [];
       
       // Add equipped items
       if (agent.equipment) {
@@ -417,9 +423,11 @@ class EconomyService {
       
       // Add inventory items
       agent.inventory.forEach(item => {
-        const def = ITEM_DEFINITIONS[item.itemId];
+        const def = itemsCatalog[item.itemId] || ITEM_DEFINITIONS[item.itemId];
         if (def) {
-            if (def.equipSlot) {
+            if (def.type === 'LORE' || Boolean(def.loreText) || Boolean(def.loreImage)) {
+                lore.push({ ...item, isEquipped: false });
+            } else if (def.equipSlot) {
                 gear.push({ ...item, isEquipped: false });
             } else if (def.type === 'CONSUMABLE' || def.consumeOnUse || def.teachesSpellId) {
                 consumables.push({ ...item, isEquipped: false });
@@ -429,7 +437,7 @@ class EconomyService {
         }
       });
 
-      return { gear, consumables, materials };
+      return { gear, consumables, materials, lore };
   }
 
   /**

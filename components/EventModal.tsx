@@ -8,11 +8,19 @@ interface EventModalProps {
   event: GameEvent | null;
   agents: Record<string, Agent>;
   nodes: Record<string, WorldNode>;
+  playerAgent?: Agent;
   onAction: (option: EventOption, event: GameEvent) => void;
   mode: 'swipe' | 'button' | 'hunter';
 }
 
-export const EventModal: React.FC<EventModalProps> = ({ event, agents, nodes, onAction, mode }) => {
+export const EventModal: React.FC<EventModalProps> = ({
+  event,
+  agents,
+  nodes,
+  playerAgent,
+  onAction,
+  mode,
+}) => {
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
@@ -41,14 +49,18 @@ export const EventModal: React.FC<EventModalProps> = ({ event, agents, nodes, on
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/95 backdrop-blur-sm overflow-hidden animate-in fade-in duration-200">
-        <CardTransition 
-            event={event} 
-            agent={targetAgent} 
-            location={location} 
-            mode={mode} 
-            onAction={handleAction} 
-        />
+    <div
+      data-testid="event-modal"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-[#120f0c] overflow-hidden"
+    >
+      <CardTransition
+        event={event}
+        agent={targetAgent}
+        location={location}
+        playerAgent={playerAgent}
+        mode={mode}
+        onAction={handleAction}
+      />
     </div>
   );
 };

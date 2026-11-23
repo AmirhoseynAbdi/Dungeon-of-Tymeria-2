@@ -36,7 +36,7 @@ The alchemy system uses a 3x3 grid. Recipes are defined in `static/recipeData.ts
 ### 🗺️ Cartographer (World Editor)
 *   **Drag & Drop**: Nodes can be positioned visually.
 *   **Connections**: Use the **Link Mode** to tap two nodes and create a bidirectional road.
-*   **Blight**: Higher blight levels in a node increase the spawn rate of `BLIGHT` role monsters.
+*   **Stability**: Lower stability in a node increases frontier hazard and monster encounter pressure.
 
 ### ⚔️ Item Forge & Spell Scribing
 *   **Visual Icons**: Items use filenames (PNG). Spells/Skills use **Emojis** for high-fidelity, resolution-independent color icons.

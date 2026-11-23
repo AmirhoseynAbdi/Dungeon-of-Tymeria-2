@@ -87,7 +87,6 @@ export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelecte
         backgroundImage: '',
         presentAgentIds: [],
         stability: 50,
-        blightLevel: 0,
         controllingFaction: 'neutral',
         resources: []
       };
@@ -215,7 +214,6 @@ export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelecte
       },
       presentAgentIds: [],
       stability: 50,
-      blightLevel: 0,
       controllingFaction: 'neutral',
       resources: []
     };
@@ -923,7 +921,7 @@ export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelecte
                 </div>
               </div>
 
-              {/* Stability & Blight Sliders */}
+              {/* Stability Slider */}
               <div className="bg-stone-950/60 p-3.5 rounded-xl border border-stone-800 space-y-3">
                 <div>
                   <div className="flex justify-between text-[10px] font-bold uppercase text-stone-500 mb-1">
@@ -937,20 +935,6 @@ export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelecte
                     value={selectedNode.stability}
                     onChange={e => updateSelectedNode({ stability: parseInt(e.target.value) })}
                     className="w-full h-2 bg-stone-700 rounded-lg appearance-none cursor-pointer accent-blue-500"
-                  />
-                </div>
-                <div>
-                  <div className="flex justify-between text-[10px] font-bold uppercase text-stone-500 mb-1">
-                    <span>Blight Level</span>
-                    <span className="text-purple-400">{selectedNode.blightLevel}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min="0"
-                    max="100"
-                    value={selectedNode.blightLevel}
-                    onChange={e => updateSelectedNode({ blightLevel: parseInt(e.target.value) })}
-                    className="w-full h-2 bg-stone-700 rounded-lg appearance-none cursor-pointer accent-purple-500"
                   />
                 </div>
               </div>

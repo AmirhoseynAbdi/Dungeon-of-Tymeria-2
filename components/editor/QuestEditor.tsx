@@ -2,11 +2,14 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   Agent,
   Attribute,
+  FactionDefinition,
   QuestCondition,
   QuestConditionType,
   QuestDefinition,
   QuestStepCard,
   QuestStepOption,
+  StoryWorldChange,
+  WorldNode,
 } from '../../types';
 import { modService } from '../../services/modService';
 import { assetService, BACKGROUND_TEMPLATE_LIST } from '../../services/assetService';
@@ -40,7 +43,6 @@ const CONDITION_TYPES: QuestConditionType[] = [
   'LOCATION_ID',
   'MIN_POWER',
   'MIN_LOCATION_STABILITY',
-  'MAX_LOCATION_BLIGHT',
   'HAS_ITEM',
   'HAS_FACTION',
   'PRESENT_AGENT_ID',
@@ -126,6 +128,8 @@ export const QuestEditor: React.FC<QuestEditorProps> = ({ initialSelectedId, onB
   const [toast, setToast] = useState<string | null>(null);
 
   const allAgentsMap = useMemo(() => modService.getAllAgentsAndMobs(), [quests]);
+  const worldNodesMap = useMemo(() => modService.getMergedWorldNodes(), [quests]);
+  const factionsList = useMemo<FactionDefinition[]>(() => modService.getMergedFactions(), [quests]);
   const customBackgrounds = useMemo(() => modService.getCustomBackgrounds(), [quests]);
   const monsterList = useMemo(
     () => (Object.values(allAgentsMap) as Agent[]).filter((a) => a.type === 'MONSTER'),
@@ -1286,6 +1290,246 @@ export const QuestEditor: React.FC<QuestEditorProps> = ({ initialSelectedId, onB
                 );
               })}
             </div>
+          </div>
+
+          {/* Section 5: World State & Faction Impact */}
+          <div className="bg-stone-900 border border-emerald-800/40 rounded-2xl p-4 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-widest text-emerald-400">
+                  5. World State, Faction Standing &amp; Realm Chronicle Impact
+                </h2>
+                <p className="text-[11px] text-stone-400">
+                  When this Side Quest completes, apply location mutations, shift faction standings, grant Story Tree flags, and record a Chronicle entry.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const defaultLoc = formData.starterCard.locationId || Object.keys(worldNodesMap)[0] || 'crossroads';
+                  const newChange: StoryWorldChange = {
+                    kind: 'LOCATION_MUTATION',
+                    locationId: defaultLoc,
+                    stabilityDelta: 5,
+                    summary: `${worldNodesMap[defaultLoc]?.name || defaultLoc} Stability +5%`,
+                  };
+                  setFormData((prev) => ({
+                    ...prev,
+                    worldImpact: {
+                      ...(prev.worldImpact || {}),
+                      worldChanges: [...(prev.worldImpact?.worldChanges || []), newChange],
+                    },
+                  }));
+                }}
+                className="px-3 py-1.5 rounded-lg bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-300 border border-emerald-700/50 text-xs font-bold flex items-center gap-1 cursor-pointer"
+              >
+                <Plus size={13} /> Add Location Mutation
+              </button>
+            </div>
+
+            {/* Chronicle Headline & Summary */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-stone-400 mb-1">
+                  Chronicle Entry Title
+                </label>
+                <input
+                  type="text"
+                  value={formData.worldImpact?.chronicleTitle || ''}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      worldImpact: {
+                        ...(prev.worldImpact || {}),
+                        chronicleTitle: e.target.value,
+                      },
+                    }))
+                  }
+                  placeholder={`Side Quest Resolved: ${formData.title}`}
+                  className="w-full bg-stone-950 border border-stone-800 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-stone-400 mb-1">
+                  Story Tree Flags Granted (comma-sep)
+                </label>
+                <input
+                  type="text"
+                  value={(formData.worldImpact?.storyFlagsGranted || []).join(', ')}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      worldImpact: {
+                        ...(prev.worldImpact || {}),
+                        storyFlagsGranted: e.target.value
+                          .split(',')
+                          .map((s) => s.trim())
+                          .filter(Boolean),
+                      },
+                    }))
+                  }
+                  placeholder="e.g., tavern_hearth_restored"
+                  className="w-full bg-stone-950 border border-stone-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-emerald-300"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-stone-400 mb-1">
+                Chronicle Historical Summary
+              </label>
+              <input
+                type="text"
+                value={formData.worldImpact?.chronicleSummary || ''}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    worldImpact: {
+                      ...(prev.worldImpact || {}),
+                      chronicleSummary: e.target.value,
+                    },
+                  }))
+                }
+                placeholder="Describe the lasting mark this quest leaves in the Realm Chronicle..."
+                className="w-full bg-stone-950 border border-stone-800 rounded-lg px-2.5 py-1.5 text-xs text-stone-200"
+              />
+            </div>
+
+            {/* Faction Standing Deltas */}
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-stone-400 mb-1.5">
+                Faction Standing Deltas on Completion
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {factionsList.map((faction) => {
+                  const val = formData.worldImpact?.factionDeltas?.[faction.id] ?? 0;
+                  return (
+                    <div
+                      key={faction.id}
+                      className="flex items-center justify-between gap-2 p-2 rounded-lg bg-stone-950 border border-stone-800"
+                    >
+                      <span className="text-xs text-stone-300 truncate">{faction.name}</span>
+                      <input
+                        type="number"
+                        value={val}
+                        onChange={(e) => {
+                          const nextVal = Number(e.target.value) || 0;
+                          setFormData((prev) => {
+                            const nextDeltas = { ...(prev.worldImpact?.factionDeltas || {}) };
+                            if (nextVal === 0) delete nextDeltas[faction.id];
+                            else nextDeltas[faction.id] = nextVal;
+                            return {
+                              ...prev,
+                              worldImpact: {
+                                ...(prev.worldImpact || {}),
+                                factionDeltas: nextDeltas,
+                              },
+                            };
+                          });
+                        }}
+                        className="w-16 bg-stone-900 border border-stone-700 rounded px-2 py-0.5 text-xs font-mono text-amber-300 text-right"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Location Mutations */}
+            {(formData.worldImpact?.worldChanges || []).length > 0 && (
+              <div className="space-y-2">
+                <label className="block text-[10px] font-bold uppercase text-stone-400">
+                  Location Stability Mutations
+                </label>
+                {(formData.worldImpact?.worldChanges || []).map((chg, idx) => (
+                  <div
+                    key={idx}
+                    className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2.5 rounded-xl bg-stone-950 border border-stone-800"
+                  >
+                    <select
+                      value={chg.locationId || ''}
+                      onChange={(e) => {
+                        const locId = e.target.value;
+                        setFormData((prev) => ({
+                          ...prev,
+                          worldImpact: {
+                            ...(prev.worldImpact || {}),
+                            worldChanges: (prev.worldImpact?.worldChanges || []).map((c, i) =>
+                              i === idx ? { ...c, locationId: locId } : c
+                            ),
+                          },
+                        }));
+                      }}
+                      className="sm:col-span-3 bg-stone-900 border border-stone-700 rounded px-2 py-1 text-xs text-white"
+                    >
+                      {(Object.values(worldNodesMap) as WorldNode[]).map((n) => (
+                        <option key={n.id} value={n.id}>
+                          {n.name}
+                        </option>
+                      ))}
+                    </select>
+
+                    <input
+                      type="number"
+                      value={chg.stabilityDelta ?? 0}
+                      onChange={(e) => {
+                        const val = Number(e.target.value) || 0;
+                        setFormData((prev) => ({
+                          ...prev,
+                          worldImpact: {
+                            ...(prev.worldImpact || {}),
+                            worldChanges: (prev.worldImpact?.worldChanges || []).map((c, i) =>
+                              i === idx ? { ...c, stabilityDelta: val } : c
+                            ),
+                          },
+                        }));
+                      }}
+                      placeholder="Stab Δ"
+                      title="Stability Delta"
+                      className="sm:col-span-3 bg-stone-900 border border-stone-700 rounded px-2 py-1 text-xs font-mono text-emerald-300"
+                    />
+
+                    <input
+                      type="text"
+                      value={chg.summary}
+                      onChange={(e) => {
+                        const summary = e.target.value;
+                        setFormData((prev) => ({
+                          ...prev,
+                          worldImpact: {
+                            ...(prev.worldImpact || {}),
+                            worldChanges: (prev.worldImpact?.worldChanges || []).map((c, i) =>
+                              i === idx ? { ...c, summary } : c
+                            ),
+                          },
+                        }));
+                      }}
+                      placeholder="Summary text"
+                      className="sm:col-span-4 bg-stone-900 border border-stone-700 rounded px-2 py-1 text-xs text-stone-200"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          worldImpact: {
+                            ...(prev.worldImpact || {}),
+                            worldChanges: (prev.worldImpact?.worldChanges || []).filter(
+                              (_, i) => i !== idx
+                            ),
+                          },
+                        }))
+                      }
+                      className="sm:col-span-1 p-1 text-stone-500 hover:text-rose-400 justify-self-end cursor-pointer"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>

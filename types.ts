@@ -33,7 +33,8 @@ export interface CharacterStats extends Attributes {
 }
 
 export type ItemRarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
-export type ItemType = 'WEAPON' | 'ARMOR' | 'ACCESSORY' | 'CONSUMABLE' | 'RESOURCE' | 'QUEST' | 'LUXURY';
+export type ItemType = 'WEAPON' | 'ARMOR' | 'ACCESSORY' | 'CONSUMABLE' | 'RESOURCE' | 'QUEST' | 'LUXURY' | 'LORE';
+export type LoreFont = 'serif' | 'handwritten' | 'runic' | 'mono';
 export type EquipmentSlot = 'head' | 'amulet' | 'mainHand' | 'body' | 'offHand' | 'ring' | 'legs';
 export type DamageType = 'slashing' | 'piercing' | 'bludgeoning' | 'fire' | 'ice' | 'cold' | 'lightning' | 'poison' | 'force' | 'radiant' | 'necrotic' | 'psychic' | 'physical' | 'charm' | 'blood';
 
@@ -94,6 +95,9 @@ export interface ItemDefinition {
   spawnable?: boolean; // Whether item can spawn in NPC inventories (default true unless craftableOnly is true)
   craftableOnly?: boolean; // Whether item is only obtainable via crafting/alchemy (never spawns in NPC inventories)
   spawnChance?: number; // Optional override percentage (1-100) for NPC inventory spawning; otherwise derived from rarity
+  loreText?: string; // Long-form text or journal entry for LORE / notebook items
+  loreImage?: string; // Optional attached drawing, illustration, or photo URL/dataURL
+  loreFont?: LoreFont; // Typography style used when rendering the lore module
 }
 
 export interface InventoryItem {
@@ -154,7 +158,7 @@ export interface Ability {
 export interface AgentAction {
     id: string;
     name: string;
-    type: 'attack' | 'spell' | 'ability' | 'item' | 'wait' | 'equip';
+    type: 'attack' | 'spell' | 'ability' | 'item' | 'wait' | 'equip' | 'guard';
     damage: string;
     damageType: DamageType;
     description?: string;
@@ -179,7 +183,7 @@ export interface AgentAction {
 }
 
 export type AgentType = 'PLAYER' | 'NPC' | 'MONSTER' | 'CITY' | 'RESOURCE_NPC';
-export type AgentRole = 'NONE' | 'HERO' | 'MERCHANT' | 'GUARD' | 'VILLAGER' | 'LEADER' | 'BOSS' | 'BLIGHT' | 'ALCHEMIST' | 'FARM' | 'MINE' | 'TEMPLE' | 'TOWER';
+export type AgentRole = 'NONE' | 'HERO' | 'MERCHANT' | 'GUARD' | 'VILLAGER' | 'LEADER' | 'BOSS' | 'ALCHEMIST' | 'FARM' | 'MINE' | 'TEMPLE' | 'TOWER';
 
 export interface ResourceNpcConfig {
   yieldItems: string[];
@@ -212,13 +216,29 @@ export type MonsterCombatTactic =
   | 'EXECUTIONER'
   | 'TANK';
 
+export type MonsterTelegraphStyle = 'BALANCED' | 'HEAVY_HITTER' | 'WARDEN' | 'HEXER';
+
 export interface MonsterBehaviorProfile {
   aggression: MonsterAggression;
   combatTactic: MonsterCombatTactic;
   fleeThresholdPct: number; // 0 - 50% HP threshold for defensive/retreat behavior
   preferWeakestTarget?: boolean;
   preferSpellcasting?: boolean;
+  telegraphStyle?: MonsterTelegraphStyle;
+  guardThresholdPct?: number; // 0 - 60% HP threshold to telegraph Guard / Brace
   loreNotes?: string;
+}
+
+export type VariableValue = number | string | boolean;
+
+export interface NpcVariables {
+  relation: number; // -100 to 100 (Hostile -> Wary -> Neutral -> Friendly -> Devoted)
+  trust: number; // 0 to 100
+  fear: number; // 0 to 100
+  debt: number; // favors/gold owed
+  mood: string; // e.g. 'calm', 'friendly', 'suspicious', 'angry', 'afraid', 'hostile'
+  timesMet: number;
+  [key: string]: VariableValue;
 }
 
 export interface Agent {
@@ -250,6 +270,7 @@ export interface Agent {
   };
   resourceConfig?: ResourceNpcConfig;
   dialogues?: string[];
+  variables?: NpcVariables;
 }
 
 export type EnvironmentThemeId =
@@ -317,7 +338,6 @@ export interface WorldNode {
   presentAgentIds: string[];
   associatedAgentId?: string;
   stability: number;
-  blightLevel: number;
   controllingFaction: string;
   resources?: string[];
   producedItemTypes?: ItemType[];
@@ -332,20 +352,153 @@ export interface GameLogEntry {
   type: 'info' | 'system' | 'error' | 'combat' | 'magic' | 'loot';
 }
 
+export type StoryTreeBranch = 'REALM' | 'CROWN' | 'GUILD' | 'ARCANE';
+export type StoryNodeStatus = 'completed' | 'active' | 'available' | 'locked' | 'exclusive_locked';
+
+export type FactionStandingTier = 'Allied' | 'Friendly' | 'Neutral' | 'Wary' | 'Hostile';
+
+export interface FactionDefinition {
+  id: string;
+  name: string;
+  motto: string;
+  description: string;
+  accentColor: string;
+  leaderAgentId?: string;
+  homeLocationId?: string;
+  rivalFactionIds: string[];
+  startingStanding: number; // -100..100
+}
+
+export type RealmChronicleCategory = 'STORY' | 'QUEST' | 'FACTION' | 'WORLD' | 'COMBAT';
+
+export interface RealmChronicleEntry {
+  id: string;
+  turn: number;
+  timestamp: number;
+  category: RealmChronicleCategory;
+  title: string;
+  summary: string;
+  locationId?: string;
+  factionId?: string;
+  impactNotes?: string[];
+}
+
+export interface StoryWorldChange {
+    kind: 'LOCATION_MUTATION' | 'AGENT_DIALOGUE' | 'PLAYER_FACTION' | 'PLAYER_ITEM' | 'PLAYER_RESOURCE' | 'FACTION_STANDING';
+    locationId?: string;
+    stabilityDelta?: number;
+    controllingFaction?: string;
+    isUnderSiege?: boolean;
+    agentId?: string;
+    dialogues?: string[];
+    faction?: string;
+    factionId?: string;
+    standingDelta?: number;
+    itemId?: string;
+    quantity?: number;
+    goldDelta?: number;
+    xpDelta?: number;
+    summary: string;
+}
+
+export interface StoryTreeRequirement {
+    minLevel?: number;
+    minGold?: number;
+    reqItemId?: string;
+    reqStoryFlag?: string;
+}
+
+export interface StoryTreeNode {
+    id: string;
+    title: string;
+    subtitle: string;
+    branch: StoryTreeBranch;
+    tier: number; // Row in the focus tree (0..4)
+    col: number;  // Column position (0..2, supports decimals like 0.5 or 1.5 for centered nodes)
+    prerequisites: string[]; // ALL required unless prereqMode === 'ANY'
+    prereqMode?: 'ALL' | 'ANY';
+    mutuallyExclusiveWith?: string[];
+    locationId: string;
+    targetAgentId: string;
+    icon: string;
+    summary: string;
+    worldObjectiveHint: string;
+    requirements?: StoryTreeRequirement;
+    worldChanges: StoryWorldChange[];
+    storyFlagsGranted: string[];
+    eventTitle: string;
+    eventDescription: string;
+    eventDialogue: string[];
+    eventOptions: EventOption[];
+    /** Action injected onto the target NPC's regular encounter card while this focus is active */
+    worldNpcOption?: EventOption;
+}
+
+export interface StoryNodeHistoryEntry {
+    nodeId: string;
+    turn: number;
+    outcome: string;
+}
+
+export interface StoryTreeState {
+    activeNodeId: string | null;
+    completedNodeIds: string[];
+    lockedNodeIds: string[];
+    storyFlags: string[];
+    nodeHistory: StoryNodeHistoryEntry[];
+}
+
+export type ComparisonOp = '>=' | '<=' | '>' | '<' | '==' | '!=' | 'CONTAINS' | 'NOT_CONTAINS';
+
 export interface Condition {
-    type: 'AGENT_TYPE' | 'AGENT_ROLE' | 'HAS_FACTION' | 'MIN_POWER' | 'MAX_POWER' | 'MIN_LOCATION_BLIGHT' | 'MAX_LOCATION_BLIGHT' | 'MIN_LOCATION_STABILITY' | 'MAX_LOCATION_STABILITY' | 'HAS_ITEM' | 'HAS_QUEST' | 'IS_UNDER_SIEGE';
+    type:
+      | 'AGENT_TYPE'
+      | 'AGENT_ROLE'
+      | 'HAS_FACTION'
+      | 'MIN_POWER'
+      | 'MAX_POWER'
+      | 'MIN_LOCATION_STABILITY'
+      | 'MAX_LOCATION_STABILITY'
+      | 'HAS_ITEM'
+      | 'HAS_QUEST'
+      | 'IS_UNDER_SIEGE'
+      | 'HAS_STORY_FLAG'
+      | 'COMPLETED_STORY_NODE'
+      | 'ACTIVE_STORY_NODE'
+      | 'NPC_VAR'
+      | 'PLAYER_VAR'
+      | 'LOCATION_VAR'
+      | 'FACTION_STANDING'
+      | 'WORLD_VAR';
+    key?: string;
+    op?: ComparisonOp;
     value: any;
 }
 
-export type ActionTarget = 'PLAYER' | 'TARGET' | 'WORLD';
-export type ActionOp = 'ADD' | 'SUB' | 'SET' | 'PUSH' | 'REMOVE';
+export type ActionTarget = 'PLAYER' | 'TARGET' | 'WORLD' | 'FACTION' | 'STORY' | 'GAME' | 'AGENT';
+export type ActionOp = 'ADD' | 'SUB' | 'SET' | 'MUL' | 'TOGGLE' | 'PUSH' | 'REMOVE';
 export type SystemTrigger = 'TRADE' | 'COMBAT' | 'SIEGE' | 'DEFEND' | 'ALCHEMY' | 'MAP' | 'CLOSE' | 'JOIN_DEFENDERS' | 'JOIN_ATTACKERS';
 
 export interface ActionEffect {
     target: ActionTarget;
+    targetId?: string; // Optional specific Agent ID, Location ID, or Faction ID
     field: string; 
     op: ActionOp;
     value: any; 
+}
+
+export interface QuestPathShift {
+    questId: string;
+    targetStepId: string;
+    pathId?: string;
+    pathLabel?: string;
+    objectiveCompleted?: string;
+    logNote: string;
+    addQuestFlags?: string[];
+    completeQuest?: boolean;
+    endingTitle?: string;
+    endingSummary?: string;
+    worldImpactOverride?: QuestWorldImpact;
 }
 
 export interface ActionOutcome {
@@ -353,6 +506,11 @@ export interface ActionOutcome {
     effects?: ActionEffect[];
     trigger?: SystemTrigger;
     nextDialogues?: string[];
+    setStoryFlags?: string[];
+    completeStoryNodeId?: string;
+    activateStoryNodeId?: string;
+    worldChanges?: StoryWorldChange[];
+    questShift?: QuestPathShift;
 }
 
 export interface ActionDefinition {
@@ -371,11 +529,24 @@ export interface ActionDefinition {
   nextActionId?: string;
 }
 
+export type CardSwipeSlot = 'LEFT' | 'RIGHT' | 'UP' | 'DOWN';
+
+export interface EventOptionVariant {
+    id: string;
+    label: string;
+    conditions: Condition[];
+    priority?: number;
+    action: ActionDefinition;
+}
+
 export interface EventOption {
     id: string;
     label: string;
     action: ActionDefinition;
     reqCondition?: Condition[];
+    slot?: CardSwipeSlot;
+    priority?: number;
+    variants?: EventOptionVariant[];
 }
 
 export interface EventDefinition {
@@ -394,6 +565,9 @@ export interface GameEvent {
     locationId: string;
     description: string;
     options: EventOption[];
+    storyNodeId?: string;
+    storyNodeTitle?: string;
+    storyDialogue?: string[];
 }
 
 export interface FloatingText {
@@ -402,6 +576,24 @@ export interface FloatingText {
     color: string; // Tailwind class
     icon?: string;
     isCrit?: boolean;
+}
+
+export type CombatIntentCategory =
+  | 'ATTACK'
+  | 'HEAVY_ATTACK'
+  | 'SPELL'
+  | 'DEBUFF'
+  | 'DEFEND'
+  | 'HEAL';
+
+export interface EnemyPlannedIntent {
+  enemyId: string;
+  category: CombatIntentCategory;
+  label: string;
+  detail: string;
+  estimatedDamage?: number;
+  targetIds: string[];
+  action: AgentAction;
 }
 
 export interface CombatState {
@@ -423,6 +615,7 @@ export interface CombatState {
         targetIds: string[];
         type: 'harm' | 'help';
     };
+    plannedIntents?: Record<string, EnemyPlannedIntent>;
     floatingTexts: Record<string, FloatingText[]>; // Map AgentID -> Texts
     screenShake: boolean; // Trigger global shake
     
@@ -465,7 +658,6 @@ export type QuestConditionType =
   | 'MIN_LEVEL'
   | 'MIN_POWER'
   | 'MIN_LOCATION_STABILITY'
-  | 'MAX_LOCATION_BLIGHT'
   | 'HAS_ITEM'
   | 'HAS_FACTION'
   | 'PRESENT_AGENT_ID';
@@ -489,10 +681,12 @@ export interface QuestStepOption {
   id: string;
   label: string;
   nextStepIndex?: number | 'NEXT' | 'COMPLETE';
+  nextStepId?: string;
   isCheck?: boolean;
   checkAttribute?: Attribute;
   difficultyClass?: number;
-  failureNextStepIndex?: number | 'NEXT' | 'SAME';
+  failureNextStepIndex?: number | 'NEXT' | 'SAME' | 'COMPLETE';
+  failureNextStepId?: string;
   failureLog?: string;
   failureHpLoss?: number;
   combatEnemyId?: string;
@@ -501,6 +695,17 @@ export interface QuestStepOption {
   xpDelta?: number;
   rewardItemId?: string;
   resultLog?: string;
+  pathId?: string;
+  pathLabel?: string;
+  branchTag?: string;
+  setsQuestFlags?: string[];
+  reqQuestFlags?: string[];
+  reqNotQuestFlags?: string[];
+  worldImpactOverride?: QuestWorldImpact;
+  rewardBonusGold?: number;
+  rewardBonusXp?: number;
+  endingTitle?: string;
+  endingSummary?: string;
 }
 
 export interface QuestStepCard {
@@ -513,7 +718,30 @@ export interface QuestStepCard {
   targetName: string;
   icon: string;
   backgroundImage?: string;
+  pathId?: string;
+  pathLabel?: string;
+  locationId?: string;
   options: QuestStepOption[];
+}
+
+export interface QuestWorldCardOption {
+  id: string;
+  targetAgentId?: string;
+  targetAgentRole?: AgentRole;
+  targetFaction?: string;
+  activeOnStepIds?: string[];
+  reqQuestFlags?: string[];
+  reqNotQuestFlags?: string[];
+  hintText?: string;
+  option: EventOption;
+}
+
+export interface QuestWorldImpact {
+  worldChanges?: StoryWorldChange[];
+  factionDeltas?: Record<string, number>;
+  storyFlagsGranted?: string[];
+  chronicleTitle?: string;
+  chronicleSummary?: string;
 }
 
 export interface QuestDefinition {
@@ -523,16 +751,34 @@ export interface QuestDefinition {
   conditions: QuestCondition[];
   starterCard: QuestStarterCard;
   steps: QuestStepCard[];
+  worldCardOverrides?: QuestWorldCardOption[];
   rewards: {
     gold: number;
     xp: number;
     itemIds?: string[];
   };
+  worldImpact?: QuestWorldImpact;
+}
+
+export interface QuestBranchHistoryEntry {
+  turn: number;
+  source: string;
+  summary: string;
+  pathLabel?: string;
 }
 
 export interface ActiveQuestProgress {
   questId: string;
   currentStepIndex: number;
+  currentStepId?: string;
+  activePathId?: string;
+  activePathLabel?: string;
+  visitedStepIds?: string[];
+  completedObjectives?: string[];
+  questFlags?: string[];
+  branchHistory?: QuestBranchHistoryEntry[];
+  endingTitle?: string;
+  endingSummary?: string;
   startedAt: number;
   lastOutcomeLog?: string;
   isCompleted?: boolean;
@@ -546,6 +792,8 @@ export interface PlayerQuestState {
 }
 
 export interface SaveData {
+  version: 7;
+  profileId?: 'slot_1' | 'slot_2' | 'slot_3';
   agents: Record<string, Agent>;
   worldNodes: Record<string, WorldNode>;
   logs: GameLogEntry[];
@@ -554,7 +802,12 @@ export interface SaveData {
   gameSettings: GameSettings;
   turnCount: number;
   timestamp: number;
-  questState?: PlayerQuestState;
-  resourceNpcLastGatheredTurn?: Record<string, number>;
+  questState: PlayerQuestState;
+  storyTreeState: StoryTreeState;
+  factionStandings: Record<string, number>;
+  worldVariables?: Record<string, VariableValue>;
+  realmChronicle: RealmChronicleEntry[];
+  resourceNpcLastGatheredTurn: Record<string, number>;
+  hasSeenIntro?: boolean;
 }
 

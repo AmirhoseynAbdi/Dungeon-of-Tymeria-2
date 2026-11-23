@@ -78,7 +78,7 @@ export const PopupBiomeStage: React.FC<PopupBiomeStageProps> = ({
     <div
       data-testid={`popup-biome-stage-${stage.mode === 'custom' ? 'custom' : stage.templateId}`}
       data-background-mode={stage.mode}
-      className="fixed inset-0 z-0 pointer-events-none overflow-hidden select-none"
+      className="absolute inset-0 z-0 pointer-events-none overflow-hidden select-none"
       style={{
         background: `linear-gradient(180deg, ${stage.skyColor} 0%, ${stage.groundColor} 100%)`,
       }}

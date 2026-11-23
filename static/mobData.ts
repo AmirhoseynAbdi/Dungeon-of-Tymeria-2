@@ -197,7 +197,7 @@ export const MOB_TEMPLATES: Record<string, Agent> = {
     id: 'mob_specter',
     name: 'Restless Specter',
     type: 'MONSTER',
-    role: 'BLIGHT',
+    role: 'NONE',
     level: 3,
     icon: 'ghost.png',
     locationId: 'silverlake',
@@ -237,22 +237,22 @@ export const MOB_TEMPLATES: Record<string, Agent> = {
     knownAbilities: [],
     resistances: ['cold', 'necrotic'],
     weaknesses: ['radiant', 'fire'],
-    factions: ['BLIGHT'],
+    factions: ['UNDEAD'],
     relationships: [],
     questIds: []
   },
-  'mob_blight_crawler': {
-    id: 'mob_blight_crawler',
-    name: 'Blight Crawler',
+  'mob_cavern_crawler': {
+    id: 'mob_cavern_crawler',
+    name: 'Cavern Crawler',
     type: 'MONSTER',
-    role: 'BLIGHT',
+    role: 'NONE',
     level: 3,
     icon: 'crawler.png',
-    locationId: 'blight_gate',
+    locationId: 'obsidian_gate',
     gold: 18,
     power: 25,
     stats: {
-      name: 'Blight Crawler',
+      name: 'Cavern Crawler',
       class: 'Aberration',
       level: 3,
       hp: 26, maxHp: 26,
@@ -277,7 +277,7 @@ export const MOB_TEMPLATES: Record<string, Agent> = {
       fleeThresholdPct: 0,
       preferWeakestTarget: true,
       preferSpellcasting: false,
-      loreNotes: 'Chitinous horrors spawned near the Blight Gate that inject debilitating venom into their victims.'
+      loreNotes: 'Chitinous subterranean stalkers spawned near the Obsidian Gate that inject debilitating venom into their victims.'
     },
     equipment: {},
     activeBuffs: [],
@@ -285,7 +285,7 @@ export const MOB_TEMPLATES: Record<string, Agent> = {
     knownAbilities: ['venom_bite'],
     resistances: ['poison'],
     weaknesses: ['fire', 'radiant'],
-    factions: ['BLIGHT'],
+    factions: ['HORDE'],
     relationships: [],
     questIds: []
   }
@@ -300,7 +300,7 @@ export const MOB_SPAWN_TABLE: Record<string, string[]> = {
   'whispering_woods': ['mob_wolf', 'mob_goblin_scavenger'],
   'silverlake': ['mob_bandit_cutthroat', 'mob_specter'],
   'highpass': ['mob_orc_raider', 'mob_wolf'],
-  'blight_gate': ['mob_blight_crawler', 'mob_specter', 'mob_orc_raider'],
+  'obsidian_gate': ['mob_cavern_crawler', 'mob_specter', 'mob_orc_raider'],
   'ironhold': ['mob_goblin_scavenger'],
   'alerion': ['mob_bandit_cutthroat'],
   'eldoria': ['mob_wolf']

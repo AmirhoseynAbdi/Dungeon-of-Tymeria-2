@@ -117,9 +117,9 @@ export const INTRO_SLIDES: IntroSlide[] = [
     id: 'prologue',
     stepNumber: 1,
     eyebrow: 'Step 1 of 5 · Prologue at The Crossroads',
-    title: 'Darkness Stirs Beyond the Blight Gate',
+    title: 'War Drums Stir Beyond the Obsidian Gate',
     narrative:
-      'Corruption spreads outward from the Shadow Swamp toward Oakhaven, Millbrook, and Highhaven Crown City. As Valerius the Spellblade, you arrive at The Crossroads armed with steel, four arcane spells, three combat techniques, and herbal supplies.',
+      'Iron Horde raiders press outward from the northern passes toward Oakhaven, Millbrook, and Highhaven Crown City. As Valerius the Spellblade, you arrive at The Crossroads armed with steel, four arcane spells, three combat techniques, and herbal supplies.',
     spotlightTarget: 'stage',
     spotlightLabel: 'Live Realm Stage · The Crossroads',
     cardPlacement: 'center',

@@ -1,12 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { MapModal } from './components/MapModal';
-import { InventoryModal } from './components/InventoryModal';
+import { CharacterHubModal } from './components/CharacterHubModal';
 import { TradeModal } from './components/TradeModal';
-import { HeroModal } from './components/HeroModal';
 import { LevelUpModal } from './components/LevelUpModal';
 import { EventModal } from './components/EventModal';
 import { SettingsModal } from './components/SettingsModal';
-import { SpellBookModal } from './components/SpellBookModal';
 import { CombatModal } from './components/CombatModal';
 import { AlchemyModal } from './components/AlchemyModal';
 import { GameOverModal } from './components/GameOverModal';
@@ -16,11 +14,23 @@ import { IntroSequenceModal } from './components/IntroSequenceModal';
 import { TutorialsModal } from './components/TutorialsModal';
 import { VFXLayer } from './components/VFXLayer';
 import { GameLogViewer } from './components/GameLogViewer';
+import {
+  CharacterHubTab,
+  JournalHubTab,
+  isCharacterHubOpen,
+  isJournalHubOpen,
+  resolveCharacterHubTab,
+  resolveJournalHubTab,
+} from './services/hubNavigationService';
 import { D20Roller } from './components/D20Roller';
 import { MainMenu } from './components/MainMenu';
+import { AuthScreen } from './components/AuthScreen';
+import { CharacterCreator } from './components/CharacterCreator';
 import { LocationExplorer } from './components/LocationExplorer';
 import { EditorDashboard } from './components/editor/EditorDashboard';
 import { EntityManager } from './components/editor/EntityManager';
+import { StoryTreeEditor } from './components/editor/StoryTreeEditor';
+import { FactionEditor } from './components/editor/FactionEditor';
 import { AgentEditor } from './components/editor/AgentEditor';
 import { ItemEditor } from './components/editor/ItemEditor';
 import { SpellEditor } from './components/editor/SpellEditor';
@@ -32,14 +42,17 @@ import { EventEditor } from './components/editor/EventEditor';
 import { QuestEditor } from './components/editor/QuestEditor';
 import { BestiaryEditor } from './components/editor/BestiaryEditor';
 import { useGame } from './context/GameContext';
-import { SAVE_PROFILE_LABELS } from './services/storageService';
+import { useAuth } from './context/AuthContext';
+import { SAVE_PROFILE_LABELS, SaveProfileId } from './services/storageService';
 import { ActiveQuestProgress } from './types';
 import { X } from 'lucide-react';
 
-type ViewState = 'MENU' | 'GAME' | 'EDITOR';
+type ViewState = 'MENU' | 'CHARACTER_CREATOR' | 'GAME' | 'EDITOR';
 type EditorState =
   | 'DASHBOARD'
   | 'ENTITY_MANAGER'
+  | 'STORY_TREE_EDITOR'
+  | 'FACTION_EDITOR'
   | 'BESTIARY_EDITOR'
   | 'AGENT_EDITOR'
   | 'ITEM_EDITOR'
@@ -53,6 +66,7 @@ type EditorState =
 
 const App: React.FC = () => {
   const { state, actions } = useGame();
+  const { account, isGuest, isAuthReady } = useAuth();
   const [view, setView] = useState<ViewState>(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
@@ -60,15 +74,25 @@ const App: React.FC = () => {
     }
     return 'MENU';
   });
+  const [pendingNewProfileId, setPendingNewProfileId] = useState<SaveProfileId>('slot_1');
+  const [showAuthOverlay, setShowAuthOverlay] = useState(false);
   const [editorState, setEditorState] = useState<EditorState>('DASHBOARD');
   const [editorTargetId, setEditorTargetId] = useState<string | null>(null);
   const [showLog, setShowLog] = useState(false);
+  const [characterHubTab, setCharacterHubTab] = useState<CharacterHubTab>('stats');
+  const [journalHubTab, setJournalHubTab] = useState<JournalHubTab>('objectives');
 
   const {
     agents,
     worldNodes,
     quests,
     questState,
+    storyNodes,
+    storyTreeState,
+    factions,
+    factionStandings,
+    realmChronicle,
+    focusedMapLocationId,
     logs,
     isLoading,
     playerAgent,
@@ -92,6 +116,7 @@ const App: React.FC = () => {
     isCombatOpen,
     isAlchemyOpen,
     isQuestJournalOpen,
+    isChronicleOpen,
     isLevelUpOpen,
     isTutorialsOpen,
     isIntroOpen,
@@ -121,6 +146,8 @@ const App: React.FC = () => {
   const openCategoryEditor = (cat: string, targetId: string | null = null) => {
     setEditorTargetId(targetId);
     if (cat === 'manager') setEditorState('ENTITY_MANAGER');
+    else if (cat === 'storyTree') setEditorState('STORY_TREE_EDITOR');
+    else if (cat === 'factions') setEditorState('FACTION_EDITOR');
     else if (cat === 'bestiary') setEditorState('BESTIARY_EDITOR');
     else if (cat === 'quests') setEditorState('QUEST_EDITOR');
     else if (cat === 'agents') setEditorState('AGENT_EDITOR');
@@ -134,14 +161,36 @@ const App: React.FC = () => {
   };
 
   const renderContent = () => {
-    if (isLoading) {
+    if (isLoading || !isAuthReady) {
       return (
-        <div className="h-full bg-[#0b0d0e] flex items-center justify-center flex-col gap-3">
-          <div className="w-7 h-7 border-2 border-[#d9b664] border-t-transparent rounded-full animate-spin" />
-          <p className="text-stone-400 text-xs font-medium tracking-wide">
+        <div className="h-full bg-[#120f0c] flex items-center justify-center flex-col gap-3">
+          <div className="w-7 h-7 border-2 border-[#dfb563] border-t-transparent rounded-full animate-spin" />
+          <p className="text-[#b6a68d] text-xs font-medium tracking-wide">
             Preparing realm...
           </p>
         </div>
+      );
+    }
+
+    if (showAuthOverlay || (!account && !isGuest)) {
+      return (
+        <AuthScreen
+          onComplete={() => setShowAuthOverlay(false)}
+          onCancel={showAuthOverlay ? () => setShowAuthOverlay(false) : undefined}
+        />
+      );
+    }
+
+    if (view === 'CHARACTER_CREATOR') {
+      return (
+        <CharacterCreator
+          profileId={pendingNewProfileId}
+          onBack={() => setView('MENU')}
+          onConfirm={(draft) => {
+            actions.selectProfileAndStartNew(pendingNewProfileId, draft);
+            setView('GAME');
+          }}
+        />
       );
     }
 
@@ -151,6 +200,22 @@ const App: React.FC = () => {
           <EntityManager
             onBack={() => setEditorState('DASHBOARD')}
             onOpenEditor={(cat, targetId) => openCategoryEditor(cat, targetId || null)}
+          />
+        );
+      }
+      if (editorState === 'STORY_TREE_EDITOR') {
+        return (
+          <StoryTreeEditor
+            initialSelectedId={editorTargetId}
+            onBack={() => setEditorState('DASHBOARD')}
+          />
+        );
+      }
+      if (editorState === 'FACTION_EDITOR') {
+        return (
+          <FactionEditor
+            initialSelectedId={editorTargetId}
+            onBack={() => setEditorState('DASHBOARD')}
           />
         );
       }
@@ -247,8 +312,8 @@ const App: React.FC = () => {
           activeProfileId={state.activeProfileId}
           isModalOpen={isSettingsOpen || isTutorialsOpen}
           onStartNewProfile={(profileId) => {
-            actions.selectProfileAndStartNew(profileId);
-            setView('GAME');
+            setPendingNewProfileId(profileId);
+            setView('CHARACTER_CREATOR');
           }}
           onContinueProfile={(profileId) => {
             actions.selectProfileAndLoad(profileId);
@@ -257,6 +322,7 @@ const App: React.FC = () => {
           onDeleteProfile={(profileId) => {
             actions.deleteProfileSave(profileId);
           }}
+          onOpenAuth={() => setShowAuthOverlay(true)}
           onMods={() => {
             setEditorState('DASHBOARD');
             setView('EDITOR');
@@ -289,13 +355,55 @@ const App: React.FC = () => {
       ? questState.activeQuests[questState.activeTheaterQuestId] || null
       : null;
 
-    const activeQuestCount = (
-      Object.values(questState.activeQuests || {}) as ActiveQuestProgress[]
-    ).filter((p) => !p.isCompleted).length;
+    const activeQuestCount =
+      (Object.values(questState.activeQuests || {}) as ActiveQuestProgress[]).filter(
+        (p) => !p.isCompleted
+      ).length + (storyTreeState.activeNodeId ? 1 : 0);
+
+    const characterHubIsOpen = isCharacterHubOpen(uiState);
+    const resolvedCharacterTab = resolveCharacterHubTab(uiState, characterHubTab);
+    const journalHubIsOpen = isJournalHubOpen(uiState);
+    const resolvedJournalTab = resolveJournalHubTab(uiState, journalHubTab);
+
+    const openCharacterHub = (tab: CharacterHubTab) => {
+      setCharacterHubTab(tab);
+      actions.setUiState((prev) => ({
+        ...prev,
+        isHeroOpen: tab === 'stats',
+        isInventoryOpen: tab === 'inventory',
+        isSpellBookOpen: tab === 'magic',
+      }));
+    };
+
+    const closeCharacterHub = () => {
+      actions.setUiState((prev) => ({
+        ...prev,
+        isHeroOpen: false,
+        isInventoryOpen: false,
+        isSpellBookOpen: false,
+      }));
+    };
+
+    const openJournalHub = (tab: JournalHubTab) => {
+      setJournalHubTab(tab);
+      actions.setUiState((prev) => ({
+        ...prev,
+        isQuestJournalOpen: tab !== 'chronicle',
+        isChronicleOpen: tab === 'chronicle',
+      }));
+    };
+
+    const closeJournalHub = () => {
+      actions.setUiState((prev) => ({
+        ...prev,
+        isQuestJournalOpen: false,
+        isChronicleOpen: false,
+      }));
+    };
 
     return (
       <div
-        className="h-full flex flex-col relative overflow-hidden bg-[#0b0d0e]"
+        className="h-full flex flex-col relative overflow-hidden bg-[#120f0c]"
         data-ambient-theme={state.activeAmbientTheme}
         data-ambient-cue={state.activeAmbientCue}
         data-ambient-label={state.activeAmbientLabel}
@@ -315,20 +423,22 @@ const App: React.FC = () => {
               playerAgent={playerAgent}
               quests={quests}
               questState={questState}
+              storyTreeState={storyTreeState}
+              factionStandings={state.factionStandings}
+              worldVariables={state.worldVariables}
               activeQuestCount={activeQuestCount}
+              chronicleCount={realmChronicle.length}
               activeEncounterOutcome={state.activeEncounterOutcome}
               onDismissEncounterOutcome={actions.clearEncounterOutcome}
               isDiceRolling={Boolean(diceRollRequest)}
               isOverlayBlocked={
                 isMapOpen ||
-                isInventoryOpen ||
-                isHeroOpen ||
+                characterHubIsOpen ||
+                journalHubIsOpen ||
                 isSettingsOpen ||
-                isSpellBookOpen ||
                 isTradeOpen ||
                 isCombatOpen ||
                 isAlchemyOpen ||
-                isQuestJournalOpen ||
                 isLevelUpOpen ||
                 isTutorialsOpen ||
                 isIntroOpen ||
@@ -344,23 +454,19 @@ const App: React.FC = () => {
               onPassTurn={() => actions.handlePassTurn(false)}
               onCampRest={actions.handleCampRest}
               onOpenMap={() => actions.setUiState((prev) => ({ ...prev, isMapOpen: true }))}
-              onOpenHero={() => actions.setUiState((prev) => ({ ...prev, isHeroOpen: true }))}
+              onOpenHero={() => openCharacterHub('stats')}
               onOpenLevelUp={() => actions.setUiState((prev) => ({ ...prev, isLevelUpOpen: true }))}
-              onOpenInventory={() =>
-                actions.setUiState((prev) => ({ ...prev, isInventoryOpen: true }))
-              }
-              onOpenQuests={() =>
-                actions.setUiState((prev) => ({ ...prev, isQuestJournalOpen: true }))
-              }
-              onOpenSpells={() =>
-                actions.setUiState((prev) => ({ ...prev, isSpellBookOpen: true }))
-              }
+              onOpenInventory={() => openCharacterHub('inventory')}
+              onOpenQuests={() => openJournalHub('objectives')}
+              onOpenChronicle={() => openJournalHub('chronicle')}
+              onOpenSpells={() => openCharacterHub('magic')}
               onOpenTutorials={() =>
                 actions.setUiState((prev) => ({ ...prev, isTutorialsOpen: true }))
               }
               onOpenSettings={() =>
                 actions.setUiState((prev) => ({ ...prev, isSettingsOpen: true }))
               }
+              onToggleLog={() => setShowLog((prev) => !prev)}
               onReset={() => setView('MENU')}
               controlMode={gameSettings.controlMode}
               currentTurn={state.turnCount}
@@ -368,33 +474,18 @@ const App: React.FC = () => {
             />
           </div>
 
-          {/* Mobile Compact Log Toggle (avoids colliding with full-width bottom encounter card) */}
-          <button
-            type="button"
-            data-spotlight-id="chronicle-log"
-            onClick={() => setShowLog(!showLog)}
-            title="Toggle Chronicle Log"
-            aria-label="Toggle Chronicle Log"
-            className="sm:hidden fixed top-[84px] right-2.5 z-30 flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-white/10 bg-[#111316]/88 hover:border-white/20 text-[11px] font-medium text-stone-300 shadow-lg cursor-pointer transition-colors"
-          >
-            <span>Log</span>
-            <span className="font-mono text-[10px] text-stone-500 tabular-nums">
-              {logs.length}
-            </span>
-          </button>
-
           {/* Desktop Bottom-Right Minimalist Chronicle Log Dock */}
           <button
             type="button"
             data-spotlight-id="chronicle-log"
             onClick={() => setShowLog(!showLog)}
-            title="Toggle Chronicle Log"
-            aria-label="Toggle Chronicle Log"
-            className="hidden sm:flex text-left fixed bottom-4 right-4 z-40 w-56 h-24 rounded-xl border border-white/10 bg-[#111316]/88 hover:border-white/20 p-2.5 shadow-lg cursor-pointer overflow-hidden flex-col transition-colors"
+            title="Toggle Activity Log"
+            aria-label="Toggle Activity Log"
+            className="hidden sm:flex text-left fixed bottom-4 right-4 z-40 w-56 h-24 rounded-xl border border-[#e8ce9e]/16 bg-[#1b1612]/90 hover:border-[#dfb563]/40 p-2.5 shadow-lg cursor-pointer overflow-hidden flex-col transition-colors backdrop-blur-md"
           >
-            <div className="flex items-center justify-between text-[10px] font-medium text-stone-400 border-b border-white/10 pb-1 mb-1">
-              <span>Log</span>
-              <span className="font-mono text-[9px] text-stone-500 tabular-nums">
+            <div className="flex items-center justify-between text-[10px] font-medium text-[#b6a68d] border-b border-[#e8ce9e]/12 pb-1 mb-1">
+              <span>Activity Log</span>
+              <span className="font-mono text-[9px] text-[#9d8e77] tabular-nums">
                 {logs.length}
               </span>
             </div>
@@ -402,9 +493,9 @@ const App: React.FC = () => {
               {logs.slice(0, 3).map((entry, idx) => (
                 <p
                   key={entry.id || idx}
-                  className="text-[11px] leading-tight text-stone-300 truncate"
+                  className="text-[11px] leading-tight text-[#ddd0b8] truncate"
                 >
-                  <span className="font-mono text-stone-500 mr-1">{entry.turn}·</span>
+                  <span className="font-mono text-[#9d8e77] mr-1">{entry.turn}·</span>
                   {entry.message}
                 </p>
               ))}
@@ -412,16 +503,16 @@ const App: React.FC = () => {
           </button>
 
           {showLog && (
-            <div className="fixed top-[118px] sm:top-auto sm:bottom-32 left-3 right-3 sm:left-auto sm:right-4 sm:w-96 h-60 bg-[#111316] border border-white/15 rounded-xl shadow-2xl z-50 flex flex-col overflow-hidden">
-              <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-white/10 bg-[#16191d]">
-                <span className="text-xs font-semibold text-stone-200">
-                  Chronicle Log
+            <div className="fixed top-[72px] sm:top-auto sm:bottom-32 left-3 right-3 sm:left-auto sm:right-4 sm:w-96 h-60 bg-[#1b1612] border border-[#e8ce9e]/20 rounded-xl shadow-2xl z-50 flex flex-col overflow-hidden">
+              <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[#e8ce9e]/14 bg-[#241d17]">
+                <span className="text-xs font-semibold text-[#f4ead5]">
+                  Activity Log
                 </span>
                 <button
                   type="button"
                   onClick={() => setShowLog(false)}
-                  aria-label="Close Chronicle Log"
-                  className="text-stone-400 hover:text-white p-1 rounded-md hover:bg-white/5 transition-colors"
+                  aria-label="Close Activity Log"
+                  className="text-[#b6a68d] hover:text-[#f4ead5] p-1 rounded-md hover:bg-white/5 transition-colors cursor-pointer"
                 >
                   <X size={14} />
                 </button>
@@ -442,50 +533,66 @@ const App: React.FC = () => {
         />
 
         <QuestJournalModal
-          isOpen={isQuestJournalOpen}
-          onClose={() => actions.setUiState((prev) => ({ ...prev, isQuestJournalOpen: false }))}
+          isOpen={journalHubIsOpen}
+          activeTab={resolvedJournalTab}
+          onTabChange={(tab) => openJournalHub(tab)}
+          onClose={closeJournalHub}
           quests={quests}
           questState={questState}
+          storyNodes={storyNodes}
+          storyTreeState={storyTreeState}
+          worldNodes={worldNodes}
           playerAgent={playerAgent}
           currentLocation={currentLocation}
           agentsMap={agents}
+          factions={factions}
+          factionStandings={factionStandings}
+          realmChronicle={realmChronicle}
+          turnCount={state.turnCount}
           onResumeQuest={actions.openQuestTheater}
           onAcceptQuest={(questId) => {
-            actions.setUiState((prev) => ({ ...prev, isQuestJournalOpen: false }));
+            closeJournalHub();
             actions.acceptQuest(questId);
           }}
+          onChooseStoryNode={actions.chooseStoryNode}
+          onOpenLocationOnMap={actions.openMapAtLocation}
         />
 
         <MapModal
           isOpen={isMapOpen}
-          onClose={() => actions.setUiState((prev) => ({ ...prev, isMapOpen: false }))}
-          nodes={worldNodes}
-          playerAgent={playerAgent}
-          onTravel={(nodeId) => {
-            actions.handleTravel(nodeId);
+          onClose={() => {
+            actions.clearFocusedMapLocation();
             actions.setUiState((prev) => ({ ...prev, isMapOpen: false }));
           }}
+          nodes={worldNodes}
+          playerAgent={playerAgent}
+          storyNodes={storyNodes}
+          storyTreeState={storyTreeState}
+          initialFocusedLocationId={focusedMapLocationId}
+          onTravel={(nodeId) => {
+            actions.handleTravel(nodeId);
+            actions.clearFocusedMapLocation();
+            actions.setUiState((prev) => ({ ...prev, isMapOpen: false }));
+          }}
+          onChooseStoryNode={actions.chooseStoryNode}
         />
+
         {playerAgent && (
-          <InventoryModal
-            isOpen={isInventoryOpen}
-            onClose={() => actions.setUiState((prev) => ({ ...prev, isInventoryOpen: false }))}
+          <CharacterHubModal
+            isOpen={characterHubIsOpen}
+            activeTab={resolvedCharacterTab}
+            onTabChange={(tab) => openCharacterHub(tab)}
+            onClose={closeCharacterHub}
             agent={playerAgent}
             onEquip={actions.handleEquipItem}
             onUnequip={actions.handleUnequipItem}
             onUse={actions.handleUseItem}
-          />
-        )}
-        {playerAgent && (
-          <HeroModal
-            isOpen={isHeroOpen}
-            onClose={() => actions.setUiState((prev) => ({ ...prev, isHeroOpen: false }))}
-            agent={playerAgent}
-            onUnequip={actions.handleUnequipItem}
             onUpgradeStat={actions.handleUpgradeStat}
             onQuickEquipBest={actions.handleQuickEquipBest}
+            onCastSpell={actions.handleCastSpell}
           />
         )}
+
         {playerAgent && (
           <LevelUpModal
             isOpen={isLevelUpOpen}
@@ -494,19 +601,12 @@ const App: React.FC = () => {
             onClose={() => actions.setUiState((prev) => ({ ...prev, isLevelUpOpen: false }))}
           />
         )}
-        {playerAgent && (
-          <SpellBookModal
-            isOpen={isSpellBookOpen}
-            onClose={() => actions.setUiState((prev) => ({ ...prev, isSpellBookOpen: false }))}
-            agent={playerAgent}
-            onCast={actions.handleCastSpell}
-          />
-        )}
 
         <EventModal
           event={activeEvent}
           agents={agents}
           nodes={worldNodes}
+          playerAgent={playerAgent}
           onAction={actions.handleEventAction}
           mode={gameSettings.controlMode}
         />
@@ -603,8 +703,8 @@ const App: React.FC = () => {
   };
 
   return (
-    <div className="w-screen h-screen bg-black flex items-center justify-center overflow-hidden select-none">
-      <div className="w-full h-full max-w-[1920px] bg-stone-950 shadow-2xl overflow-hidden flex flex-col relative">
+    <div className="w-screen h-screen bg-[#0c0a08] flex items-center justify-center overflow-hidden select-none">
+      <div className="w-full h-full max-w-[1920px] bg-[#120f0c] shadow-2xl overflow-hidden flex flex-col relative">
         {renderContent()}
         <SettingsModal
           isOpen={isSettingsOpen}

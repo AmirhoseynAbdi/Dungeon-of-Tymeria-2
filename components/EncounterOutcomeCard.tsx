@@ -11,6 +11,8 @@ import {
   Package,
   Dices,
   Activity,
+  HeartHandshake,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { WorldNode } from '../types';
 import { EncounterOutcomeReport, EncounterGainEntry } from '../services/encounterOutcomeService';
@@ -64,32 +66,43 @@ export const EncounterOutcomeCard: React.FC<EncounterOutcomeCardProps> = ({
       );
     }
     if (gain.kind === 'gold') {
-      return <Coins size={16} className="text-[#d9b664] shrink-0" />;
+      return <Coins size={16} className="text-[#dfb563] shrink-0" />;
     }
     if (gain.kind === 'hp') {
       return (
         <Heart
           size={16}
-          className={gain.isPositive ? 'text-emerald-400 shrink-0' : 'text-rose-400 shrink-0'}
+          className={gain.isPositive ? 'text-[#59a976] shrink-0' : 'text-[#cf564e] shrink-0'}
         />
       );
     }
     if (gain.kind === 'stamina') {
-      return <Activity size={16} className="text-amber-400 shrink-0" />;
+      return <Activity size={16} className="text-[#dfb563] shrink-0" />;
     }
     if (gain.kind === 'xp' || gain.kind === 'level') {
-      return <Sparkles size={16} className="text-amber-300 shrink-0" />;
+      return <Sparkles size={16} className="text-[#ecc981] shrink-0" />;
     }
     if (gain.kind === 'stat' || gain.kind === 'mana') {
-      return <TrendingUp size={16} className="text-sky-300 shrink-0" />;
+      return <TrendingUp size={16} className="text-[#6c9be8] shrink-0" />;
     }
-    return <Package size={16} className="text-stone-300 shrink-0" />;
+    if (gain.kind === 'relation') {
+      return (
+        <HeartHandshake
+          size={16}
+          className={gain.isPositive ? 'text-[#59a976] shrink-0' : 'text-[#cf564e] shrink-0'}
+        />
+      );
+    }
+    if (gain.kind === 'variable') {
+      return <SlidersHorizontal size={16} className="text-[#dfb563] shrink-0" />;
+    }
+    return <Package size={16} className="text-[#b6a68d] shrink-0" />;
   };
 
   return (
     <div
       data-testid="encounter-outcome-card"
-      className="relative w-full h-full overflow-hidden select-none flex items-center justify-center bg-[#0b0d0e] px-4 py-16"
+      className="relative w-full h-full overflow-hidden select-none flex items-center justify-center bg-[#120f0c] px-4 py-16"
     >
       {/* Ambient Stage Backdrop */}
       <PopupBiomeStage
@@ -100,19 +113,19 @@ export const EncounterOutcomeCard: React.FC<EncounterOutcomeCardProps> = ({
         dragX={zeroX}
         dragY={zeroY}
       />
-      <div className="absolute inset-0 bg-black/55 backdrop-blur-[2px] pointer-events-none z-10" />
+      <div className="absolute inset-0 bg-[#0c0a08]/60 backdrop-blur-[2px] pointer-events-none z-10" />
 
       {/* Center Outcome & Gains Panel */}
       <MotionDiv
-        initial={{ opacity: 0, y: 26, scale: 0.94 }}
+        initial={{ opacity: 0, y: 20, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: -20, scale: 0.96 }}
-        transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
-        className="relative z-30 w-full max-w-md rounded-2xl border border-white/15 bg-[#111316]/95 p-5 sm:p-6 shadow-2xl flex flex-col gap-4"
+        exit={{ opacity: 0, y: -16, scale: 0.97 }}
+        transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+        className="relative z-30 w-full max-w-md rounded-2xl border border-[#e8ce9e]/20 bg-[#1b1612]/96 p-5 sm:p-6 shadow-2xl flex flex-col gap-4"
       >
         {/* Top Row: Subject Portrait + Action Taken */}
-        <div className="flex items-center gap-3.5 pb-3.5 border-b border-white/10">
-          <div className="w-14 h-14 rounded-xl overflow-hidden border border-white/15 bg-[#16191e] shrink-0">
+        <div className="flex items-center gap-3.5 pb-3.5 border-b border-[#e8ce9e]/14">
+          <div className="w-14 h-14 rounded-xl overflow-hidden border border-[#e8ce9e]/20 bg-[#241d17] shrink-0">
             <img
               src={avatarUrl}
               alt={report.agentName}
@@ -120,15 +133,15 @@ export const EncounterOutcomeCard: React.FC<EncounterOutcomeCardProps> = ({
             />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#d9b664]">
+            <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#dfb563]">
               {report.success ? (
-                <CheckCircle2 size={13} className="text-emerald-400 shrink-0" />
+                <CheckCircle2 size={13} className="text-[#59a976] shrink-0" />
               ) : (
-                <AlertCircle size={13} className="text-rose-400 shrink-0" />
+                <AlertCircle size={13} className="text-[#cf564e] shrink-0" />
               )}
-              <span className="truncate">Action: {report.actionLabel}</span>
+              <span className="truncate">{report.actionLabel}</span>
             </div>
-            <h3 className="font-serif font-semibold text-base sm:text-lg text-[#f3efe7] truncate mt-0.5">
+            <h3 className="font-serif font-semibold text-base sm:text-lg text-[#f4ead5] truncate mt-0.5">
               {report.agentName}
             </h3>
           </div>
@@ -136,22 +149,22 @@ export const EncounterOutcomeCard: React.FC<EncounterOutcomeCardProps> = ({
 
         {/* Optional Dice Roll Breakdown */}
         {report.rollSummary && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#16191e] border border-[#d9b664]/30 text-xs font-mono tabular-nums text-stone-200">
-            <Dices size={15} className="text-[#d9b664] shrink-0" />
+          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#241d17] border border-[#dfb563]/35 text-xs font-mono tabular-nums text-[#f4ead5]">
+            <Dices size={15} className="text-[#dfb563] shrink-0" />
             <span>{report.rollSummary}</span>
           </div>
         )}
 
-        {/* What Happened After the Action */}
+        {/* Outcome Narrative */}
         <div className="space-y-1.5">
-          <div className="text-[10px] font-mono uppercase tracking-widest text-stone-400">
-            What Happened
+          <div className="text-[10px] font-mono uppercase tracking-widest text-[#9d8e77]">
+            Outcome
           </div>
-          <div className="rounded-xl bg-[#16191e]/90 border border-white/8 p-3.5 space-y-1.5">
+          <div className="rounded-xl bg-[#241d17]/90 border border-[#e8ce9e]/12 p-3.5 space-y-1.5">
             {report.narrativeMessages.map((msg, idx) => (
               <p
                 key={idx}
-                className="font-serif text-xs sm:text-sm text-stone-100 leading-relaxed"
+                className="font-serif text-xs sm:text-sm text-[#f4ead5] leading-relaxed"
               >
                 {msg}
               </p>
@@ -159,29 +172,29 @@ export const EncounterOutcomeCard: React.FC<EncounterOutcomeCardProps> = ({
           </div>
         </div>
 
-        {/* What the Player Gained / Lost */}
+        {/* Gains & Changes */}
         <div className="space-y-2">
-          <div className="text-[10px] font-mono uppercase tracking-widest text-stone-400">
-            What You Gained &amp; Changes
+          <div className="text-[10px] font-mono uppercase tracking-widest text-[#9d8e77]">
+            Gains &amp; Effects
           </div>
           {report.gains.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {report.gains.map((gain) => (
                 <MotionDiv
                   key={gain.id}
-                  initial={{ opacity: 0, scale: 0.92 }}
+                  initial={{ opacity: 0, scale: 0.94 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: 0.3, delay: 0.08 }}
+                  transition={{ duration: 0.24, delay: 0.05 }}
                   className={`flex items-center gap-2.5 px-3 py-2 rounded-xl border font-mono text-xs tabular-nums ${
                     gain.isPositive
-                      ? 'bg-emerald-950/30 border-emerald-500/35 text-emerald-200'
-                      : 'bg-rose-950/30 border-rose-500/35 text-rose-200'
+                      ? 'bg-[#17231b] border-[#59a976]/35 text-[#a5dcba]'
+                      : 'bg-[#261515] border-[#cf564e]/40 text-[#f4c0bc]'
                   }`}
                 >
                   {renderGainIcon(gain)}
                   <div className="min-w-0 flex-1">
                     <div className="font-bold truncate">{gain.amountText}</div>
-                    <div className="text-[10px] text-stone-400 truncate font-sans">
+                    <div className="text-[10px] text-[#b6a68d] truncate font-sans">
                       {gain.label}
                     </div>
                   </div>
@@ -189,7 +202,7 @@ export const EncounterOutcomeCard: React.FC<EncounterOutcomeCardProps> = ({
               ))}
             </div>
           ) : (
-            <div className="px-3.5 py-2.5 rounded-xl bg-[#16191e]/60 border border-white/8 text-xs text-stone-400">
+            <div className="px-3.5 py-2.5 rounded-xl bg-[#241d17]/60 border border-[#e8ce9e]/10 text-xs text-[#b6a68d]">
               No items, gold, or stats changed from this action.
             </div>
           )}
@@ -197,14 +210,14 @@ export const EncounterOutcomeCard: React.FC<EncounterOutcomeCardProps> = ({
 
         {/* Player-Paced Continue Button */}
         <div className="pt-1 flex items-center justify-between gap-3">
-          <span className="text-[11px] font-mono text-stone-500 hidden sm:inline">
-            Press Space or Enter when ready
+          <span className="text-[11px] font-mono text-[#9d8e77] hidden sm:inline">
+            Space or Enter to continue
           </span>
           <button
             type="button"
             data-testid="next-encounter-btn"
             onClick={onContinue}
-            className="w-full sm:w-auto sm:ml-auto flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#d9b664] hover:bg-[#e5c77e] text-[#0b0d0e] font-semibold text-xs sm:text-sm transition-colors cursor-pointer active:scale-95"
+            className="w-full sm:w-auto sm:ml-auto flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-xs sm:text-sm transition-colors cursor-pointer active:scale-95 whitespace-nowrap"
           >
             <span>{hasMoreEncounters ? 'Next Encounter' : 'Finish Location'}</span>
             <ArrowRight size={15} />

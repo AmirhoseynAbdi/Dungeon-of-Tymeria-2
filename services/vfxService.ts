@@ -378,7 +378,7 @@ export const VFX_PROFILES: Record<NonNullable<VFXType>, VFXProfile> = {
   },
   necrotic: {
     vfx: 'necrotic',
-    label: 'Abyssal Blight Decay',
+    label: 'Abyssal Shadow Decay',
     school: 'SHADOW',
     primaryColor: '#a3e635',
     secondaryColor: '#581c87',

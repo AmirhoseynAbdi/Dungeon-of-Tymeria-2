@@ -1,10 +1,11 @@
 import React from 'react';
-import { Agent, WorldNode, GameSettings } from '../../types';
+import { Agent, WorldNode, GameSettings, RealmChronicleEntry } from '../../types';
 import { spawnService } from '../../services/spawnService';
 import { spellService } from '../../services/spellService';
 import { mapService } from '../../services/mapService';
 import { audioService } from '../../services/audioService';
 import { hapticService } from '../../services/hapticService';
+import { simulateWorldTurnTick } from '../../services/realmService';
 
 interface TurnLogicProps {
     agents: Record<string, Agent>;
@@ -16,17 +17,18 @@ interface TurnLogicProps {
     advanceTurn: () => number;
     setActiveEvent: (event: any) => void;
     addLog: (msg: string, type?: any) => void;
+    onWorldChronicleEntries?: (entries: RealmChronicleEntry[]) => void;
     autoSave: (agents: any, nodes: any, nextQuestState?: any, nextTurnCount?: number) => void;
 }
 
 export const useTurnLogic = ({
     agents, worldNodes, playerAgentId, gameSettings,
-    setAgents, setWorldNodes, advanceTurn, addLog, autoSave
+    setAgents, setWorldNodes, advanceTurn, addLog, onWorldChronicleEntries, autoSave
 }: TurnLogicProps) => {
 
     const processTurnLogic = (currentAgents: Record<string, Agent>, currentNodes: Record<string, WorldNode>) => {
         const nextAgents = { ...currentAgents };
-        const nextNodes = { ...currentNodes };
+        let nextNodes = { ...currentNodes };
         const turnLogs: string[] = [];
 
         // All NPCs stay stationary in their assigned cities/locations.
@@ -47,6 +49,17 @@ export const useTurnLogic = ({
         }
 
         const nextTurnCount = advanceTurn();
+
+        // Living world tick (every 3 turns: frontier raid pressure & peaceful city recovery)
+        const worldSim = simulateWorldTurnTick(nextNodes, nextTurnCount);
+        nextNodes = worldSim.worldNodes;
+        if (worldSim.logs.length > 0) {
+            turnLogs.push(...worldSim.logs);
+        }
+        if (worldSim.chronicleEntries.length > 0) {
+            onWorldChronicleEntries?.(worldSim.chronicleEntries);
+        }
+
         return { nextAgents, nextNodes, turnLogs, nextTurnCount };
     };
 

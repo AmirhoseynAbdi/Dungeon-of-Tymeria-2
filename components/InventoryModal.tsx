@@ -4,6 +4,9 @@ import { ITEM_DEFINITIONS } from '../static/itemData';
 import { assetService } from '../services/assetService';
 import { audioService } from '../services/audioService';
 import { economyService } from '../services/economyService';
+import { modService } from '../services/modService';
+import { LoreModal } from './LoreModal';
+import { BookOpen } from 'lucide-react';
 
 interface InventoryModalProps {
   isOpen: boolean;
@@ -14,14 +17,14 @@ interface InventoryModalProps {
   onUse?: (itemId: string) => void;
 }
 
-type InventoryTab = 'ALL' | 'GEAR' | 'CONSUMABLES' | 'MATERIALS';
+type InventoryTab = 'ALL' | 'GEAR' | 'CONSUMABLES' | 'LORE' | 'MATERIALS';
 
 interface SelectedInventoryEntry {
   itemId: string;
   isEquipped: boolean;
   slot?: EquipmentSlot;
   quantity: number;
-  category: 'gear' | 'consumables' | 'materials';
+  category: 'gear' | 'consumables' | 'lore' | 'materials';
 }
 
 const RARITY_COLOR: Record<string, string> = {
@@ -31,6 +34,11 @@ const RARITY_COLOR: Record<string, string> = {
   epic: 'text-violet-300',
   legendary: 'text-[#d9b664]',
 };
+
+function isLoreItemDef(def?: ItemDefinition | null): boolean {
+  if (!def) return false;
+  return def.type === 'LORE' || Boolean(def.loreText) || Boolean(def.loreImage);
+}
 
 function getItemStatLines(def: ItemDefinition): string[] {
   const lines: string[] = [];
@@ -61,6 +69,9 @@ function getItemStatLines(def: ItemDefinition): string[] {
   if (def.teachesSpellId) {
     lines.push('Teaches new spell on use');
   }
+  if (isLoreItemDef(def)) {
+    lines.push('Click or tap to open & read');
+  }
   return lines;
 }
 
@@ -74,26 +85,36 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<InventoryTab>('ALL');
   const [selected, setSelected] = useState<SelectedInventoryEntry | null>(null);
+  const [activeLoreItem, setActiveLoreItem] = useState<ItemDefinition | null>(null);
+
+  const itemsCatalog = useMemo(() => {
+    return modService.getMergedItems();
+  }, [agent, isOpen]);
 
   const displayItems = useMemo(() => {
-    return economyService.categorizeInventory(agent);
-  }, [agent]);
+    return economyService.categorizeInventory(agent, itemsCatalog);
+  }, [agent, itemsCatalog]);
 
   useEffect(() => {
     if (!isOpen) {
       setSelected(null);
+      setActiveLoreItem(null);
       return;
     }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         audioService.playUiSound('click');
-        onClose();
+        if (activeLoreItem) {
+          setActiveLoreItem(null);
+        } else {
+          onClose();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, activeLoreItem]);
 
   useEffect(() => {
     if (!selected) return;
@@ -107,13 +128,15 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
 
   if (!isOpen) return null;
 
-  const selectedDef = selected ? ITEM_DEFINITIONS[selected.itemId] : null;
+  const selectedDef = selected
+    ? itemsCatalog[selected.itemId] || ITEM_DEFINITIONS[selected.itemId]
+    : null;
   const selectedStatLines = selectedDef ? getItemStatLines(selectedDef) : [];
 
   const renderGridSection = (
     title: string,
     items: any[],
-    category: 'gear' | 'consumables' | 'materials',
+    category: 'gear' | 'consumables' | 'lore' | 'materials',
     emptyText: string
   ) => (
     <div className="mb-5 last:mb-0">
@@ -122,12 +145,13 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
       </h3>
       <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 gap-2.5">
         {items.map((item, idx) => {
-          const def = ITEM_DEFINITIONS[item.itemId];
+          const def = itemsCatalog[item.itemId] || ITEM_DEFINITIONS[item.itemId];
           if (!def) return null;
           const isSelected =
             selected?.itemId === item.itemId &&
             Boolean(selected?.isEquipped) === Boolean(item.isEquipped) &&
             selected?.slot === item.slot;
+          const isLore = isLoreItemDef(def);
 
           return (
             <button
@@ -143,13 +167,18 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                   quantity: item.quantity || 1,
                   category,
                 });
+                if (isLore) {
+                  setActiveLoreItem(def);
+                }
               }}
               className={`flex flex-col items-center border rounded-xl p-2 relative aspect-square justify-center transition-colors cursor-pointer ${
                 isSelected
                   ? 'bg-[#1a1e24] border-[#d9b664] ring-1 ring-[#d9b664]/45'
                   : item.isEquipped
                     ? 'bg-[#16191e] border-[#d9b664]/50 hover:border-[#d9b664]'
-                    : 'bg-[#111316] border-white/8 hover:border-white/25 hover:bg-[#16191e]'
+                    : isLore
+                      ? 'bg-[#171410] border-[#d9b664]/35 hover:border-[#d9b664] hover:bg-[#1f1a14]'
+                      : 'bg-[#111316] border-white/8 hover:border-white/25 hover:bg-[#16191e]'
               }`}
             >
               <div className="relative">
@@ -168,10 +197,15 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                     Eqp
                   </span>
                 )}
+                {!item.isEquipped && isLore && (
+                  <span className="absolute -top-1.5 -right-2 text-[8px] font-semibold bg-[#d9b664]/20 text-[#d9b664] border border-[#d9b664]/40 px-1.5 py-0.5 rounded uppercase">
+                    Read
+                  </span>
+                )}
               </div>
               <span
                 className={`text-[10px] font-medium truncate w-full text-center mt-1 ${
-                  item.isEquipped ? 'text-[#d9b664]' : 'text-stone-300'
+                  item.isEquipped || isLore ? 'text-[#d9b664]' : 'text-stone-300'
                 }`}
               >
                 {def.name}
@@ -188,6 +222,12 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
     </div>
   );
 
+  const totalCount =
+    displayItems.gear.length +
+    displayItems.consumables.length +
+    displayItems.lore.length +
+    displayItems.materials.length;
+
   return (
     <div
       data-testid="inventory-modal"
@@ -201,7 +241,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
               Inventory
             </h2>
             <p className="text-[11px] text-stone-400">
-              Select an item to inspect stats before equipping or using
+              Select an item to inspect stats or tap a notebook to read lore entries
             </p>
           </div>
           <button
@@ -218,9 +258,10 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
         <div className="px-4 py-2 border-b border-white/10 bg-[#111316] flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
           {(
             [
-              { id: 'ALL', label: `All (${displayItems.gear.length + displayItems.consumables.length + displayItems.materials.length})` },
+              { id: 'ALL', label: `All (${totalCount})` },
               { id: 'GEAR', label: `Equipment (${displayItems.gear.length})` },
               { id: 'CONSUMABLES', label: `Consumables (${displayItems.consumables.length})` },
+              { id: 'LORE', label: `Lore & Notes (${displayItems.lore.length})` },
               { id: 'MATERIALS', label: `Materials & Quest (${displayItems.materials.length})` },
             ] as { id: InventoryTab; label: string }[]
           ).map((tab) => (
@@ -245,6 +286,15 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
 
         {/* Main Item Grid */}
         <div className="p-4 sm:p-5 overflow-y-auto no-scrollbar flex-1 bg-[#0b0d0e]">
+          {(activeTab === 'ALL' || activeTab === 'LORE') &&
+            (activeTab === 'LORE' || displayItems.lore.length > 0) &&
+            renderGridSection(
+              'Lore & Notebooks',
+              displayItems.lore,
+              'lore',
+              'No lore entries or notebooks carried.'
+            )}
+
           {(activeTab === 'ALL' || activeTab === 'GEAR') &&
             renderGridSection('Equipment', displayItems.gear, 'gear', 'No equipment carried.')}
 
@@ -307,6 +357,20 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
               </div>
 
               <div className="flex items-center gap-2 shrink-0 justify-end">
+                {isLoreItemDef(selectedDef) && (
+                  <button
+                    type="button"
+                    data-testid="inventory-read-lore-btn"
+                    onClick={() => {
+                      audioService.playUiSound('click');
+                      setActiveLoreItem(selectedDef);
+                    }}
+                    className="px-4 py-2 rounded-lg text-xs font-semibold uppercase tracking-wider bg-[#d9b664] hover:bg-[#e5c67a] text-[#0b0d0e] transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5"
+                  >
+                    <BookOpen size={14} /> Open & Read
+                  </button>
+                )}
+
                 {selected.category === 'gear' && (
                   <button
                     type="button"
@@ -339,7 +403,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                   </button>
                 )}
 
-                {selected.category === 'materials' && (
+                {selected.category === 'materials' && !isLoreItemDef(selectedDef) && (
                   <span className="text-[11px] font-mono text-stone-400 px-2.5 py-1.5 rounded-lg bg-[#0b0d0e] border border-white/10 whitespace-nowrap">
                     Crafting / Quest
                   </span>
@@ -366,6 +430,9 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Lore / Notebook Module */}
+      <LoreModal item={activeLoreItem} onClose={() => setActiveLoreItem(null)} />
     </div>
   );
 };

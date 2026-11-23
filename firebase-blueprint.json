@@ -1,0 +1,150 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private player account profile storing display username and authentication provider metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the account owner."
+        },
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-\\. ]+$",
+          "description": "Player chosen display username."
+        },
+        "authProvider": {
+          "type": "string",
+          "enum": ["google", "password"],
+          "description": "Authentication method used by this account."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the account profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last account profile update."
+        }
+      },
+      "required": ["uid", "username", "authProvider", "createdAt", "updatedAt"]
+    },
+    "CloudSaveSlot": {
+      "title": "CloudSaveSlot",
+      "description": "Cloud-synced Dungeon Agent save slot storing hero summary metadata and native world state map.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the save owner."
+        },
+        "slotId": {
+          "type": "string",
+          "enum": ["slot_1", "slot_2", "slot_3"],
+          "description": "Fixed save profile slot identifier."
+        },
+        "version": {
+          "type": "integer",
+          "description": "Save schema version (v7)."
+        },
+        "characterName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "Player hero display name."
+        },
+        "characterClass": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "Player hero archetype class."
+        },
+        "characterOrigin": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Player hero background origin."
+        },
+        "characterPortrait": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Portrait asset path or key for the hero."
+        },
+        "level": {
+          "type": "integer",
+          "description": "Current hero level."
+        },
+        "turnCount": {
+          "type": "integer",
+          "description": "Elapsed world turn count."
+        },
+        "gold": {
+          "type": "integer",
+          "description": "Current hero gold."
+        },
+        "locationName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Current world location display name."
+        },
+        "savePayload": {
+          "type": "object",
+          "description": "Native Firestore map of the v7 game state (agents, worldNodes, quests, storyTree, variables)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the save slot was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the save slot was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "slotId",
+        "version",
+        "characterName",
+        "characterClass",
+        "characterOrigin",
+        "characterPortrait",
+        "level",
+        "turnCount",
+        "gold",
+        "locationName",
+        "savePayload",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Owner-only player account metadata document."
+    },
+    "/users/{userId}/saves/{slotId}": {
+      "schema": {
+        "$ref": "#/entities/CloudSaveSlot"
+      },
+      "description": "Owner-only cloud save slots (slot_1, slot_2, slot_3) synced per player account."
+    }
+  }
+}

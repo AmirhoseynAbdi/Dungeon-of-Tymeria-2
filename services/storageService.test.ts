@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  isValidSaveDataV7,
+  PROFILE_SAVE_PREFIX,
   SAVE_PROFILE_IDS,
+  SAVE_SCHEMA_VERSION,
   SaveData,
   storageService,
 } from './storageService';
@@ -32,7 +35,13 @@ const createMemoryStorage = (): Storage => {
   };
 };
 
-const makeSaveFixture = (level: number, gold: number, turnCount: number, locationId: string): SaveData => {
+const makeSaveFixture = (
+  level: number,
+  gold: number,
+  turnCount: number,
+  locationId: string,
+  completedStoryNodes: string[] = []
+): SaveData => {
   const player = JSON.parse(JSON.stringify(INITIAL_AGENTS.player));
   player.level = level;
   player.stats.level = level;
@@ -40,6 +49,7 @@ const makeSaveFixture = (level: number, gold: number, turnCount: number, locatio
   player.locationId = locationId;
 
   return {
+    version: SAVE_SCHEMA_VERSION,
     agents: { [player.id]: player },
     worldNodes: JSON.parse(JSON.stringify(INITIAL_WORLD_NODES)),
     logs: [],
@@ -66,10 +76,42 @@ const makeSaveFixture = (level: number, gold: number, turnCount: number, locatio
     },
     turnCount,
     timestamp: 1700000000000 + turnCount * 1000,
+    questState: {
+      activeQuests: {},
+      completedQuestIds: [],
+      activeTheaterQuestId: null,
+    },
+    storyTreeState: {
+      activeNodeId: null,
+      completedNodeIds: completedStoryNodes,
+      lockedNodeIds: [],
+      storyFlags: [],
+      nodeHistory: [],
+    },
+    factionStandings: { CROWN: 25, MERCHANTS: 10 },
+    realmChronicle: [
+      {
+        id: 'chron_1',
+        turn: 0,
+        timestamp: 1700000000000,
+        category: 'WORLD',
+        title: 'Campaign Start',
+        summary: 'The realm stirs.',
+      },
+      {
+        id: 'chron_2',
+        turn: turnCount,
+        timestamp: 1700000001000,
+        category: 'STORY',
+        title: 'Focus Enacted',
+        summary: 'A major decision reshaped the borderlands.',
+      },
+    ],
+    resourceNpcLastGatheredTurn: {},
   };
 };
 
-test('storageService isolates 3 independent save profiles and summarizes each slot', () => {
+test('storageService isolates 3 independent v7 save profiles and summarizes realm progress', () => {
   const originalStorage = (globalThis as any).localStorage;
   (globalThis as any).localStorage = createMemoryStorage();
 
@@ -77,14 +119,18 @@ test('storageService isolates 3 independent save profiles and summarizes each sl
     assert.deepEqual(SAVE_PROFILE_IDS, ['slot_1', 'slot_2', 'slot_3']);
     assert.equal(storageService.getActiveProfileId(), 'slot_1');
 
-    // Empty summaries initially
     const emptySummaries = storageService.getAllProfileSummaries();
     assert.equal(emptySummaries.length, 3);
     assert.ok(emptySummaries.every((s) => s.isEmpty));
 
-    // Save distinct progressions into Profile 1 and Profile 3
-    storageService.saveGame(makeSaveFixture(2, 240, 5, 'crossroads'), 'slot_1');
-    storageService.saveGame(makeSaveFixture(4, 910, 14, 'oakhaven_town'), 'slot_3');
+    storageService.saveGame(
+      makeSaveFixture(2, 240, 5, 'crossroads', ['root_crossroads_summons']),
+      'slot_1'
+    );
+    storageService.saveGame(
+      makeSaveFixture(4, 910, 14, 'oakhaven_town', ['root_crossroads_summons', 'path_crown_banner']),
+      'slot_3'
+    );
 
     assert.equal(storageService.hasSave('slot_1'), true);
     assert.equal(storageService.hasSave('slot_2'), false);
@@ -95,6 +141,8 @@ test('storageService isolates 3 independent save profiles and summarizes each sl
     assert.equal(summaries[0].level, 2);
     assert.equal(summaries[0].gold, 240);
     assert.equal(summaries[0].turnCount, 5);
+    assert.equal(summaries[0].completedStoryNodes, 1);
+    assert.equal(summaries[0].chronicleCount, 2);
     assert.equal(summaries[0].locationName, INITIAL_WORLD_NODES.crossroads.name);
 
     assert.equal(summaries[1].isEmpty, true);
@@ -103,12 +151,15 @@ test('storageService isolates 3 independent save profiles and summarizes each sl
     assert.equal(summaries[2].level, 4);
     assert.equal(summaries[2].gold, 910);
     assert.equal(summaries[2].turnCount, 14);
+    assert.equal(summaries[2].completedStoryNodes, 2);
     assert.equal(summaries[2].locationName, INITIAL_WORLD_NODES.oakhaven_town.name);
 
-    // Switching active profile & deleting only Profile 1 leaves Profile 3 intact
     storageService.setActiveProfileId('slot_3');
     assert.equal(storageService.getActiveProfileId(), 'slot_3');
-    assert.equal(storageService.loadGame()?.turnCount, 14);
+    const loadedSlot3 = storageService.loadGame();
+    assert.equal(loadedSlot3?.version, 7);
+    assert.equal(loadedSlot3?.turnCount, 14);
+    assert.equal(loadedSlot3?.factionStandings.CROWN, 25);
 
     storageService.clearSave('slot_1');
     assert.equal(storageService.hasSave('slot_1'), false);
@@ -123,19 +174,29 @@ test('storageService isolates 3 independent save profiles and summarizes each sl
   }
 });
 
-test('storageService migrates legacy single-slot save into slot_1', () => {
+test('storageService v7 cleanly ignores legacy v6 saves and rejects invalid blobs', () => {
   const originalStorage = (globalThis as any).localStorage;
   const mem = createMemoryStorage();
-  mem.setItem('dungeon_agent_save_v6', JSON.stringify(makeSaveFixture(3, 450, 9, 'crossroads')));
+  // Legacy v6 save without v7 schema
+  const legacyV6 = { ...makeSaveFixture(3, 450, 9, 'crossroads'), version: 6 };
+  mem.setItem('dungeon_agent_save_v6', JSON.stringify(legacyV6));
+  mem.setItem(`${PROFILE_SAVE_PREFIX}slot_2`, JSON.stringify(legacyV6));
+  mem.setItem(`${PROFILE_SAVE_PREFIX}slot_3`, '{not-valid-json');
   (globalThis as any).localStorage = mem;
 
   try {
-    assert.equal(storageService.hasSave('slot_1'), true);
-    const loaded = storageService.loadGame('slot_1');
-    assert.equal(loaded?.turnCount, 9);
-    assert.equal(loaded?.agents.player.gold, 450);
+    assert.equal(isValidSaveDataV7(legacyV6), false);
+    assert.equal(isValidSaveDataV7(null), false);
+    assert.equal(isValidSaveDataV7({ version: 7, agents: {}, worldNodes: {}, playerAgentId: 'missing' }), false);
+
+    assert.equal(storageService.hasSave('slot_1'), false);
+    assert.equal(storageService.loadGame('slot_1'), null);
+
     assert.equal(storageService.hasSave('slot_2'), false);
-    assert.equal(mem.getItem('dungeon_agent_save_v6'), null);
+    assert.equal(storageService.loadGame('slot_2'), null);
+
+    assert.equal(storageService.hasSave('slot_3'), false);
+    assert.equal(storageService.loadGame('slot_3'), null);
   } finally {
     if (originalStorage === undefined) {
       delete (globalThis as any).localStorage;

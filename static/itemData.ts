@@ -125,7 +125,59 @@ export const ITEM_DEFINITIONS: Record<string, ItemDefinition> = {
 
   // --- QUEST & SPECIAL ---
   'rusty_key': { id: 'rusty_key', name: 'Rusty Key', description: 'Opens basic locks.', icon: 'key', type: 'QUEST', rarity: 'common', value: 5, stackable: true, spawnable: false, craftableOnly: false },
-  'blighted_tome': { id: 'blighted_tome', name: 'Blighted Tome', description: 'Humming with corrupt energy.', icon: 'book_evil', type: 'QUEST', rarity: 'epic', value: 0, stackable: false, spawnable: false, craftableOnly: false },
+  'cursed_tome': { id: 'cursed_tome', name: 'Cursed Grimoire', description: 'Humming with dark arcane energy.', icon: 'book_evil', type: 'QUEST', rarity: 'epic', value: 0, stackable: false, spawnable: false, craftableOnly: false },
+
+  // --- LORE & NOTEBOOKS ---
+  'weathered_notebook': {
+    id: 'weathered_notebook',
+    name: "Wayfarer's Field Notebook",
+    description: 'A leather-bound field journal filled with charcoal sketches, alchemical notes, and road warnings.',
+    icon: 'notebook',
+    type: 'LORE',
+    rarity: 'uncommon',
+    value: 15,
+    stackable: false,
+    spawnable: false,
+    craftableOnly: false,
+    loreFont: 'handwritten',
+    loreImage: 'realm_sketch',
+    loreText: `Entry I — The Crossroads at Dusk
+I have made camp beside the old milestone where the King's Road splits toward Ironhold and the Whispering Woods. Merchant Eldric warned me over the embers that bandit cutthroats have been ambushing grain wagons along the river bend.
+
+Entry II — Notes on Field Alchemy
+Alchemist Elara shared a vital formula before I departed:
+• Two sprigs of Bloodroot + Spring Water = Minor Healing Draught.
+• Moonbell petals steeped in Spring Water restore arcane focus when mana runs dry.
+• Never mix raw Monster Viscera without a stabilizing base unless you enjoy scrubbing Alchemical Sludge from your boots.
+
+Entry III — The Northern Siege
+Scouts returning from Frostwind Pass claim Warlord Grok has raised a black banner before the Obsidian Gate. The ancient sun-shrines still shelter weary patrols, and their warm light mends the wounds of any traveler who kneels before the altar.
+
+Entry IV — Gathering & Survival
+When coin runs scarce, the realm itself provides. Timber from the Whispering Woods, iron ore from the Deep Vein on Miner's Path, and silver trout from Silverlake Weir can all be gathered and sold to caravan brokers in Alerion or Oakhaven for honest gold.`
+  },
+  'ancient_chronicle': {
+    id: 'ancient_chronicle',
+    name: 'Chronicle of the Sun-Crown',
+    description: 'An illuminated parchment codex recording the founding pact between Alerion, Ironhold, and Eldoria.',
+    icon: 'chronicle',
+    type: 'LORE',
+    rarity: 'rare',
+    value: 75,
+    stackable: false,
+    spawnable: true,
+    spawnChance: 15,
+    loreFont: 'serif',
+    loreImage: 'sun_seal',
+    loreText: `Book I: The Concord of Three Realms
+In the third age of the Sun-Crown, High King Alaric's forebears forged an oath with the Forge-Lords of Ironhold and the Star-Weavers of Eldoria. While the dwarven citadels supplied tempered steel and the elven spires wove wards of starlight, the royal capital of Alerion guarded the fertile plains.
+
+Book II: The Iron Horde's First March
+Beneath the northern crags, where no sunlight pierces the stone, the Iron Horde first gathered—raiding clans united beneath a ruthless warlord's banner. Only the allied citadels and consecrated Shrines of the Sun could halt their advance across the borderlands.
+
+Book III: The Wayfarer's Mandate
+Should the Obsidian Gate ever tremble again, a lone agent bearing the royal seal must rally the settlements, keep the trade roads open, and strike down the Warlord before the citadel walls fall.`
+  },
   
   // --- GEAR ---
   'rusty_sword': { 

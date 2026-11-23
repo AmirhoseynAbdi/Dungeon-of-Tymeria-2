@@ -26,7 +26,7 @@ The application is structured into five distinct layers:
 
 ### 2.1 Unified `Agent` Entity
 All actors (`PLAYER`, `NPC`, `MONSTER`, `CITY`) share the `Agent` interface:
-- **Roles (`AgentRole`)**: `'HERO' | 'MERCHANT' | 'GUARD' | 'VILLAGER' | 'LEADER' | 'BOSS' | 'BLIGHT' | 'ALCHEMIST' | 'FARM' | 'MINE' | 'TEMPLE' | 'TOWER'`
+- **Roles (`AgentRole`)**: `'HERO' | 'MERCHANT' | 'GUARD' | 'VILLAGER' | 'LEADER' | 'BOSS' | 'ALCHEMIST' | 'FARM' | 'MINE' | 'TEMPLE' | 'TOWER'`
 - **Attributes (`Attributes`)**: D&D-inspired `str`, `dex`, `con`, `int`, `wis`, `cha`.
 - **Derived & Resource Stats (`CharacterStats`)**:
   - `hp` / `maxHp`: Health points (`10 + Level * 2 + CON * 2 + Gear`, scaled by `1.5x` for Bosses/Cities).
@@ -41,7 +41,6 @@ The world map is an undirected graph of `WorldNode` locations (`CITY`, `VILLAGE`
 - **Topology**: Positioned at `(x, y)` coordinates and linked via `neighbors: string[]`.
 - **Dynamic Metrics**:
   - `stability` (`0–100`): Lower stability increases item prices (risk premium) and raises monster spawn rates.
-  - `blightLevel` (`0–100`): Increases the spawn probability of `BLIGHT`-role monsters.
   - `isUnderSiege`: Triggers siege events where the player can side with the defending city/leader or attacking warlord.
 - **Economic Profile**: `resources` (raw materials generated each turn), `producedItemTypes` (manufactured goods), and `consumedItemTypes` (local demand sinks).
 
@@ -67,7 +66,7 @@ Whenever the player passes a turn (`handlePassTurn`) or travels between adjacent
    - Evaluates `MOB_SPAWN_TABLE[node.id]` every turn.
    - Enforces **permadeath/uniqueness** for `BOSS`, `NPC`, `LEADER`, `HERO`, and `MERCHANT` roles (never spawns duplicates if an instance exists dead or alive).
    - **Spawn Probability**:
-     $$\text{Chance} = 30 - (\text{Level} \times 2.0) + (100 - \text{Stability}) \times 0.25 + (\text{isBlight} ? \text{BlightLevel} \times 0.5 : 0)$$
+     $$\text{Chance} = 30 - (\text{Level} \times 2.0) + (100 - \text{Stability}) \times 0.25$$
 
 ---
 
@@ -116,7 +115,7 @@ Dungeon Agent includes an experimental Q-Learning + Monte Carlo combat AI (toggl
 ## 6. Narrative Events, Action Engine & Alchemy
 
 - **Priority Event Matcher (`eventService.ts`)**:
-  When interacting with an agent or arriving at a location (in `auto` event mode), `EventService` filters `EVENT_DEFINITIONS` against 12 condition types (`AGENT_TYPE`, `AGENT_ROLE`, `HAS_FACTION`, `MIN_POWER`, `MAX_POWER`, `MIN_LOCATION_BLIGHT`, `MAX_LOCATION_BLIGHT`, `MIN_LOCATION_STABILITY`, `MAX_LOCATION_STABILITY`, `HAS_ITEM`, `HAS_QUEST`, `IS_UNDER_SIEGE`) and selects the highest-priority match.
+  When interacting with an agent or arriving at a location (in `auto` event mode), `EventService` filters `EVENT_DEFINITIONS` against 10 condition types (`AGENT_TYPE`, `AGENT_ROLE`, `HAS_FACTION`, `MIN_POWER`, `MAX_POWER`, `MIN_LOCATION_STABILITY`, `MAX_LOCATION_STABILITY`, `HAS_ITEM`, `HAS_QUEST`, `IS_UNDER_SIEGE`) and selects the highest-priority match.
 - **Generic Action Executor (`actionService.ts`)**:
   Evaluates gold/item requirements, performs optional D20 attribute checks against a `difficultyClass` (DC), applies deep-path mutations (`ADD`, `SUB`, `SET`, `PUSH`, `REMOVE`) on `PLAYER`, `TARGET`, or `WORLD`, and fires UI system triggers (`COMBAT`, `SIEGE`, `DEFEND`, `TRADE`, `ALCHEMY`, `MAP`, `CLOSE`).
 - **Alchemy System (`alchemyService.ts`)**:

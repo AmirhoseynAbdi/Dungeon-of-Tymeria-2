@@ -4,27 +4,24 @@ import {
   LogOut,
   Crosshair,
   X,
-  Sword,
-  Footprints,
-  BookOpen,
-  FlaskConical,
-  SkipForward,
   ScrollText,
 } from 'lucide-react';
 import { Agent, AgentAction, CombatState, Spell, Ability, VFXType } from '../types';
 import { combatService } from '../services/combatService';
+import { buildCombatCommandSummary } from '../services/combatHudModel';
 import { audioService } from '../services/audioService';
 import { assetService } from '../services/assetService';
 import { useGame } from '../context/GameContext';
 import { VFXLayer } from './VFXLayer';
 import { PopupBiomeStage } from './PopupBiomeStage';
-import { ABILITIES } from '../static/abilityData';
 import { getVfxProfile, resolveActionVfx } from '../services/vfxService';
 import { splitPortraitIndicators } from '../services/statusEffectService';
 import { StatusEffectGlyph } from './StatusIndicatorIcon';
 
-import { CombatUnit, UnitAnimState } from './combat/CombatUnit';
-import { ActionPanel } from './combat/ActionPanel';
+import { UnitAnimState } from './combat/CombatUnit';
+import { EnemyStageCard } from './combat/EnemyStageCard';
+import { HeroVitalsPlaque } from './combat/HeroVitalsPlaque';
+import { CommandDrawerTab, ExpeditionCommandHub } from './combat/ExpeditionCommandHub';
 import { LootScreen } from './combat/LootScreen';
 
 interface CombatModalProps {
@@ -46,7 +43,7 @@ export const CombatModal: React.FC<CombatModalProps> = ({
   onClose,
 }) => {
   const { state, actions } = useGame();
-  const [activePanel, setActivePanel] = useState<'ATTACKS' | 'SPELLS' | 'ITEMS' | 'SKILLS'>('ATTACKS');
+  const [activeDrawer, setActiveDrawer] = useState<CommandDrawerTab>('ROOT');
   const [selectionMode, setSelectionMode] = useState<'NONE' | 'TARGET_SINGLE' | 'TARGET_AOE'>('NONE');
   const [pendingAction, setPendingAction] = useState<{
     type: 'SPELL' | 'ABILITY' | 'ATTACK';
@@ -106,6 +103,21 @@ export const CombatModal: React.FC<CombatModalProps> = ({
   const isEnemyActing = !!combatState.thinkingAgentId;
   const canAct = isPlayerTurn && !isCombatOver && !isEnemyActing && player.stats.concentration > 0;
 
+  // Close open drawers automatically when it becomes enemy's turn
+  useEffect(() => {
+    if (!isPlayerTurn) {
+      setActiveDrawer('ROOT');
+      setSelectionMode('NONE');
+      setPendingAction(null);
+    }
+  }, [isPlayerTurn]);
+
+  // Precomputed tactical command summary
+  const commandSummary = useMemo(
+    () => buildCombatCommandSummary(player, lockedTarget),
+    [player, lockedTarget]
+  );
+
   // Resolve current biome stage
   const currentBiome = useMemo(
     () =>
@@ -117,12 +129,16 @@ export const CombatModal: React.FC<CombatModalProps> = ({
     [state.currentLocation]
   );
 
-  // Helper to trigger synchronized attacker lunge + defender hit/dodge choreography
+  // Synchronized attacker lunge + defender hit/dodge choreography
   const triggerChoreography = useCallback(
     (attackerId: string, targetIds: string[], vfx: VFXType = 'slash', isSpellOrBuff = false) => {
       const isAttackerEnemy = uniqueOpponentIds.includes(attackerId);
-      stageDragX.set(isAttackerEnemy ? -85 : 85);
-      setTimeout(() => stageDragX.set(0), 320);
+      stageDragY.set(isAttackerEnemy ? 26 : -18);
+      stageDragX.set(isAttackerEnemy ? -40 : 40);
+      setTimeout(() => {
+        stageDragX.set(0);
+        stageDragY.set(0);
+      }, 300);
 
       setUnitAnims((prev) => {
         const next: Record<string, UnitAnimState> = {
@@ -151,7 +167,7 @@ export const CombatModal: React.FC<CombatModalProps> = ({
         setUnitImpacts({});
       }, Math.max(520, vfxProfile.durationMs - 80));
     },
-    [stageDragX, uniqueOpponentIds]
+    [stageDragX, stageDragY, uniqueOpponentIds]
   );
 
   // Animate enemy attacks when vfxTimestamp updates during non-player turns
@@ -196,12 +212,7 @@ export const CombatModal: React.FC<CombatModalProps> = ({
       const isBuffOrHeal = intent === 'help';
       const resolvedVfx = resolveActionVfx(payload);
 
-      triggerChoreography(
-        player.id,
-        resolvedTargets,
-        resolvedVfx,
-        isBuffOrHeal
-      );
+      triggerChoreography(player.id, resolvedTargets, resolvedVfx, isBuffOrHeal);
       audioService.playUiSound('click');
       onCombatAction(payload);
     },
@@ -256,8 +267,18 @@ export const CombatModal: React.FC<CombatModalProps> = ({
     [allies, canAct, executeCombatActionWithAnim, livingOpponents, lockedTarget, player]
   );
 
+  const handleGuardStance = useCallback(() => {
+    if (!canAct) return;
+    const guardAction = combatService.createGuardAction(player);
+    setActiveDrawer('ROOT');
+    triggerChoreography(player.id, [player.id], 'shield', true);
+    audioService.playUiSound('click');
+    onCombatAction(guardAction);
+  }, [canAct, onCombatAction, player, triggerChoreography]);
+
   const handleEndTurn = useCallback(() => {
-    if (isCombatOver || !isPlayerTurn) return;
+    if (isCombatOver || !isPlayerTurn || isEnemyActing) return;
+    setActiveDrawer('ROOT');
     audioService.playUiSound('click');
     onCombatAction({
       id: 'end_turn',
@@ -266,13 +287,24 @@ export const CombatModal: React.FC<CombatModalProps> = ({
       damage: '0',
       damageType: 'force',
     });
-  }, [isCombatOver, isPlayerTurn, onCombatAction]);
+  }, [isCombatOver, isEnemyActing, isPlayerTurn, onCombatAction]);
 
-  // Keyboard Shortcuts (1-6 Actions, Q/W/E/R Tabs, Tab Cycle Target, Space End Turn)
+  // Keyboard Shortcuts (Q Primary Strike, W/E/R Submenus, 1-6 Actions, G Guard, Tab Cycle Target, Space End Turn, Esc Close)
   useEffect(() => {
     if (!isOpen || combatState.victoryData) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+
+      if (e.key === 'Escape') {
+        if (selectionMode !== 'NONE') {
+          setSelectionMode('NONE');
+          setPendingAction(null);
+          audioService.playUiSound('reset');
+        } else if (activeDrawer !== 'ROOT') {
+          setActiveDrawer('ROOT');
+        }
+        return;
+      }
 
       if (e.key === 'Tab') {
         e.preventDefault();
@@ -284,24 +316,35 @@ export const CombatModal: React.FC<CombatModalProps> = ({
         return;
       }
 
-      if (e.key.toLowerCase() === 'q') {
-        setActivePanel('ATTACKS');
+      const lower = e.key.toLowerCase();
+      if (lower === 'q') {
+        if (commandSummary.attacks.length > 1) {
+          setActiveDrawer((prev) => (prev === 'ATTACKS' ? 'ROOT' : 'ATTACKS'));
+        } else if (canAct && commandSummary.primaryAttack?.rawAction) {
+          handleExecuteImmediate('ATTACK', commandSummary.primaryAttack.rawAction);
+        }
         return;
       }
-      if (e.key.toLowerCase() === 'w') {
-        setActivePanel('SKILLS');
+      if (lower === 'w') {
+        setActiveDrawer((prev) => (prev === 'SKILLS' ? 'ROOT' : 'SKILLS'));
         return;
       }
-      if (e.key.toLowerCase() === 'e') {
-        setActivePanel('SPELLS');
+      if (lower === 'e') {
+        setActiveDrawer((prev) => (prev === 'SPELLS' ? 'ROOT' : 'SPELLS'));
         return;
       }
-      if (e.key.toLowerCase() === 'r') {
-        setActivePanel('ITEMS');
+      if (lower === 'r') {
+        setActiveDrawer((prev) => (prev === 'ITEMS' ? 'ROOT' : 'ITEMS'));
         return;
       }
 
-      if (e.key === ' ' && canAct) {
+      if (lower === 'g' && canAct) {
+        e.preventDefault();
+        handleGuardStance();
+        return;
+      }
+
+      if (e.key === ' ' && isPlayerTurn && !isCombatOver && !isEnemyActing) {
         e.preventDefault();
         handleEndTurn();
         return;
@@ -309,16 +352,26 @@ export const CombatModal: React.FC<CombatModalProps> = ({
 
       const num = parseInt(e.key, 10);
       if (num >= 1 && num <= 6 && canAct) {
-        const actionsList = combatService.getAvailableCombatActions(player);
-        if (activePanel === 'ATTACKS') {
-          const atk = actionsList.filter((a) => a.type === 'attack')[num - 1];
-          if (atk) handleExecuteImmediate('ATTACK', atk);
-        } else if (activePanel === 'SKILLS') {
-          const sk = actionsList.filter((a) => a.type === 'ability')[num - 1];
-          if (sk && ABILITIES[sk.id]) handleExecuteImmediate('ABILITY', ABILITIES[sk.id]);
-        } else if (activePanel === 'SPELLS') {
-          const sp = (player.knownSpells || [])[num - 1];
-          if (sp) handleExecuteImmediate('SPELL', sp);
+        if (activeDrawer === 'ROOT' && num === 1 && commandSummary.primaryAttack?.rawAction) {
+          handleExecuteImmediate('ATTACK', commandSummary.primaryAttack.rawAction);
+        } else if (activeDrawer === 'ATTACKS') {
+          const entry = commandSummary.attacks[num - 1];
+          if (entry?.rawAction && !entry.disabled) {
+            handleExecuteImmediate('ATTACK', entry.rawAction);
+            setActiveDrawer('ROOT');
+          }
+        } else if (activeDrawer === 'SKILLS') {
+          const entry = commandSummary.skills[num - 1];
+          if (entry?.rawAbility && !entry.disabled) {
+            handleExecuteImmediate('ABILITY', entry.rawAbility);
+            setActiveDrawer('ROOT');
+          }
+        } else if (activeDrawer === 'SPELLS') {
+          const entry = commandSummary.spells[num - 1];
+          if (entry?.rawSpell && !entry.disabled) {
+            handleExecuteImmediate('SPELL', entry.rawSpell);
+            setActiveDrawer('ROOT');
+          }
         }
       }
     };
@@ -326,15 +379,20 @@ export const CombatModal: React.FC<CombatModalProps> = ({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
-    activePanel,
+    activeDrawer,
     canAct,
     combatState.victoryData,
+    commandSummary,
     handleEndTurn,
     handleExecuteImmediate,
+    handleGuardStance,
+    isCombatOver,
+    isEnemyActing,
     isOpen,
+    isPlayerTurn,
     livingOpponents,
     lockedTarget,
-    player,
+    selectionMode,
   ]);
 
   if (!isOpen) return null;
@@ -347,6 +405,7 @@ export const CombatModal: React.FC<CombatModalProps> = ({
       audioService.playUiSound('error');
       return;
     }
+    setActiveDrawer('ROOT');
     setPendingAction({ type, data: item });
     setSelectionMode(item.targetType === 'aoe' ? 'TARGET_AOE' : 'TARGET_SINGLE');
     audioService.playUiSound('click');
@@ -357,6 +416,7 @@ export const CombatModal: React.FC<CombatModalProps> = ({
       audioService.playUiSound('error');
       return;
     }
+    setActiveDrawer('ROOT');
     setPendingAction({ type: 'ATTACK', data: action });
     setSelectionMode('TARGET_SINGLE');
     audioService.playUiSound('click');
@@ -410,73 +470,19 @@ export const CombatModal: React.FC<CombatModalProps> = ({
 
   const activeVfx = combatState.vfxQueue.length > 0 ? combatState.vfxQueue[0] : null;
   const latestCombatLog =
-    combatState.combatLog[combatState.combatLog.length - 1] || 'Battle joined — choose your strike!';
+    combatState.combatLog[combatState.combatLog.length - 1] || 'Battle joined — choose your strike.';
 
-  const renderUnit = (agent: Agent, isEnemy: boolean) => {
-    const isTargeted =
-      selectionMode === 'TARGET_SINGLE' ||
-      (selectionMode === 'TARGET_AOE' &&
-        ((actionIntent === 'harm' && isEnemy) || (actionIntent === 'help' && !isEnemy)));
-
-    const handleUnitClick = () => {
-      if (selectionMode === 'TARGET_SINGLE') {
-        handleTargetSelection(agent.id);
-      } else if (selectionMode === 'TARGET_AOE') {
-        handleTargetSelection(isEnemy ? 'ENEMY_SIDE' : 'ALLY_SIDE');
-      } else if (isEnemy && agent.stats.hp > 0) {
-        setLockedTargetId(agent.id);
-        audioService.playUiSound('click');
-      }
-    };
-
-    const handleUnitDoubleClick = () => {
-      if (isEnemy && agent.stats.hp > 0 && canAct) {
-        setLockedTargetId(agent.id);
-        const defaultAttack = combatService
-          .getAvailableCombatActions(player)
-          .find((a) => a.type === 'attack');
-        if (defaultAttack) {
-          executeCombatActionWithAnim({ ...defaultAttack, targetIds: [agent.id] });
-        }
-      }
-    };
-
-    const unitIntent = actionIntent || (isEnemy ? 'harm' : 'help');
-    const isMyTurn = currentAgentId === agent.id;
-
-    return (
-      <CombatUnit
-        key={agent.id}
-        agent={agent}
-        isEnemy={isEnemy}
-        isActive={isMyTurn}
-        unitAnimState={unitAnims[agent.id] || 'idle'}
-        impactVfx={unitImpacts[agent.id]}
-        targetIntent={unitIntent}
-        isLockedTarget={isEnemy && lockedTarget?.id === agent.id}
-        isTargeted={isTargeted}
-        onSelect={handleUnitClick}
-        onDoubleClick={handleUnitDoubleClick}
-        isThinking={combatState.thinkingAgentId === agent.id}
-      />
-    );
-  };
-
-  const availableActions = combatService.getAvailableCombatActions(player);
-  const attackCount = availableActions.filter((a) => a.type === 'attack').length;
-  const skillCount = availableActions.filter((a) => a.type === 'ability').length;
-  const spellCount = (player.knownSpells || []).length;
-  const { consumables, gear } = combatService.getCombatInventory(player);
-  const itemCount = consumables.length + gear.length;
+  const isSelectingAllyTarget =
+    selectionMode !== 'NONE' && actionIntent === 'help';
 
   return (
     <div
       data-testid="combat-arena-modal"
-      className={`fixed inset-0 z-[150] flex flex-col font-sans text-stone-100 bg-[#0b0d0e] overflow-hidden ${
+      className={`fixed inset-0 z-[150] flex flex-col font-sans text-[#f4ead5] bg-[#120f0c] overflow-hidden ${
         combatState.screenShake ? 'animate-shake' : ''
       }`}
     >
-      {/* STAGE BACKDROP (ENVIRONMENT THEME OR CUSTOM OVERRIDE) */}
+      {/* ATMOSPHERIC BIOME BACKDROP + WARM CANDLELIGHT VIGNETTE */}
       <PopupBiomeStage
         biome={currentBiome}
         environmentTheme={state.currentLocation?.environmentTheme}
@@ -487,7 +493,18 @@ export const CombatModal: React.FC<CombatModalProps> = ({
         dragX={stageDragX}
         dragY={stageDragY}
       />
-      <div className="absolute inset-0 bg-black/30 pointer-events-none z-10" />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none z-10"
+        style={{
+          background:
+            'radial-gradient(ellipse 68% 58% at 50% 42%, rgba(24,18,13,0.18) 0%, rgba(18,15,12,0.70) 68%, rgba(12,10,8,0.92) 100%)',
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-[#120f0c]/95 via-[#120f0c]/55 to-transparent pointer-events-none z-10"
+      />
 
       {/* FULL-SCREEN SPELL / WEAPON VFX LAYER */}
       {activeVfx && (
@@ -503,11 +520,11 @@ export const CombatModal: React.FC<CombatModalProps> = ({
         </div>
       )}
 
-      {/* TOP TACTICAL BAR */}
-      <header className="relative z-[80] shrink-0 bg-[#111316]/92 border-b border-white/10 px-3 sm:px-5 py-2.5">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-          {/* Turn Queue + Phase Readout */}
-          <div className="flex items-center gap-3 min-w-0">
+      {/* TOP CINEMATIC TURN-ORDER RIBBON */}
+      <header className="relative z-[80] shrink-0 bg-gradient-to-b from-[#16120e]/95 via-[#16120e]/82 to-transparent px-3.5 sm:px-6 pt-3 pb-2.5 border-b border-[#e8ce9e]/14">
+        <div className="max-w-[1400px] mx-auto flex flex-wrap items-center justify-between gap-3">
+          {/* Left: Turn Queue Portraits + Round / Phase Readout */}
+          <div className="flex items-center gap-3.5 min-w-0">
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
               {combatState.turnQueue.map((id) => {
                 const unit = state.agents[id];
@@ -532,12 +549,12 @@ export const CombatModal: React.FC<CombatModalProps> = ({
                       if (isUnitEnemy && !isDead) setLockedTargetId(id);
                     }}
                     title={`${unit.name} (${unit.stats.hp}/${unit.stats.maxHp} HP)${effectTitle}`}
-                    className={`relative w-8 h-8 sm:w-9 sm:h-9 rounded-lg border transition-all shrink-0 overflow-hidden ${
+                    className={`relative w-8 h-8 sm:w-9 sm:h-9 rounded-md border transition-all shrink-0 overflow-hidden ${
                       isActive
-                        ? 'border-[#d9b664] scale-105 ring-1 ring-[#d9b664]/50 z-10'
+                        ? 'border-[#ecc981] scale-105 ring-1 ring-[#ecc981]/50 z-10'
                         : isUnitEnemy
-                          ? 'border-rose-500/40 opacity-80 hover:opacity-100'
-                          : 'border-sky-500/40 opacity-80 hover:opacity-100'
+                          ? 'border-[#cf564e]/45 opacity-80 hover:opacity-100 cursor-pointer'
+                          : 'border-[#dfb563]/40 opacity-85 hover:opacity-100'
                     } ${isDead ? 'grayscale opacity-25' : ''}`}
                   >
                     <img
@@ -549,16 +566,16 @@ export const CombatModal: React.FC<CombatModalProps> = ({
                       <div className="absolute bottom-0 right-0 flex items-center gap-0.5 p-0.5 z-10">
                         {leadDebuff && (
                           <span
-                            className={`w-3.5 h-3.5 rounded-sm border flex items-center justify-center ${leadDebuff.badgeBg} ${leadDebuff.badgeBorder} ${leadDebuff.badgeText}`}
+                            className={`w-3 h-3 border flex items-center justify-center ${leadDebuff.badgeBg} ${leadDebuff.badgeBorder} ${leadDebuff.badgeText}`}
                           >
-                            <StatusEffectGlyph iconKey={leadDebuff.iconKey} size={8} />
+                            <StatusEffectGlyph iconKey={leadDebuff.iconKey} size={7} />
                           </span>
                         )}
                         {leadBuff && (
                           <span
-                            className={`w-3.5 h-3.5 rounded-sm border flex items-center justify-center ${leadBuff.badgeBg} ${leadBuff.badgeBorder} ${leadBuff.badgeText}`}
+                            className={`w-3 h-3 border flex items-center justify-center ${leadBuff.badgeBg} ${leadBuff.badgeBorder} ${leadBuff.badgeText}`}
                           >
-                            <StatusEffectGlyph iconKey={leadBuff.iconKey} size={8} />
+                            <StatusEffectGlyph iconKey={leadBuff.iconKey} size={7} />
                           </span>
                         )}
                       </div>
@@ -568,33 +585,33 @@ export const CombatModal: React.FC<CombatModalProps> = ({
               })}
             </div>
 
-            <div className="pl-3 border-l border-white/10">
-              <div className="text-[11px] font-mono text-stone-400 tabular-nums">
+            <div className="pl-3 border-l border-[#dfb563]/28 min-w-0">
+              <div className="text-[10px] sm:text-[11px] font-mono uppercase tracking-[0.16em] text-[#b6a68d] tabular-nums truncate">
                 Round {combatState.turnCount} · {state.currentLocation?.name || 'Battlefield'}
               </div>
               <div
-                className={`text-xs sm:text-sm font-semibold ${
-                  isPlayerTurn ? 'text-[#d9b664]' : 'text-rose-400'
+                className={`text-xs sm:text-sm font-serif font-semibold tracking-wide truncate ${
+                  isPlayerTurn ? 'text-[#ecc981]' : 'text-[#e88780]'
                 }`}
               >
                 {isPlayerTurn
                   ? player.stats.concentration > 0
-                    ? 'Your Turn · 1 Action'
-                    : 'Your Turn · Action Spent'
-                  : `Enemy Turn · ${state.agents[currentAgentId]?.name || 'Acting...'}`}
+                    ? 'Your Turn — Choose Your Action'
+                    : 'Your Turn — End Turn When Ready'
+                  : `Enemy Turn — ${state.agents[currentAgentId]?.name || 'Acting...'}`}
               </div>
             </div>
           </div>
 
-          {/* Right: Log Ticker & Flee */}
+          {/* Right: Live Battle Chronicle + Flee */}
           <div className="flex items-center gap-2 ml-auto">
             <button
               type="button"
               onClick={() => setShowFullLog((v) => !v)}
-              className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#16191e] hover:bg-[#1c2026] border border-white/10 text-xs text-stone-300 max-w-md truncate transition-colors cursor-pointer"
-              title="Click to toggle combat log history"
+              className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#1b1612]/90 hover:bg-[#241d17] border border-[#e8ce9e]/16 text-xs text-[#e6dac3] max-w-md truncate transition-colors cursor-pointer"
+              title="Click to inspect full combat chronicle"
             >
-              <ScrollText size={13} className="text-stone-400 shrink-0" />
+              <ScrollText size={13} className="text-[#dfb563] shrink-0" />
               <span className="truncate">{latestCombatLog}</span>
             </button>
 
@@ -603,10 +620,10 @@ export const CombatModal: React.FC<CombatModalProps> = ({
               data-testid="combat-flee-button"
               onClick={onFlee}
               disabled={!canAct}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 border transition-colors ${
+              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 border transition-colors whitespace-nowrap ${
                 !canAct
-                  ? 'bg-[#16191e] text-stone-600 border-white/5 cursor-not-allowed opacity-50'
-                  : 'bg-[#1a1416] hover:bg-rose-950/70 text-rose-200 border-rose-500/30 cursor-pointer active:scale-95'
+                  ? 'bg-[#1b1612] text-[#b6a68d]/45 border-[#e8ce9e]/10 cursor-not-allowed opacity-55'
+                  : 'bg-[#2a1715]/90 hover:bg-[#3a1f1c] text-[#f3b6b0] border-[#cf564e]/45 cursor-pointer'
               }`}
             >
               <LogOut size={13} />
@@ -615,32 +632,32 @@ export const CombatModal: React.FC<CombatModalProps> = ({
           </div>
         </div>
 
-        {/* Mobile Compact Ticker */}
-        <div className="md:hidden mt-1.5 pt-1.5 border-t border-white/[0.06] flex items-center justify-between gap-2 text-[11px] text-stone-300">
+        {/* Mobile Compact Battle Ticker */}
+        <div className="md:hidden mt-1.5 pt-1.5 border-t border-[#e8ce9e]/10 flex items-center justify-between gap-2 text-[11px] text-[#e6dac3]">
           <span className="truncate">{latestCombatLog}</span>
           <button
             type="button"
             onClick={() => setShowFullLog((v) => !v)}
-            className="text-[11px] font-medium text-[#d9b664] shrink-0"
+            className="text-[11px] font-mono text-[#ecc981] shrink-0 cursor-pointer whitespace-nowrap"
           >
-            {showFullLog ? 'Hide Log' : 'Log'}
+            {showFullLog ? 'Hide Log' : 'Chronicle'}
           </button>
         </div>
 
-        {/* Expandable Combat Log */}
+        {/* Expandable Combat Chronicle */}
         <AnimatePresence>
           {showFullLog && (
             <motion.div
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
-              className="max-w-7xl mx-auto mt-2 p-3 rounded-xl bg-[#0b0d0e] border border-white/10 max-h-32 overflow-y-auto space-y-1 text-xs text-stone-300"
+              className="max-w-[1400px] mx-auto mt-2 p-3 rounded-xl bg-[#1b1612]/96 border border-[#dfb563]/30 max-h-36 overflow-y-auto space-y-1 text-xs text-[#e6dac3]"
             >
               {combatState.combatLog
                 .slice()
                 .reverse()
                 .map((entry, i) => (
-                  <div key={i} className="border-b border-white/[0.05] pb-1 last:border-0">
+                  <div key={i} className="border-b border-[#e8ce9e]/10 pb-1 last:border-0">
                     {entry}
                   </div>
                 ))}
@@ -649,27 +666,27 @@ export const CombatModal: React.FC<CombatModalProps> = ({
         </AnimatePresence>
       </header>
 
-      {/* MAIN BATTLEFIELD STAGE */}
-      <div className="flex-1 relative z-[60] flex flex-col md:flex-row items-center justify-around px-3 sm:px-8 py-3 overflow-y-auto">
-        {/* Manual Target Selection Banner */}
+      {/* MAIN EXPEDITION 33 COMBAT THEATER */}
+      <main className="relative z-[60] flex-1 min-h-0 flex flex-col justify-between overflow-y-auto overflow-x-hidden px-3.5 sm:px-6 lg:px-10 pt-2 pb-3.5 sm:pb-5">
+        {/* Manual Target Aim Banner */}
         <AnimatePresence>
           {selectionMode !== 'NONE' && (
             <motion.div
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              className="absolute top-3 left-1/2 -translate-x-1/2 z-[100] flex items-center gap-3 px-4 py-2 rounded-xl bg-[#111316]/95 border border-[#d9b664]/60 shadow-xl"
+              className="fixed top-16 left-1/2 -translate-x-1/2 z-[110] flex items-center gap-3 px-4 py-2 rounded-xl bg-[#1b1612]/96 border border-[#ecc981]/70 shadow-2xl"
             >
-              <Crosshair size={15} className="text-[#d9b664]" />
-              <span className="text-xs sm:text-sm font-medium text-stone-100">
+              <Crosshair size={15} className="text-[#ecc981]" />
+              <span className="text-xs sm:text-sm font-medium text-[#f4ead5]">
                 {selectionMode === 'TARGET_AOE'
-                  ? 'Select target group on stage'
-                  : 'Select combatant to target'}
+                  ? 'Select target formation on stage'
+                  : 'Select target combatant'}
               </span>
               <button
                 type="button"
                 onClick={handleCancelSelection}
-                className="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 text-xs font-medium flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-[#2a1715] hover:bg-[#3a1f1c] border border-[#cf564e]/45 text-[#f3b6b0] text-xs font-medium flex items-center gap-1 cursor-pointer"
               >
                 <X size={13} /> Cancel
               </button>
@@ -677,114 +694,100 @@ export const CombatModal: React.FC<CombatModalProps> = ({
           )}
         </AnimatePresence>
 
-        {/* HERO & ALLIES FORMATION */}
-        <div className="order-2 md:order-1 flex flex-wrap items-center justify-center gap-3 sm:gap-5 my-auto">
-          {[player, ...allies].map((ally) => renderUnit(ally, false))}
-        </div>
+        {/* FRONT-AND-CENTER ENEMY FOCUS STAGE (NO PLAYER CARD!) */}
+        <section
+          aria-label="Enemy Battlefield Stage"
+          className="flex-1 flex items-center justify-center py-2 sm:py-3"
+        >
+          <div className="flex flex-wrap items-end justify-center gap-4 sm:gap-7 max-w-5xl mx-auto">
+            {opponents.map((opp) => {
+              const isTargeted =
+                selectionMode === 'TARGET_SINGLE' ||
+                (selectionMode === 'TARGET_AOE' && actionIntent === 'harm');
+              const isMyTurn = currentAgentId === opp.id;
 
-        {/* MINIMAL VS DIVIDER */}
-        <div className="hidden lg:flex md:order-2 items-center justify-center pointer-events-none select-none">
-          <span className="text-[11px] font-mono font-semibold uppercase tracking-widest text-stone-500 px-2.5 py-1 rounded-lg bg-[#111316]/80 border border-white/10">
-            vs
-          </span>
-        </div>
-
-        {/* ENEMIES FORMATION */}
-        <div className="order-1 md:order-3 flex flex-wrap items-center justify-center gap-3 sm:gap-5 my-auto">
-          {opponents.map((opp) => renderUnit(opp, true))}
-        </div>
-      </div>
-
-      {/* BOTTOM TACTICAL COMMAND DECK */}
-      <section
-        aria-label="Tactical Combat Command Deck"
-        className="relative z-[80] shrink-0 bg-[#111316]/95 border-t border-white/10"
-      >
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 pt-2.5 pb-3 flex flex-col gap-2.5">
-          {/* Category Tabs + Target + End Turn */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/[0.07]">
-            <div className="grid grid-cols-4 sm:flex items-center gap-1 p-1 rounded-xl bg-[#0b0d0e] border border-white/[0.07] w-full sm:w-auto">
-              {[
-                { id: 'ATTACKS', label: 'Attacks', shortLabel: 'Attacks', count: attackCount, icon: Sword },
-                { id: 'SKILLS', label: 'Skills', shortLabel: 'Skills', count: skillCount, icon: Footprints },
-                { id: 'SPELLS', label: 'Spells', shortLabel: 'Spells', count: spellCount, icon: BookOpen },
-                { id: 'ITEMS', label: 'Belt & Gear', shortLabel: 'Belt', count: itemCount, icon: FlaskConical },
-              ].map((tab) => {
-                const Icon = tab.icon;
-                const isActiveTab = activePanel === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    data-testid={`combat-tab-${tab.id.toLowerCase()}`}
-                    onClick={() => {
-                      setActivePanel(tab.id as any);
+              return (
+                <EnemyStageCard
+                  key={opp.id}
+                  agent={opp}
+                  isActive={isMyTurn}
+                  isSolo={opponents.length === 1}
+                  unitAnimState={unitAnims[opp.id] || 'idle'}
+                  impactVfx={unitImpacts[opp.id]}
+                  plannedIntent={combatState.plannedIntents?.[opp.id]}
+                  isLockedTarget={lockedTarget?.id === opp.id}
+                  isTargeted={isTargeted}
+                  targetIntent={actionIntent || 'harm'}
+                  onSelect={() => {
+                    if (selectionMode === 'TARGET_SINGLE') {
+                      handleTargetSelection(opp.id);
+                    } else if (selectionMode === 'TARGET_AOE') {
+                      handleTargetSelection('ENEMY_SIDE');
+                    } else if (opp.stats.hp > 0) {
+                      setLockedTargetId(opp.id);
                       audioService.playUiSound('click');
-                    }}
-                    className={`flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                      isActiveTab
-                        ? 'bg-[#1d2128] text-stone-100 border border-white/15 shadow-sm'
-                        : 'text-stone-400 hover:text-stone-200 border border-transparent'
-                    }`}
-                  >
-                    <Icon size={13} className={isActiveTab ? 'text-[#d9b664]' : 'shrink-0'} />
-                    <span className="sm:hidden">{tab.shortLabel}</span>
-                    <span className="hidden sm:inline">{tab.label}</span>
-                    <span className="text-[10px] font-mono text-stone-400 tabular-nums">
-                      {tab.count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex items-center gap-3 ml-auto">
-              {lockedTarget && (
-                <div className="hidden sm:flex items-center gap-1.5 text-xs text-stone-300">
-                  <Crosshair size={13} className="text-rose-400" />
-                  <span className="text-stone-400">Target:</span>
-                  <span className="font-semibold text-stone-100">{lockedTarget.name}</span>
-                  <span className="font-mono text-[11px] text-stone-400 tabular-nums">
-                    AC {lockedTarget.stats.ac}
-                  </span>
-                </div>
-              )}
-
-              <button
-                type="button"
-                data-testid="combat-end-turn"
-                onClick={handleEndTurn}
-                disabled={!isPlayerTurn || isCombatOver || isEnemyActing}
-                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors active:scale-95 whitespace-nowrap ${
-                  !isPlayerTurn || isCombatOver || isEnemyActing
-                    ? 'bg-[#16191e] text-stone-600 border-white/5 cursor-not-allowed opacity-50'
-                    : canAct
-                      ? 'bg-[#191d22] hover:bg-[#232830] text-stone-200 border-white/15 cursor-pointer'
-                      : 'bg-[#d9b664] hover:bg-[#e5c67a] text-[#0b0d0e] border-[#d9b664] cursor-pointer'
-                }`}
-              >
-                <SkipForward size={13} />
-                <span>End Turn [Space]</span>
-              </button>
-            </div>
+                    }
+                  }}
+                  onDoubleClick={() => {
+                    if (opp.stats.hp > 0 && canAct && commandSummary.primaryAttack?.rawAction) {
+                      setLockedTargetId(opp.id);
+                      executeCombatActionWithAnim({
+                        ...commandSummary.primaryAttack.rawAction,
+                        targetIds: [opp.id],
+                      });
+                    }
+                  }}
+                />
+              );
+            })}
           </div>
+        </section>
 
-          {/* 1-Click Action Cards Grid */}
-          <div className="min-h-[84px] max-h-[176px] overflow-y-auto pr-1">
-            <ActionPanel
-              player={player}
-              lockedTarget={lockedTarget}
-              activePanel={activePanel}
-              canAct={canAct}
-              onExecuteImmediate={handleExecuteImmediate}
-              onActionClick={handlePanelActionClick}
-              onInitiateSelection={(t, i) =>
-                t === 'ATTACK' ? initiateAttackSelection(i) : initiateSelection(t, i)
+        {/* ASYMMETRIC EXPEDITION 33 LOWER HUD: LEFT HERO VITALS + RIGHT KINETIC COMMAND HUB */}
+        <section
+          aria-label="Hero Vitals and Combat Commands"
+          className="relative z-[80] w-full max-w-[1400px] mx-auto pt-2 flex flex-col-reverse md:flex-row md:items-end justify-between gap-3 sm:gap-4"
+        >
+          {/* LOWER-LEFT: HERO VITALS & STANCE PLAQUE */}
+          <HeroVitalsPlaque
+            player={player}
+            allies={allies}
+            isPlayerTurn={isPlayerTurn}
+            unitAnimState={unitAnims[player.id] || 'idle'}
+            isSelectingAllyTarget={isSelectingAllyTarget}
+            onSelectAlly={(allyId) => {
+              if (selectionMode === 'TARGET_SINGLE') {
+                handleTargetSelection(allyId);
+              } else if (selectionMode === 'TARGET_AOE') {
+                handleTargetSelection('ALLY_SIDE');
               }
-            />
-          </div>
-        </div>
-      </section>
+            }}
+          />
+
+          {/* LOWER-RIGHT: EXPEDITION 33 KINETIC COMMAND HUB */}
+          <ExpeditionCommandHub
+            player={player}
+            summary={commandSummary}
+            activeDrawer={activeDrawer}
+            onSelectDrawer={(tab) => {
+              setActiveDrawer(tab);
+              audioService.playUiSound('click');
+            }}
+            canAct={canAct}
+            isPlayerTurn={isPlayerTurn}
+            isCombatOver={isCombatOver}
+            isEnemyActing={isEnemyActing}
+            hasMultipleEnemies={livingOpponents.length > 1}
+            onExecuteImmediate={handleExecuteImmediate}
+            onActionClick={handlePanelActionClick}
+            onInitiateSelection={(t, i) =>
+              t === 'ATTACK' ? initiateAttackSelection(i) : initiateSelection(t, i)
+            }
+            onGuard={handleGuardStance}
+            onEndTurn={handleEndTurn}
+          />
+        </section>
+      </main>
     </div>
   );
 };

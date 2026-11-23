@@ -59,7 +59,6 @@ const mockNode: WorldNode = {
   presentAgentIds: ['player_valerius', 'npc_1', 'mob_1', 'mob_dead', 'npc_1'],
   associatedAgentId: 'city_1',
   stability: 80,
-  blightLevel: 0,
   controllingFaction: 'neutral',
   resources: [],
 };

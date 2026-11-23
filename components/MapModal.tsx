@@ -1,16 +1,21 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { WorldMap } from './WorldMap';
-import { WorldNode, Agent } from '../types';
+import { WorldNode, Agent, StoryTreeNode, StoryTreeState } from '../types';
 import { mapService } from '../services/mapService';
 import { audioService } from '../services/audioService';
 import { assetService } from '../services/assetService';
+import { getStoryLocationMarkers } from '../services/storyTreeService';
 
 interface MapModalProps {
   isOpen: boolean;
   onClose: () => void;
   nodes: Record<string, WorldNode>;
   playerAgent?: Agent;
+  storyNodes?: StoryTreeNode[];
+  storyTreeState?: StoryTreeState;
+  initialFocusedLocationId?: string | null;
   onTravel?: (toNodeId: string) => void;
+  onChooseStoryNode?: (nodeId: string) => void;
 }
 
 export const MapModal: React.FC<MapModalProps> = ({
@@ -18,15 +23,28 @@ export const MapModal: React.FC<MapModalProps> = ({
   onClose,
   nodes,
   playerAgent,
+  storyNodes = [],
+  storyTreeState,
+  initialFocusedLocationId,
   onTravel,
+  onChooseStoryNode,
 }) => {
   const [selectedNodeId, setSelectedNodeId] = useState<string | undefined>(undefined);
 
   useEffect(() => {
-    if (isOpen && playerAgent) {
-      setSelectedNodeId(playerAgent.locationId);
+    if (isOpen) {
+      if (initialFocusedLocationId && nodes[initialFocusedLocationId]) {
+        setSelectedNodeId(initialFocusedLocationId);
+      } else if (playerAgent) {
+        setSelectedNodeId(playerAgent.locationId);
+      }
     }
-  }, [isOpen, playerAgent]);
+  }, [isOpen, playerAgent, initialFocusedLocationId, nodes]);
+
+  const storyLocationMarkers = useMemo(() => {
+    if (!storyTreeState || storyNodes.length === 0) return {};
+    return getStoryLocationMarkers(storyNodes, storyTreeState, playerAgent);
+  }, [storyNodes, storyTreeState, playerAgent]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -70,15 +88,18 @@ export const MapModal: React.FC<MapModalProps> = ({
   const allNodes: WorldNode[] = Object.values(nodes);
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md">
-      <div className="relative w-full max-w-2xl bg-[#111316] rounded-2xl shadow-2xl border border-white/12 flex flex-col max-h-[90vh] overflow-hidden">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-[#0b0907]/85 backdrop-blur-md">
+      <div
+        data-testid="map-hub-modal"
+        className="relative w-full max-w-2xl bg-[#1b1612] rounded-2xl shadow-2xl border border-[#e8ce9e]/16 flex flex-col max-h-[90vh] overflow-hidden"
+      >
         {/* Header */}
-        <div className="flex justify-between items-center px-5 py-4 border-b border-white/10 bg-[#16191e]">
+        <div className="flex justify-between items-center px-5 py-4 border-b border-[#e8ce9e]/14 bg-[#241d17]">
           <div>
-            <h2 className="text-lg font-serif text-[#f3efe7] font-semibold tracking-tight">
+            <h2 className="text-lg font-serif text-[#f4ead5] font-semibold tracking-tight">
               World Map
             </h2>
-            <p className="text-[11px] text-stone-400">
+            <p className="text-[11px] text-[#b6a68d]">
               Select a neighboring realm, city, town, or wild biome to travel
             </p>
           </div>
@@ -86,7 +107,7 @@ export const MapModal: React.FC<MapModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close World Map"
-            className="text-stone-400 hover:text-white p-1.5 rounded-lg bg-[#0b0d0e] border border-white/10 transition-colors"
+            className="text-[#b6a68d] hover:text-[#f4ead5] p-1.5 rounded-lg bg-[#120f0c] border border-[#e8ce9e]/16 transition-colors cursor-pointer"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -101,20 +122,21 @@ export const MapModal: React.FC<MapModalProps> = ({
         </div>
 
         {/* Map + Quick Destination Directory */}
-        <div className="p-4 sm:p-5 flex-1 overflow-y-auto space-y-5 bg-[#0b0d0e]">
+        <div className="p-4 sm:p-5 flex-1 overflow-y-auto space-y-5 bg-[#120f0c]">
           <div className="max-w-xl mx-auto">
             <WorldMap
               nodes={nodes}
               activeNodeId={currentLocationId}
               selectedNodeId={selectedNodeId}
               reachableNodeIds={reachableNodeIds}
+              storyLocationMarkers={storyLocationMarkers}
               onNodeClick={handleNodeClick}
             />
           </div>
 
-          {/* Destination Chips */}
+          {/* Destination List */}
           <div>
-            <div className="text-[10px] font-semibold uppercase tracking-widest text-stone-500 mb-2.5">
+            <div className="text-[10px] font-semibold uppercase tracking-widest text-[#b6a68d] mb-2.5">
               Realm Destinations ({allNodes.length})
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -134,29 +156,38 @@ export const MapModal: React.FC<MapModalProps> = ({
                     onClick={() => handleNodeClick(node.id)}
                     className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border cursor-pointer transition-colors ${
                       isSelected
-                        ? 'bg-[#16191e] border-[#d9b664]'
+                        ? 'bg-[#241d17] border-[#dfb563]'
                         : isReachable
-                        ? 'bg-[#111316] border-emerald-500/35 hover:border-[#d9b664]/60'
-                        : 'bg-[#111316] border-white/8 opacity-75 hover:opacity-100'
+                        ? 'bg-[#1b1612] border-[#59a976]/40 hover:border-[#dfb563]/60'
+                        : 'bg-[#1b1612] border-[#e8ce9e]/12 opacity-75 hover:opacity-100'
                     }`}
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-serif font-semibold text-[#f3efe7] truncate">
+                        <span className="text-xs font-serif font-semibold text-[#f4ead5] truncate">
                           {node.name}
                         </span>
-                        <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-[#0b0d0e] border border-white/10 text-stone-300 shrink-0">
-                          {stageBg.label}
+                        <span className="text-[9px] font-mono uppercase text-[#b6a68d] shrink-0">
+                          · {stageBg.label}
                         </span>
                       </div>
-                      <div className="text-[10px] text-stone-500 truncate mt-0.5">
+                      <div className="text-[10px] text-[#b6a68d]/80 truncate mt-0.5">
                         {node.type} · {isCurrent ? 'Current' : isReachable ? '1 Turn Travel' : 'Connected via roads'}
+                        {storyLocationMarkers[node.id]?.activeNode ? (
+                          <span className="text-[#dfb563] font-medium">
+                            {' '}· ★ {storyLocationMarkers[node.id].activeNode!.title}
+                          </span>
+                        ) : (storyLocationMarkers[node.id]?.availableNodes?.length || 0) > 0 ? (
+                          <span className="text-[#ecc981]">
+                            {' '}· ★ {storyLocationMarkers[node.id].availableNodes[0].title}
+                          </span>
+                        ) : null}
                       </div>
                     </div>
 
                     {isCurrent ? (
-                      <span className="text-[10px] font-medium uppercase text-sky-300 px-2 py-0.5 rounded bg-sky-950/50 border border-sky-500/30 shrink-0">
-                        Here
+                      <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-[#6c9be8] shrink-0 whitespace-nowrap">
+                        Current
                       </span>
                     ) : isReachable ? (
                       <button
@@ -166,7 +197,7 @@ export const MapModal: React.FC<MapModalProps> = ({
                           e.stopPropagation();
                           handleTravelClick(node.id);
                         }}
-                        className="px-2.5 py-1 rounded-lg bg-[#d9b664] hover:bg-[#e5c77e] text-[#0b0d0e] font-semibold text-[10px] uppercase tracking-wider shrink-0 transition-colors"
+                        className="px-2.5 py-1 rounded-lg bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-[10px] uppercase tracking-wider shrink-0 transition-colors cursor-pointer whitespace-nowrap"
                       >
                         Travel
                       </button>
@@ -179,13 +210,13 @@ export const MapModal: React.FC<MapModalProps> = ({
         </div>
 
         {/* Selection Details / Travel UI */}
-        <div className="px-5 py-3.5 bg-[#16191e] border-t border-white/10">
+        <div className="px-5 py-3.5 bg-[#241d17] border-t border-[#e8ce9e]/14">
           {selectedNode ? (
             <div className="flex flex-col gap-2">
-              <div className="flex justify-between items-start">
-                <div>
-                  <h3 className="text-base font-serif font-semibold text-[#f3efe7]">{selectedNode.name}</h3>
-                  <p className="text-[11px] text-[#d9b664]">
+              <div className="flex justify-between items-start gap-3">
+                <div className="min-w-0">
+                  <h3 className="text-base font-serif font-semibold text-[#f4ead5] truncate">{selectedNode.name}</h3>
+                  <p className="text-[11px] text-[#dfb563]">
                     {selectedNode.type} ·{' '}
                     {assetService.resolveStageBackground(
                       selectedNode.backgroundImage,
@@ -195,47 +226,77 @@ export const MapModal: React.FC<MapModalProps> = ({
                     ).label}
                   </p>
                 </div>
-                <div className="text-right">
-                  <div className="text-[11px] text-stone-400 capitalize">
+                <div className="text-right shrink-0">
+                  <div className="text-[11px] text-[#b6a68d] capitalize">
                     Faction: {selectedNode.controllingFaction}
                   </div>
-                  {selectedNode.blightLevel > 0 && (
-                    <div className="text-[11px] font-mono text-rose-400">
-                      Blight {selectedNode.blightLevel}%
-                    </div>
-                  )}
+                  <div className="text-[11px] font-mono tabular-nums text-[#f4ead5]">
+                    Stability {selectedNode.stability}%
+                  </div>
                 </div>
               </div>
 
-              <p className="text-xs text-stone-400 leading-relaxed">{selectedNode.description}</p>
+              <p className="text-xs text-[#b6a68d] leading-relaxed">{selectedNode.description}</p>
+
+              {/* Story Focus Hook on Selected Location */}
+              {(() => {
+                const marker = storyLocationMarkers[selectedNode.id];
+                const linkedFocus = marker?.activeNode || marker?.availableNodes?.[0];
+                if (!linkedFocus) return null;
+                return (
+                  <div className="mt-1 p-2.5 rounded-lg bg-[#120f0c] border border-[#dfb563]/35 flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-[10px] font-mono uppercase text-[#dfb563]">
+                        {marker?.activeNode ? '★ Active Story Focus' : '★ Story Focus Available'}
+                      </div>
+                      <div className="text-xs font-serif font-semibold text-[#f4ead5] truncate">
+                        {linkedFocus.title}
+                      </div>
+                    </div>
+                    {onChooseStoryNode && (
+                      <button
+                        type="button"
+                        data-testid={`map-trigger-story-${linkedFocus.id}`}
+                        onClick={() => {
+                          onClose();
+                          onChooseStoryNode(linkedFocus.id);
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-[11px] uppercase tracking-wider cursor-pointer transition-colors shrink-0 whitespace-nowrap"
+                      >
+                        Trigger Event
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
 
               {selectedNodeId !== currentLocationId && (
-                <div className="mt-1 pt-2 border-t border-white/8">
+                <div className="mt-1 pt-2 border-t border-[#e8ce9e]/12">
                   {travelCheck?.allowed ? (
                     <div className="flex items-center justify-between">
-                      <div className="text-xs text-stone-400">
+                      <div className="text-xs text-[#b6a68d]">
                         Cost{' '}
-                        <span className="text-stone-100 font-mono font-semibold">
+                        <span className="text-[#f4ead5] font-mono font-semibold tabular-nums">
                           {travelCheck.cost?.turns || 1} Turn
                         </span>
                       </div>
                       <button
                         type="button"
                         onClick={() => handleTravelClick(selectedNodeId)}
-                        className="px-4 py-1.5 bg-[#d9b664] text-[#0b0d0e] font-semibold uppercase tracking-wider text-xs rounded-lg hover:bg-[#e5c77e] transition-colors"
+                        className="px-4 py-1.5 bg-[#dfb563] text-[#120f0c] font-semibold uppercase tracking-wider text-xs rounded-lg hover:bg-[#ecc981] transition-colors cursor-pointer whitespace-nowrap"
                       >
                         Travel Here
                       </button>
                     </div>
                   ) : (
-                    <div className="flex items-center justify-between opacity-75">
-                      <div className="text-xs text-rose-400 font-medium">
+                    <div className="flex items-center justify-between opacity-80">
+                      <div className="text-xs text-[#cf564e] font-medium">
                         {travelCheck?.reason || 'Cannot travel here directly.'}
                       </div>
                       <button
                         type="button"
                         disabled
-                        className="px-3.5 py-1.5 bg-[#0b0d0e] text-stone-500 border border-white/10 font-semibold uppercase tracking-wider text-xs rounded-lg cursor-not-allowed"
+                        className="px-3.5 py-1.5 bg-[#120f0c] text-[#b6a68d]/60 border border-[#e8ce9e]/14 font-semibold uppercase tracking-wider text-xs rounded-lg cursor-not-allowed whitespace-nowrap"
                       >
                         Locked
                       </button>
@@ -245,7 +306,7 @@ export const MapModal: React.FC<MapModalProps> = ({
               )}
             </div>
           ) : (
-            <div className="flex items-center justify-center h-full text-stone-500 text-xs">
+            <div className="flex items-center justify-center h-full text-[#b6a68d] text-xs">
               Select a location to view details.
             </div>
           )}

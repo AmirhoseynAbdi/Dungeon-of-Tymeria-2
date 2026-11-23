@@ -86,3 +86,11 @@ test('groupStagedOfferItems aggregates flat staged items with icons, names, quan
   assert.equal(herb.totalPrice, 12);
   assert.ok(herb.icon.length > 0);
 });
+
+test('categorizeInventory places LORE items into dedicated lore category and preserves loreText, loreImage, and loreFont', () => {
+  const categorized = economyService.categorizeInventory(INITIAL_PLAYER);
+  assert.ok(Array.isArray(categorized.lore));
+  assert.ok(categorized.lore.some((i) => i.itemId === 'weathered_notebook'));
+  assert.ok(categorized.lore.some((i) => i.itemId === 'ancient_chronicle'));
+});
+

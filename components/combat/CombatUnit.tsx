@@ -5,10 +5,14 @@ import {
   Crosshair,
   Sword,
   Sparkles,
+  Flame,
+  Skull,
+  Heart,
 } from 'lucide-react';
-import { Agent, FloatingText, VFXType } from '../../types';
+import { Agent, EnemyPlannedIntent, FloatingText, VFXType } from '../../types';
 import { assetService } from '../../services/assetService';
 import { statService } from '../../services/statService';
+import { isAgentGuarding } from '../../services/combatService';
 import { getVfxProfile } from '../../services/vfxService';
 import { splitPortraitIndicators } from '../../services/statusEffectService';
 import { PortraitStatusChip } from '../StatusIndicatorIcon';
@@ -22,6 +26,7 @@ interface CombatUnitProps {
   isActive: boolean;
   unitAnimState: UnitAnimState;
   impactVfx?: VFXType;
+  plannedIntent?: EnemyPlannedIntent;
   onSelect?: () => void;
   onDoubleClick?: () => void;
   isLockedTarget?: boolean;
@@ -269,6 +274,7 @@ export const CombatUnit: React.FC<CombatUnitProps> = ({
   isActive,
   unitAnimState,
   impactVfx,
+  plannedIntent,
   onSelect,
   onDoubleClick,
   isLockedTarget,
@@ -277,6 +283,7 @@ export const CombatUnit: React.FC<CombatUnitProps> = ({
   isThinking,
 }) => {
   const { state } = useGame();
+  const isGuarding = isAgentGuarding(agent);
 
   // Check Enemy Targeting Status
   const enemyIntention = state.combatState.enemyIntention;
@@ -411,7 +418,42 @@ export const CombatUnit: React.FC<CombatUnitProps> = ({
       }`}
     >
       {/* TOP TARGET LOCK / TELEGRAPH LINE */}
-      <div className="h-6 flex items-center justify-center mb-1 z-30">
+      <div className="min-h-7 flex flex-col items-center justify-end gap-1 mb-1.5 z-30">
+        {isEnemy && !isDead && plannedIntent && (
+          <div
+            data-testid={`enemy-intent-${agent.id}`}
+            title={`Planned Next Turn: ${plannedIntent.label} (${plannedIntent.detail})`}
+            className={`flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[10px] font-medium whitespace-nowrap shadow ${
+              plannedIntent.category === 'HEAVY_ATTACK'
+                ? 'bg-rose-950/92 border-rose-500/60 text-rose-200'
+                : plannedIntent.category === 'ATTACK'
+                  ? 'bg-[#1a1416]/95 border-rose-500/40 text-rose-200'
+                  : plannedIntent.category === 'SPELL'
+                    ? 'bg-indigo-950/92 border-indigo-400/50 text-indigo-200'
+                    : plannedIntent.category === 'DEBUFF'
+                      ? 'bg-amber-950/92 border-amber-500/50 text-amber-200'
+                      : plannedIntent.category === 'HEAL'
+                        ? 'bg-emerald-950/92 border-emerald-500/50 text-emerald-200'
+                        : 'bg-sky-950/92 border-sky-400/50 text-sky-200'
+            }`}
+          >
+            {plannedIntent.category === 'DEFEND' ? (
+              <Shield size={10} className="shrink-0" />
+            ) : plannedIntent.category === 'HEAL' ? (
+              <Heart size={10} className="shrink-0" />
+            ) : plannedIntent.category === 'SPELL' ? (
+              <Flame size={10} className="shrink-0" />
+            ) : plannedIntent.category === 'DEBUFF' ? (
+              <Skull size={10} className="shrink-0" />
+            ) : (
+              <Sword size={10} className="shrink-0" />
+            )}
+            <span className="truncate max-w-[100px]">{plannedIntent.label}</span>
+            <span aria-hidden="true" className="opacity-50">·</span>
+            <span className="font-mono tabular-nums text-[9px] opacity-90">{plannedIntent.detail}</span>
+          </div>
+        )}
+
         <AnimatePresence mode="wait">
           {isTargetedByEnemy ? (
             <motion.div
@@ -427,6 +469,18 @@ export const CombatUnit: React.FC<CombatUnitProps> = ({
             >
               {enemyIntentType === 'harm' ? <Sword size={10} /> : <Sparkles size={10} />}
               <span>{enemyIntentType === 'harm' ? 'Incoming' : 'Buffing'}</span>
+            </motion.div>
+          ) : isGuarding && !isDead ? (
+            <motion.div
+              key="guarding-stance"
+              data-testid={`unit-guarding-${agent.id}`}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-950/90 border border-sky-400/50 text-sky-200 text-[10px] font-medium"
+            >
+              <Shield size={10} />
+              <span>Guarding · Riposte Ready</span>
             </motion.div>
           ) : isLockedTarget && isEnemy && !isDead ? (
             <motion.div

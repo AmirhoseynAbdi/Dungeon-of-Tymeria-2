@@ -10,6 +10,7 @@ import {
   MonsterAggression,
   MonsterBehaviorProfile,
   MonsterCombatTactic,
+  MonsterTelegraphStyle,
   Spell,
   WorldNode
 } from '../../types';
@@ -65,7 +66,6 @@ const DAMAGE_TYPES: DamageType[] = [
 
 const MONSTER_ROLES: { value: AgentRole; label: string }[] = [
   { value: 'NONE', label: 'Standard Creature (NONE)' },
-  { value: 'BLIGHT', label: 'Blighted Horror (BLIGHT)' },
   { value: 'BOSS', label: 'Apex Boss / Warlord (BOSS)' }
 ];
 
@@ -75,7 +75,7 @@ const MONSTER_PORTRAITS = [
   { label: 'Highway Bandit', value: 'bandit.png' },
   { label: 'Iron-Tusk Orc', value: 'orc.png' },
   { label: 'Restless Specter', value: 'ghost.png' },
-  { label: 'Blight Crawler', value: 'crawler.png' },
+  { label: 'Cavern Crawler', value: 'crawler.png' },
   { label: 'Skeleton Warrior', value: 'skeleton.png' },
   { label: 'Dark Warlord', value: 'guard.png' }
 ];
@@ -157,10 +157,39 @@ const THREAT_BADGE_STYLES: Record<ThreatTier, string> = {
   OVERLORD: 'bg-red-950/90 text-amber-300 border-amber-500/80'
 };
 
+const TELEGRAPH_STYLES: {
+  id: MonsterTelegraphStyle;
+  label: string;
+  desc: string;
+}[] = [
+  {
+    id: 'BALANCED',
+    label: 'Balanced Intent',
+    desc: 'Mixes standard strikes, skills, and occasional defensive stances.'
+  },
+  {
+    id: 'HEAVY_HITTER',
+    label: 'Heavy Hitter',
+    desc: 'Telegraphs high-damage martial strikes & crushing blows players should Guard against.'
+  },
+  {
+    id: 'WARDEN',
+    label: 'Warden / Bulwark',
+    desc: 'Frequently braces into Guard (+4 AC & Counter-Riposte) when threatened.'
+  },
+  {
+    id: 'HEXER',
+    label: 'Hexer / Caster',
+    desc: 'Prioritizes telegraphed spells and debilitating status curses.'
+  }
+];
+
 const DEFAULT_BEHAVIOR: MonsterBehaviorProfile = {
   aggression: 'AGGRESSIVE',
   combatTactic: 'BALANCED',
+  telegraphStyle: 'BALANCED',
   fleeThresholdPct: 15,
+  guardThresholdPct: 30,
   preferWeakestTarget: true,
   preferSpellcasting: false,
   loreNotes: 'A dangerous creature stalking the realm.'
@@ -229,7 +258,7 @@ export const BestiaryEditor: React.FC<BestiaryEditorProps> = ({
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [roleFilter, setRoleFilter] = useState<'ALL' | 'NONE' | 'BLIGHT' | 'BOSS'>('ALL');
+  const [roleFilter, setRoleFilter] = useState<'ALL' | 'NONE' | 'BOSS'>('ALL');
   const [activeTab, setActiveTab] = useState<'ALL' | 'STATS' | 'LOOT' | 'BEHAVIOR'>('ALL');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
@@ -551,7 +580,6 @@ export const BestiaryEditor: React.FC<BestiaryEditorProps> = ({
             >
               <option value="ALL">All Monster Classifications</option>
               <option value="NONE">Standard Monsters (NONE)</option>
-              <option value="BLIGHT">Blighted Horrors (BLIGHT)</option>
               <option value="BOSS">Apex Bosses (BOSS)</option>
             </select>
           </div>
@@ -1292,6 +1320,78 @@ export const BestiaryEditor: React.FC<BestiaryEditorProps> = ({
                         </button>
                       );
                     })}
+                  </div>
+                </div>
+
+                {/* Tactical Intent Telegraphing */}
+                <div className="bg-stone-950/80 p-4 rounded-xl border border-stone-800 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <label className="block text-xs font-bold text-amber-300 uppercase">
+                        Tactical Intent Telegraphing Style
+                      </label>
+                      <p className="text-[11px] text-stone-400">
+                        Controls what upcoming action badge this monster displays above its standee during combat.
+                      </p>
+                    </div>
+                    <span className="text-[11px] font-mono text-stone-300">
+                      Preview: {behavior.telegraphStyle || 'BALANCED'} · Guard below {behavior.guardThresholdPct ?? 30}% HP
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                    {TELEGRAPH_STYLES.map((st) => {
+                      const active = (behavior.telegraphStyle || 'BALANCED') === st.id;
+                      return (
+                        <button
+                          key={st.id}
+                          type="button"
+                          data-testid={`behavior-telegraph-${st.id}`}
+                          onClick={() =>
+                            setMob({
+                              ...mob,
+                              behaviorProfile: { ...behavior, telegraphStyle: st.id }
+                            })
+                          }
+                          className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                            active
+                              ? 'bg-amber-950/50 border-amber-500 text-white'
+                              : 'bg-stone-900/70 border-stone-800 text-stone-400 hover:border-stone-700'
+                          }`}
+                        >
+                          <div className="text-xs font-bold uppercase text-amber-300">{st.label}</div>
+                          <p className="text-[10px] text-stone-400 mt-0.5 leading-snug">{st.desc}</p>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-bold text-stone-300 uppercase">
+                        Guard &amp; Brace HP Threshold
+                      </label>
+                      <span className="text-xs font-mono font-bold text-sky-300">
+                        {behavior.guardThresholdPct ?? 30}% HP
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={60}
+                      step={5}
+                      value={behavior.guardThresholdPct ?? 30}
+                      onChange={(e) =>
+                        setMob({
+                          ...mob,
+                          behaviorProfile: {
+                            ...behavior,
+                            guardThresholdPct: parseInt(e.target.value, 10) || 0
+                          }
+                        })
+                      }
+                      className="w-full accent-sky-400"
+                    />
                   </div>
                 </div>
 

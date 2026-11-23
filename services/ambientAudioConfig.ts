@@ -186,7 +186,7 @@ export const resolveSpellSoundKey = (rawType: string = ''): NormalizedSpellSound
   if (lower.includes('shield') || lower.includes('armor') || lower.includes('ward') || lower.includes('block')) {
     return 'shield';
   }
-  if (lower.includes('poison') || lower.includes('venom') || lower.includes('acid') || lower.includes('blight')) {
+  if (lower.includes('poison') || lower.includes('venom') || lower.includes('acid')) {
     return 'poison';
   }
   if (lower.includes('curse') || lower.includes('hex') || lower.includes('drain') || lower.includes('necro') || lower.includes('shadow')) {

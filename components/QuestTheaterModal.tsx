@@ -6,6 +6,10 @@ import {
   QuestStepOption,
 } from '../types';
 import { assetService, BiomeType } from '../services/assetService';
+import {
+  getVisibleStepOptions,
+  resolveCurrentQuestStep,
+} from '../services/questService';
 import { PopupBiomeStage } from './PopupBiomeStage';
 import {
   Compass,
@@ -45,29 +49,27 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
   const y = useMotionValue(0);
 
   // 3D Perspective & Parallax Transforms for the Quest Stage
-  const bgX = useTransform(x, [-300, 300], [30, -30]);
-  const bgY = useTransform(y, [-220, 220], [18, -18]);
-  const bgRotateY = useTransform(x, [-300, 300], [-6, 6]);
   const charRotateZ = useTransform(x, [-260, 260], [-8, 8]);
   const charRotateY = useTransform(x, [-260, 260], [14, -14]);
 
   if (!quest || !progress || isCombatOpen) return null;
 
-  const totalSteps = quest.steps.length;
   const isCompleted = Boolean(progress.isCompleted);
-  const stepIndex = Math.min(Math.max(0, progress.currentStepIndex), Math.max(0, totalSteps - 1));
-  const currentStep = quest.steps[stepIndex];
+  const { step: currentStep } = resolveCurrentQuestStep(quest, progress);
 
   if (!currentStep) return null;
+
+  const visibleOptions = getVisibleStepOptions(currentStep, progress);
+  const activeRouteLabel = currentStep.pathLabel || progress.activePathLabel;
 
   // Quest Encounters support 1 to 4 options:
   // If 1 option (storytelling encounter): any swipe direction triggers option[0]
   // If 2 to 4 options: 0 = Left, 1 = Right, 2 = Up, 3 = Down
-  const isSingleStoryOption = currentStep.options.length === 1;
-  const optLeft = currentStep.options[0];
-  const optRight = currentStep.options[1];
-  const optUp = currentStep.options[2];
-  const optDown = currentStep.options[3];
+  const isSingleStoryOption = visibleOptions.length === 1;
+  const optLeft = visibleOptions[0];
+  const optRight = visibleOptions[1];
+  const optUp = visibleOptions[2];
+  const optDown = visibleOptions[3];
 
   const getQuestRollHint = (opt?: QuestStepOption): string | null => {
     if (!opt?.isCheck || !opt.checkAttribute || !opt.difficultyClass) return null;
@@ -93,7 +95,6 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
       return;
     }
 
-    // Storytelling 1-option encounter: any swipe advances the story
     if (isSingleStoryOption && optLeft) {
       handleChoose(optLeft);
       return;
@@ -130,19 +131,33 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
     y.set(0);
   };
 
-  // Pick one of the 8 biomes (forest, desert, mountain, dungeon, swamp, tundra, city, town) based on the quest step's setting
+  // Pick biome based on the quest step's setting
   const stepBiome: BiomeType = (() => {
     const text = `${currentStep.title} ${currentStep.targetName} ${currentStep.description}`.toLowerCase();
-    if (text.includes('estate') || text.includes('manor') || text.includes('courtyard') || text.includes('lord')) {
+    if (
+      text.includes('estate') ||
+      text.includes('manor') ||
+      text.includes('courtyard') ||
+      text.includes('lord') ||
+      text.includes('citadel') ||
+      text.includes('vault')
+    ) {
       return 'city';
     }
-    if (text.includes('homestead') || text.includes('wagon') || text.includes('cart') || text.includes('market')) {
+    if (
+      text.includes('homestead') ||
+      text.includes('wagon') ||
+      text.includes('cart') ||
+      text.includes('market') ||
+      text.includes('wharf') ||
+      text.includes('broker')
+    ) {
       return 'town';
     }
     if (text.includes('ford') || text.includes('river') || text.includes('mire') || text.includes('reeds')) {
       return 'swamp';
     }
-    if (text.includes('cellar') || text.includes('cages') || text.includes('warden') || text.includes('vault')) {
+    if (text.includes('cellar') || text.includes('cages') || text.includes('warden') || text.includes('crypt')) {
       return 'dungeon';
     }
     if (text.includes('dunes') || text.includes('oasis') || text.includes('desert')) {
@@ -165,7 +180,8 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#060908] overflow-hidden flex flex-col justify-between select-none"
+      data-testid="quest-theater-modal"
+      className="fixed inset-0 z-50 bg-[#120f0c] overflow-hidden flex flex-col justify-between select-none"
       style={{ perspective: '1200px' }}
     >
       {/* Engine Scene Stage Backdrop */}
@@ -177,24 +193,23 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
         dragY={y}
       />
 
-      {/* Top Campaign Progress Bar & Objective Header */}
+      {/* Top Objective Header (no step counters or progression bars) */}
       <div className="relative z-30 w-full max-w-3xl mx-auto px-4 pt-3">
-        <div className="bg-[#111316]/90 backdrop-blur-md border border-white/12 rounded-xl px-4 py-2.5 shadow-xl">
+        <div className="bg-[#1b1612]/92 backdrop-blur-md border border-[#e8ce9e]/16 rounded-xl px-4 py-2.5 shadow-xl">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-[#16191e] border border-white/10 flex items-center justify-center text-[#d9b664] shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-[#241d17] border border-[#e8ce9e]/14 flex items-center justify-center text-[#dfb563] shrink-0">
                 <ScrollText size={15} />
               </div>
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-semibold uppercase tracking-widest text-[#d9b664]">
-                    Quest
-                  </span>
-                  <span className="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded bg-[#0b0d0e] border border-white/10 text-stone-300">
-                    {isCompleted ? 'Completed' : `Step ${stepIndex + 1}/${totalSteps}`}
-                  </span>
+                <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest">
+                  <span className="text-[#dfb563]">Quest</span>
+                  {activeRouteLabel && !isCompleted && (
+                    <span className="text-[#b6a68d]">· {activeRouteLabel}</span>
+                  )}
+                  {isCompleted && <span className="text-[#59a976]">· Completed</span>}
                 </div>
-                <h2 className="text-sm sm:text-base font-serif font-semibold text-[#f3efe7] truncate">
+                <h2 className="text-sm sm:text-base font-serif font-semibold text-[#f4ead5] truncate">
                   {quest.title} — {currentStep.title}
                 </h2>
               </div>
@@ -202,77 +217,63 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
 
             <button
               type="button"
+              data-testid="quest-theater-pause-btn"
               onClick={onPauseTheater}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#16191e] hover:bg-[#1e2229] text-stone-200 border border-white/10 text-xs font-medium transition-colors shrink-0"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#241d17] hover:bg-[#2d241c] text-[#f4ead5] border border-[#e8ce9e]/16 text-xs font-medium transition-colors shrink-0 cursor-pointer whitespace-nowrap"
             >
               <PauseCircle size={14} />
               <span>{isCompleted ? 'Close' : 'Pause'}</span>
             </button>
           </div>
 
-          {/* Step Pips */}
-          <div className="mt-2.5 flex items-center gap-1">
-            {quest.steps.map((s, idx) => {
-              const done = isCompleted || idx < stepIndex;
-              const active = !isCompleted && idx === stepIndex;
-              return (
-                <div
-                  key={s.id || idx}
-                  className={`h-1 flex-1 rounded-full transition-all ${
-                    done
-                      ? 'bg-[#46b978]'
-                      : active
-                      ? 'bg-[#d9b664]'
-                      : 'bg-white/10'
-                  }`}
-                />
-              );
-            })}
-          </div>
-
-          {/* Step Objective Banner */}
+          {/* Objective Banner */}
           {!isCompleted && (
-            <div className="mt-2 pt-2 border-t border-white/8 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-1.5 text-stone-200">
-                <Compass size={13} className="text-[#d9b664] shrink-0" />
-                <span className="text-stone-400">Objective:</span>
+            <div className="mt-2 pt-2 border-t border-[#e8ce9e]/12 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-1.5 text-[#f4ead5]">
+                <Compass size={13} className="text-[#dfb563] shrink-0" />
+                <span className="text-[#b6a68d]">Objective:</span>
                 <span>{currentStep.objective}</span>
               </div>
-              <span className="flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded bg-[#0b0d0e] border border-white/10 text-stone-300">
+              <span className="flex items-center gap-1 text-[11px] text-[#b6a68d]">
                 {currentStep.interactionType === 'NPC' ? <User size={11} /> : <MapPin size={11} />}
-                {currentStep.targetName}
+                <span>{currentStep.targetName}</span>
               </span>
             </div>
           )}
         </div>
 
-        {/* Previous Step Outcome Log */}
+        {/* Previous Outcome Log */}
         {progress.lastOutcomeLog && !isCompleted && (
-          <div className="mt-1.5 px-3.5 py-2 rounded-lg bg-[#111316]/90 border border-white/10 text-xs text-stone-200 flex items-start gap-2 shadow-lg">
-            <Sparkles size={13} className="text-[#d9b664] shrink-0 mt-0.5" />
+          <div className="mt-1.5 px-3.5 py-2 rounded-lg bg-[#1b1612]/92 border border-[#e8ce9e]/14 text-xs text-[#f4ead5] flex items-start gap-2 shadow-lg">
+            <Sparkles size={13} className="text-[#dfb563] shrink-0 mt-0.5" />
             <span className="leading-snug">{progress.lastOutcomeLog}</span>
           </div>
         )}
       </div>
 
-      {/* Center Stage: Swipable Character/Location Figure or Completion Trophy */}
+      {/* Center Stage: Swipable Character/Location Figure or Completion Summary */}
       <AnimatePresence mode="wait">
         {!isCompleted ? (
-          <React.Fragment key={`quest_stage_${quest.id}_${stepIndex}`}>
-            {/* Minimalist Left & Right Directional Controls (Desktop / Tablet; Mobile uses bottom card options + swipe) */}
+          <React.Fragment key={`quest_stage_${quest.id}_${currentStep.id}`}>
+            {/* Minimalist Left & Right Directional Controls */}
             {optLeft && (
               <div className="hidden sm:block absolute left-10 md:left-16 top-[44%] -translate-y-1/2 z-30 pointer-events-auto">
                 <button
                   type="button"
                   onClick={() => handleChoose(optLeft)}
-                  className="group flex items-center gap-2 px-3 py-2 rounded-xl bg-[#111316]/85 backdrop-blur-md border border-white/12 hover:border-[#d9b664]/60 text-stone-200 hover:text-[#f3efe7] active:scale-95 transition-all shadow-lg max-w-[240px]"
+                  className="group flex items-center gap-2 px-3 py-2 rounded-xl bg-[#1b1612]/90 backdrop-blur-md border border-[#e8ce9e]/18 hover:border-[#dfb563]/70 text-[#f4ead5] active:scale-95 transition-all shadow-lg max-w-[240px] cursor-pointer"
                 >
-                  <ChevronLeft size={16} className="text-[#d9b664] shrink-0 group-hover:-translate-x-0.5 transition-transform" />
+                  <ChevronLeft size={16} className="text-[#dfb563] shrink-0 group-hover:-translate-x-0.5 transition-transform" />
                   <div className="text-left leading-tight">
                     <span className="text-xs font-medium line-clamp-2">{optLeft.label}</span>
                     {getQuestRollHint(optLeft) && (
-                      <span className="block font-mono text-[10px] text-[#d9b664] mt-0.5">
+                      <span className="block font-mono text-[10px] text-[#dfb563] mt-0.5">
                         [{getQuestRollHint(optLeft)}]
+                      </span>
+                    )}
+                    {optLeft.branchTag && (
+                      <span className="block text-[10px] text-[#b6a68d] mt-0.5">
+                        {optLeft.branchTag}
                       </span>
                     )}
                   </div>
@@ -288,17 +289,22 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
                   <button
                     type="button"
                     onClick={() => handleChoose(targetOpt)}
-                    className="group flex items-center gap-2 px-3 py-2 rounded-xl bg-[#111316]/85 backdrop-blur-md border border-white/12 hover:border-[#d9b664]/60 text-stone-200 hover:text-[#f3efe7] active:scale-95 transition-all shadow-lg max-w-[240px]"
+                    className="group flex items-center gap-2 px-3 py-2 rounded-xl bg-[#1b1612]/90 backdrop-blur-md border border-[#e8ce9e]/18 hover:border-[#dfb563]/70 text-[#f4ead5] active:scale-95 transition-all shadow-lg max-w-[240px] cursor-pointer"
                   >
                     <div className="text-right leading-tight">
                       <span className="text-xs font-medium line-clamp-2">{targetOpt.label}</span>
                       {hint && (
-                        <span className="block font-mono text-[10px] text-[#d9b664] mt-0.5">
+                        <span className="block font-mono text-[10px] text-[#dfb563] mt-0.5">
                           [{hint}]
                         </span>
                       )}
+                      {targetOpt.branchTag && (
+                        <span className="block text-[10px] text-[#b6a68d] mt-0.5">
+                          {targetOpt.branchTag}
+                        </span>
+                      )}
                     </div>
-                    <ChevronRight size={16} className="text-[#d9b664] shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                    <ChevronRight size={16} className="text-[#dfb563] shrink-0 group-hover:translate-x-0.5 transition-transform" />
                   </button>
                 </div>
               );
@@ -321,12 +327,12 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
                 <button
                   type="button"
                   onClick={() => handleChoose(optUp)}
-                  className="hidden sm:flex mb-2 items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#111316]/85 backdrop-blur-md border border-white/12 hover:border-[#d9b664]/60 text-stone-200 text-xs font-medium shadow-lg active:scale-95 transition-all"
+                  className="hidden sm:flex mb-2 items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1b1612]/90 backdrop-blur-md border border-[#e8ce9e]/18 hover:border-[#dfb563]/70 text-[#f4ead5] text-xs font-medium shadow-lg active:scale-95 transition-all cursor-pointer"
                 >
-                  <ChevronUp size={15} className="text-[#d9b664] shrink-0" />
+                  <ChevronUp size={15} className="text-[#dfb563] shrink-0" />
                   <span>{optUp.label}</span>
                   {getQuestRollHint(optUp) && (
-                    <span className="font-mono text-[10px] text-[#d9b664] ml-0.5">
+                    <span className="font-mono text-[10px] text-[#dfb563] ml-0.5">
                       [{getQuestRollHint(optUp)}]
                     </span>
                   )}
@@ -334,10 +340,10 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
               )}
 
               <div className="relative flex flex-col items-center">
-                {/* Clean Dialogue Caption */}
-                <div className="hidden md:block absolute -top-5 left-[78%] w-64 z-30 pointer-events-none">
-                  <div className="px-3.5 py-2 rounded-xl bg-[#111316]/90 backdrop-blur-md border border-white/12 shadow-xl">
-                    <p className="text-xs text-[#f3efe7] leading-snug line-clamp-3">
+                {/* Clean Dialogue Caption positioned clear of the UP option */}
+                <div className="hidden md:block absolute top-10 left-[94%] w-64 z-30 pointer-events-none">
+                  <div className="px-3.5 py-2 rounded-xl bg-[#1b1612]/92 backdrop-blur-md border border-[#e8ce9e]/18 shadow-xl">
+                    <p className="text-xs text-[#f4ead5] leading-snug line-clamp-3">
                       {speechQuote}
                     </p>
                   </div>
@@ -366,12 +372,12 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
                 <button
                   type="button"
                   onClick={() => handleChoose(optDown)}
-                  className="hidden sm:flex mt-1 items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#111316]/85 backdrop-blur-md border border-white/12 hover:border-[#d9b664]/60 text-stone-200 text-xs font-medium shadow-lg active:scale-95 transition-all"
+                  className="hidden sm:flex mt-1 items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1b1612]/90 backdrop-blur-md border border-[#e8ce9e]/18 hover:border-[#dfb563]/70 text-[#f4ead5] text-xs font-medium shadow-lg active:scale-95 transition-all cursor-pointer"
                 >
-                  <ChevronDown size={15} className="text-[#d9b664] shrink-0" />
+                  <ChevronDown size={15} className="text-[#dfb563] shrink-0" />
                   <span>{optDown.label}</span>
                   {getQuestRollHint(optDown) && (
-                    <span className="font-mono text-[10px] text-[#d9b664] ml-0.5">
+                    <span className="font-mono text-[10px] text-[#dfb563] ml-0.5">
                       [{getQuestRollHint(optDown)}]
                     </span>
                   )}
@@ -379,24 +385,26 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
               )}
             </MotionDiv>
 
-            {/* Bottom-Left Minimalist Encounter Card for Quest Step */}
+            {/* Bottom-Left Encounter Card for Quest Scene */}
             <div className="absolute bottom-3 left-3 right-3 sm:right-auto sm:left-4 sm:bottom-4 z-30 sm:w-[400px] md:w-[440px] pointer-events-auto">
-              <div className="rounded-xl bg-[#111316]/90 backdrop-blur-md border border-white/12 p-3.5 sm:p-4 shadow-2xl">
-                <div className="flex items-center justify-between border-b border-white/8 pb-2 mb-2">
-                  <span className="font-serif font-semibold text-sm text-[#f3efe7] truncate">
+              <div className="rounded-xl bg-[#1b1612]/94 backdrop-blur-md border border-[#e8ce9e]/18 p-3.5 sm:p-4 shadow-2xl">
+                <div className="flex items-center justify-between border-b border-[#e8ce9e]/12 pb-2 mb-2">
+                  <span className="font-serif font-semibold text-sm text-[#f4ead5] truncate">
                     {currentStep.targetName}
                   </span>
-                  <span className="font-mono text-[10px] text-stone-400 tabular-nums shrink-0 ml-2">
-                    Step {stepIndex + 1}/{totalSteps}
-                  </span>
+                  {activeRouteLabel && (
+                    <span className="text-[11px] text-[#b6a68d] shrink-0 ml-2">
+                      {activeRouteLabel}
+                    </span>
+                  )}
                 </div>
 
-                <p className="text-xs sm:text-sm text-stone-300 leading-relaxed">
+                <p className="text-xs sm:text-sm text-[#e6dac3] leading-relaxed">
                   {currentStep.description}
                 </p>
 
-                <div className="mt-3 pt-2.5 border-t border-white/8 flex flex-wrap items-center gap-1.5">
-                  {currentStep.options.slice(0, 4).map((opt, idx) => {
+                <div className="mt-3 pt-2.5 border-t border-[#e8ce9e]/12 flex flex-col gap-1.5">
+                  {visibleOptions.slice(0, 4).map((opt, idx) => {
                     const arrow =
                       isSingleStoryOption
                         ? '→'
@@ -413,16 +421,25 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
                         key={opt.id || idx}
                         type="button"
                         onClick={() => handleChoose(opt)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#16191e] hover:bg-[#1e2229] text-stone-200 hover:text-[#d9b664] border border-white/10 hover:border-[#d9b664]/50 text-[11px] font-medium transition-colors cursor-pointer active:scale-95"
+                        className="w-full min-h-[40px] flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-[#241d17] hover:bg-[#2d241c] text-[#f4ead5] hover:text-[#ecc981] border border-[#e8ce9e]/14 hover:border-[#dfb563]/60 text-xs font-medium text-left transition-colors cursor-pointer active:scale-[0.99]"
                       >
-                        <span className="text-[#d9b664]">{arrow}</span>
-                        <span>{opt.label}</span>
-                        {hint && (
-                          <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[#d9b664] ml-0.5">
-                            <Dices size={10} />
-                            [{hint}]
-                          </span>
-                        )}
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          <span className="text-[#dfb563] shrink-0">{arrow}</span>
+                          <span className="truncate">{opt.label}</span>
+                        </span>
+                        <span className="flex items-center gap-2 shrink-0">
+                          {opt.branchTag && (
+                            <span className="text-[10px] text-[#b6a68d]">
+                              {opt.branchTag}
+                            </span>
+                          )}
+                          {hint && (
+                            <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[#dfb563]">
+                              <Dices size={10} />
+                              <span>{hint}</span>
+                            </span>
+                          )}
+                        </span>
                       </button>
                     );
                   })}
@@ -432,37 +449,45 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
           </React.Fragment>
         ) : (
           <div className="relative z-30 flex-1 flex items-center justify-center p-4">
-            <div className="w-full max-w-md bg-[#111316] border border-white/12 rounded-2xl p-6 text-center shadow-2xl flex flex-col items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-[#16191e] border border-[#d9b664]/40 flex items-center justify-center text-[#d9b664]">
+            <div className="w-full max-w-md bg-[#1b1612] border border-[#e8ce9e]/18 rounded-2xl p-6 text-center shadow-2xl flex flex-col items-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-[#241d17] border border-[#dfb563]/45 flex items-center justify-center text-[#dfb563]">
                 <Trophy size={26} />
               </div>
 
               <div>
-                <span className="text-[10px] font-semibold uppercase tracking-widest text-[#46b978]">
-                  Quest Completed · {totalSteps} Steps
+                <span className="text-[10px] font-semibold uppercase tracking-widest text-[#59a976]">
+                  Quest Completed
+                  {progress.activePathLabel ? ` · ${progress.activePathLabel}` : ''}
                 </span>
-                <h3 className="text-xl sm:text-2xl font-serif font-semibold text-[#f3efe7] mt-1">
-                  {quest.title}
+                <h3 className="text-xl sm:text-2xl font-serif font-semibold text-[#f4ead5] mt-1">
+                  {progress.endingTitle || quest.title}
                 </h3>
-                <p className="text-xs sm:text-sm text-stone-400 mt-2 leading-relaxed">
-                  {progress.lastOutcomeLog || quest.summary}
+                {progress.endingTitle && (
+                  <p className="text-xs text-[#b6a68d] mt-0.5">{quest.title}</p>
+                )}
+                <p className="text-xs sm:text-sm text-[#b6a68d] mt-2 leading-relaxed">
+                  {progress.endingSummary || progress.lastOutcomeLog || quest.summary}
                 </p>
               </div>
 
-              <div className="w-full bg-[#16191e] border border-white/8 rounded-xl p-3.5 flex items-center justify-around">
+              <div className="w-full bg-[#241d17] border border-[#e8ce9e]/14 rounded-xl p-3.5 flex items-center justify-around">
                 <div className="flex items-center gap-2">
-                  <Coins size={16} className="text-[#d9b664]" />
+                  <Coins size={16} className="text-[#dfb563]" />
                   <div className="text-left">
-                    <div className="text-[10px] uppercase text-stone-500">Gold</div>
-                    <div className="text-sm font-mono font-semibold tabular-nums text-[#d9b664]">+{quest.rewards.gold}g</div>
+                    <div className="text-[10px] uppercase text-[#b6a68d]">Gold</div>
+                    <div className="text-sm font-mono font-semibold tabular-nums text-[#dfb563]">
+                      +{quest.rewards.gold}g
+                    </div>
                   </div>
                 </div>
-                <div className="h-8 w-px bg-white/10" />
+                <div className="h-8 w-px bg-[#e8ce9e]/14" />
                 <div className="flex items-center gap-2">
-                  <Sparkles size={16} className="text-[#46b978]" />
+                  <Sparkles size={16} className="text-[#59a976]" />
                   <div className="text-left">
-                    <div className="text-[10px] uppercase text-stone-500">Experience</div>
-                    <div className="text-sm font-mono font-semibold tabular-nums text-[#46b978]">+{quest.rewards.xp} XP</div>
+                    <div className="text-[10px] uppercase text-[#b6a68d]">Experience</div>
+                    <div className="text-sm font-mono font-semibold tabular-nums text-[#59a976]">
+                      +{quest.rewards.xp} XP
+                    </div>
                   </div>
                 </div>
               </div>
@@ -470,7 +495,7 @@ export const QuestTheaterModal: React.FC<QuestTheaterModalProps> = ({
               <button
                 type="button"
                 onClick={onPauseTheater}
-                className="w-full py-3 px-5 rounded-xl bg-[#d9b664] hover:bg-[#e5c77e] text-[#0b0d0e] font-semibold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors"
+                className="w-full py-3 px-5 rounded-xl bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <CheckCircle2 size={16} />
                 <span>Return to Realm</span>

@@ -1,6 +1,6 @@
 
 import React, { useRef, useCallback } from 'react';
-import { Agent, AgentAction, CombatState, GameSettings } from '../../types';
+import { Agent, AgentAction, CombatState, EnemyPlannedIntent, GameSettings } from '../../types';
 import { combatService } from '../../services/combatService';
 import { spellService } from '../../services/spellService';
 import { statService } from '../../services/statService';
@@ -27,12 +27,13 @@ interface CombatLogicProps {
     setWorldNodes: React.Dispatch<React.SetStateAction<any>>;
     currentLocationId: string;
     onSaveProgress?: (agents: Record<string, Agent>, worldNodes?: Record<string, any>) => void;
+    onCombatVictory?: (defeatedEnemies: Agent[], locationId: string) => void;
 }
 
 export const useCombatLogic = ({
     agents, playerAgentId, combatState, gameSettings,
     setAgents, setCombatState, setUiState, setCurrentVfx, setDiceRollRequest, addLog,
-    agentsRef, gameSettingsRef, setWorldNodes, currentLocationId, onSaveProgress
+    agentsRef, gameSettingsRef, setWorldNodes, currentLocationId, onSaveProgress, onCombatVictory
 }: CombatLogicProps) => {
 
     const vfxCallbackRef = useRef<(() => void) | null>(null);
@@ -45,6 +46,30 @@ export const useCombatLogic = ({
         setAgents(next);
         return next;
     }, [agentsRef, setAgents]);
+
+    const buildPlannedIntents = useCallback(
+        (
+            liveAgents: Record<string, Agent>,
+            opponentIds: string[],
+            allyIds: string[],
+            roundNumber: number
+        ): Record<string, EnemyPlannedIntent> => {
+            const intents: Record<string, EnemyPlannedIntent> = {};
+            const heroSide = [liveAgents[playerAgentId], ...allyIds.map((id) => liveAgents[id])].filter(
+                (a): a is Agent => Boolean(a && a.stats.hp > 0)
+            );
+            const enemySide = opponentIds
+                .map((id) => liveAgents[id])
+                .filter((a): a is Agent => Boolean(a && a.stats.hp > 0));
+
+            enemySide.forEach((enemy) => {
+                const otherEnemies = enemySide.filter((e) => e.id !== enemy.id);
+                intents[enemy.id] = combatService.planEnemyIntent(enemy, heroSide, otherEnemies, roundNumber);
+            });
+            return intents;
+        },
+        [playerAgentId]
+    );
 
     const prepareTurn = (agentId: string) => {
         commitAgents(prev => {
@@ -94,10 +119,12 @@ export const useCombatLogic = ({
             return nextNodes;
         });
 
+        const defeatedEnemies = Object.values(enemyMap).filter(e => e.stats.hp <= 0);
         const victoryState: CombatState = {
             ...combatStateRef.current,
             isActive: true,
             thinkingAgentId: undefined,
+            plannedIntents: {},
             victoryData: { xp: totalXp, gold: totalGold, items: totalLoot },
             turnQueue: [],
             currentTurnIndex: 0
@@ -108,6 +135,7 @@ export const useCombatLogic = ({
         if (levelsGained > 0) {
             addLog(`Level Up! Reached Level ${leveledPlayer.level} (+${pointsGained} Stat Points).`, 'loot');
         }
+        onCombatVictory?.(defeatedEnemies, currentLocationId);
         audioService.playUiSound('success');
     };
 
@@ -125,12 +153,18 @@ export const useCombatLogic = ({
         }
 
         const nextAgentId = queue[nextIndex];
+        const wrappedToNewRound = nextIndex === 0;
+        const refreshedIntents = wrappedToNewRound
+            ? buildPlannedIntents(agentsRef.current, prev.opponentIds, prev.allyIds, nextTurnCount)
+            : prev.plannedIntents;
+
         const nextState: CombatState = {
             ...prev,
             currentTurnIndex: nextIndex,
             turnCount: nextTurnCount,
             thinkingAgentId: undefined,
-            enemyIntention: undefined
+            enemyIntention: undefined,
+            plannedIntents: refreshedIntents,
         };
 
         combatStateRef.current = nextState;
@@ -138,7 +172,7 @@ export const useCombatLogic = ({
         setTimeout(() => processTurnLoop(nextAgentId, nextState), 100);
     };
 
-    const runEnemyTurn = (enemyId: string, combatStateRef: CombatState) => {
+    const runEnemyTurn = (enemyId: string, activeCombatState: CombatState) => {
         const currentAgents = agentsRef.current;
         const enemyAgent = currentAgents[enemyId];
         const player = currentAgents[playerAgentId];
@@ -147,19 +181,26 @@ export const useCombatLogic = ({
         if (!enemyAgent || enemyAgent.stats.hp <= 0) { advanceTurn(); return; }
         if (enemyAgent.stats.concentration <= 0) { advanceTurn(); return; }
 
-        const opponents = combatStateRef.opponentIds.includes(enemyId)
-            ? [currentAgents[playerAgentId], ...combatStateRef.allyIds.map(id => currentAgents[id])]
-            : combatStateRef.opponentIds.map(id => currentAgents[id]);
+        const opponents = activeCombatState.opponentIds.includes(enemyId)
+            ? [currentAgents[playerAgentId], ...activeCombatState.allyIds.map(id => currentAgents[id])]
+            : activeCombatState.opponentIds.map(id => currentAgents[id]);
 
-        const allies = combatStateRef.opponentIds.includes(enemyId)
-            ? combatStateRef.opponentIds.filter(id => id !== enemyId).map(id => currentAgents[id])
-            : [currentAgents[playerAgentId], ...combatStateRef.allyIds.filter(id => id !== enemyId).map(id => currentAgents[id])];
+        const allies = activeCombatState.opponentIds.includes(enemyId)
+            ? activeCombatState.opponentIds.filter(id => id !== enemyId).map(id => currentAgents[id])
+            : [currentAgents[playerAgentId], ...activeCombatState.allyIds.filter(id => id !== enemyId).map(id => currentAgents[id])];
 
         const validOpponents = opponents.filter(Boolean);
         const validAllies = allies.filter(Boolean);
 
-        const plannedAction = combatService.getAiDecision(enemyAgent, validOpponents, validAllies);
-        const intentionType = combatService.determineActionIntent(plannedAction);
+        const telegraphed = combatStateRef.current.plannedIntents?.[enemyId];
+        const plannedAction =
+            telegraphed?.action && combatService.canAfford(enemyAgent, telegraphed.action.costs)
+                ? telegraphed.action
+                : combatService.getAiDecision(enemyAgent, validOpponents, validAllies);
+        const intentionType =
+            plannedAction.type === 'guard'
+                ? 'help'
+                : combatService.determineActionIntent(plannedAction);
 
         setCombatState(prev => ({
             ...prev,
@@ -207,11 +248,14 @@ export const useCombatLogic = ({
                         if (!mergedTexts[id]) mergedTexts[id] = [];
                         mergedTexts[id] = [...mergedTexts[id], ...texts];
                     });
+                    const remainingIntents = { ...(prev.plannedIntents || {}) };
+                    delete remainingIntents[enemyId];
 
                     return {
                         ...prev,
                         thinkingAgentId: undefined,
                         enemyIntention: undefined,
+                        plannedIntents: remainingIntents,
                         combatLog: [...prev.combatLog, ...result.logs],
                         vfxQueue: result.vfx ? [result.vfx] : [],
                         vfxTimestamp: Date.now(),
@@ -220,7 +264,7 @@ export const useCombatLogic = ({
                     };
                 });
 
-                setAgents(prev => {
+                commitAgents(prev => {
                     const next = { ...prev };
                     if (result.updatedPlayer) next[playerAgentId] = result.updatedPlayer;
                     Object.values(result.updatedOpponents).forEach(a => next[a.id] = a);
@@ -332,11 +376,14 @@ export const useCombatLogic = ({
         agentsRef.current = nextAgents;
         setAgents(nextAgents);
 
+        const initialIntents = buildPlannedIntents(nextAgents, uniqueOpponents, uniqueAllies, 1);
+
         const initialState: CombatState = {
             isActive: true,
             opponentIds: uniqueOpponents,
             allyIds: uniqueAllies,
             thinkingAgentId: undefined,
+            plannedIntents: initialIntents,
             turnCount: 1,
             combatLog: [`Turn-Based Combat! Order: ${turnQueue.map(id => nextAgents[id]?.name).join(' → ')}`],
             vfxQueue: [],
@@ -429,6 +476,11 @@ export const useCombatLogic = ({
                 applyResults();
             }
         };
+
+        if (action.type === 'guard') {
+            runVfxAndApply();
+            return;
+        }
 
         const primaryTarget =
             (action.targetId && opMap[action.targetId]) ||

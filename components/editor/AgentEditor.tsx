@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Agent, AgentType, AgentRole, Attribute, DamageType, ItemDefinition, WorldNode } from '../../types';
+import { Agent, AgentType, AgentRole, Attribute, DamageType, ItemDefinition, VariableValue, WorldNode } from '../../types';
 import { StatStepper } from './shared/StatStepper';
 import { TagSelector } from './shared/TagSelector';
 import {
@@ -11,12 +11,21 @@ import {
   Search,
   User,
   CheckCircle2,
-  Pickaxe
+  Pickaxe,
+  HeartHandshake,
+  SlidersHorizontal
 } from 'lucide-react';
 import { INITIAL_PLAYER } from '../../static/agentData';
 import { modService } from '../../services/modService';
 import { assetService } from '../../services/assetService';
 import { DEFAULT_RESOURCE_CONFIG, isResourceNpc, normalizeResourceConfig } from '../../services/resourceService';
+import {
+  CORE_NPC_VAR_KEYS,
+  NPC_MOOD_PRESETS,
+  getCustomNpcVariables,
+  getRelationTier,
+  normalizeAgentVariables,
+} from '../../services/variableEngine';
 import { useGame } from '../../context/GameContext';
 
 interface AgentEditorProps {
@@ -76,8 +85,24 @@ const createBlankAgent = (): Agent => ({
   resistances: [],
   weaknesses: [],
   factions: ['neutral'],
-  inventory: []
+  inventory: [],
+  variables: {
+    relation: 10,
+    trust: 20,
+    fear: 5,
+    debt: 0,
+    mood: 'calm',
+    timesMet: 0,
+  }
 });
+
+const PERSONAL_VAR_QUICK_PRESETS: Array<{ key: string; value: VariableValue; label: string }> = [
+  { key: 'favorsOwed', value: 0, label: 'favorsOwed (0)' },
+  { key: 'vipAccess', value: false, label: 'vipAccess (false)' },
+  { key: 'knowsSecret', value: false, label: 'knowsSecret (false)' },
+  { key: 'bribesTaken', value: 0, label: 'bribesTaken (0)' },
+  { key: 'loyaltyRank', value: 1, label: 'loyaltyRank (1)' },
+];
 
 export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelectedId }) => {
   const { actions } = useGame();
@@ -90,6 +115,9 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const [agent, setAgent] = useState<Agent>(createBlankAgent());
+  const [newVarKey, setNewVarKey] = useState('');
+  const [newVarType, setNewVarType] = useState<'number' | 'string' | 'boolean'>('number');
+  const [newVarValue, setNewVarValue] = useState('0');
 
   const showToast = (msg: string) => {
     setStatusMsg(msg);
@@ -164,6 +192,7 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
       ...agent,
       id: agent.id.trim(),
       name: agent.name.trim(),
+      variables: normalizeAgentVariables(agent),
       resourceConfig: isResourceNpc(agent)
         ? normalizeResourceConfig(agent.resourceConfig)
         : agent.resourceConfig,
@@ -177,6 +206,53 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
     actions.reloadMods();
     loadData(cleanAgent.id);
     showToast(`Saved card "${cleanAgent.name}" (${cleanAgent.id})`);
+  };
+
+  const normalizedVars = useMemo(() => normalizeAgentVariables(agent), [agent]);
+  const customVarsList = useMemo(() => getCustomNpcVariables(normalizedVars), [normalizedVars]);
+  const relationTier = useMemo(() => getRelationTier(normalizedVars.relation), [normalizedVars.relation]);
+
+  const updateNpcVar = (key: string, value: VariableValue) => {
+    setAgent((prev) => ({
+      ...prev,
+      variables: {
+        ...normalizeAgentVariables(prev),
+        [key]: value,
+      },
+    }));
+  };
+
+  const removeCustomNpcVar = (key: string) => {
+    if ((CORE_NPC_VAR_KEYS as readonly string[]).includes(key)) return;
+    setAgent((prev) => {
+      const nextVars = { ...normalizeAgentVariables(prev) };
+      delete nextVars[key];
+      return {
+        ...prev,
+        variables: nextVars,
+      };
+    });
+  };
+
+  const handleAddCustomVar = () => {
+    const cleanedKey = newVarKey.trim().replace(/\s+/g, '_');
+    if (!cleanedKey) {
+      showToast('Enter a variable name first (e.g. favorsOwed).');
+      return;
+    }
+    if ((CORE_NPC_VAR_KEYS as readonly string[]).includes(cleanedKey)) {
+      showToast(`"${cleanedKey}" is already a built-in relationship variable above.`);
+      return;
+    }
+    const parsedVal: VariableValue =
+      newVarType === 'number'
+        ? Number(newVarValue) || 0
+        : newVarType === 'boolean'
+          ? newVarValue === 'true'
+          : newVarValue;
+    updateNpcVar(cleanedKey, parsedVal);
+    setNewVarKey('');
+    setNewVarValue(newVarType === 'number' ? '0' : newVarType === 'boolean' ? 'false' : '');
   };
 
   const handleDelete = (idToDelete: string) => {
@@ -463,7 +539,6 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
                   <option value="VILLAGER">Villager</option>
                   <option value="LEADER">Leader (Quest)</option>
                   <option value="BOSS">Boss</option>
-                  <option value="BLIGHT">Blight</option>
                   <option value="ALCHEMIST">Alchemist (Brew)</option>
                   <option value="HERO">Hero</option>
                 </select>
@@ -679,6 +754,300 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
               </div>
             );
           })()}
+
+          {/* NPC RELATIONSHIP & PERSONAL VARIABLES */}
+          {!isResourceNpc(agent) && (
+            <div
+              data-testid="agent-variables-editor"
+              className="bg-stone-900/70 p-4 md:p-6 rounded-xl border border-amber-700/35 space-y-5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-3">
+                <div className="flex items-center gap-2">
+                  <HeartHandshake size={18} className="text-rpg-gold" />
+                  <div>
+                    <h3 className="text-rpg-gold font-serif font-bold tracking-wider uppercase text-sm">
+                      Relationship &amp; Personal Variables
+                    </h3>
+                    <p className="text-[11px] text-stone-400">
+                      Card options read these values to unlock or morph choices, and actions can modify them dynamically.
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`px-2.5 py-1 rounded-md text-xs font-mono font-bold border ${
+                    relationTier.tone === 'emerald'
+                      ? 'bg-emerald-950/70 border-emerald-700 text-emerald-300'
+                      : relationTier.tone === 'sky'
+                        ? 'bg-sky-950/70 border-sky-700 text-sky-300'
+                        : relationTier.tone === 'amber'
+                          ? 'bg-amber-950/70 border-amber-700 text-amber-300'
+                          : relationTier.tone === 'rose'
+                            ? 'bg-rose-950/70 border-rose-700 text-rose-300'
+                            : 'bg-stone-900 border-stone-700 text-stone-300'
+                  }`}
+                >
+                  {relationTier.label} ({normalizedVars.relation >= 0 ? `+${normalizedVars.relation}` : normalizedVars.relation})
+                </span>
+              </div>
+
+              {/* Relation Slider (-100..+100) */}
+              <div className="bg-stone-950/70 p-3.5 rounded-lg border border-stone-800 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-stone-300 uppercase">
+                    Relation with Player (-100 Hostile to +100 Devoted)
+                  </label>
+                  <input
+                    type="number"
+                    min={-100}
+                    max={100}
+                    data-testid="agent-var-relation-input"
+                    value={normalizedVars.relation}
+                    onChange={(e) =>
+                      updateNpcVar(
+                        'relation',
+                        Math.max(-100, Math.min(100, parseInt(e.target.value, 10) || 0))
+                      )
+                    }
+                    className="w-20 bg-stone-900 border border-stone-700 rounded px-2 py-1 text-xs font-mono text-center text-white"
+                  />
+                </div>
+                <input
+                  type="range"
+                  min={-100}
+                  max={100}
+                  value={normalizedVars.relation}
+                  onChange={(e) => updateNpcVar('relation', parseInt(e.target.value, 10))}
+                  className="w-full accent-amber-400 cursor-pointer"
+                />
+                <div className="flex justify-between text-[10px] font-mono text-stone-500">
+                  <span>-100 Hostile</span>
+                  <span>-40 Wary</span>
+                  <span>0 Neutral</span>
+                  <span>+30 Trusted</span>
+                  <span>+100 Devoted</span>
+                </div>
+              </div>
+
+              {/* Core Built-In NPC Variables */}
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold text-stone-400 uppercase mb-1">
+                    Trust (0-100)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    data-testid="agent-var-trust-input"
+                    value={normalizedVars.trust}
+                    onChange={(e) =>
+                      updateNpcVar('trust', Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0)))
+                    }
+                    className="w-full bg-stone-950 border border-stone-700 rounded p-2 text-xs font-mono text-white text-center"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-stone-400 uppercase mb-1">
+                    Fear (0-100)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    data-testid="agent-var-fear-input"
+                    value={normalizedVars.fear}
+                    onChange={(e) =>
+                      updateNpcVar('fear', Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0)))
+                    }
+                    className="w-full bg-stone-950 border border-stone-700 rounded p-2 text-xs font-mono text-white text-center"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-stone-400 uppercase mb-1">
+                    Debt (Gold)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={normalizedVars.debt}
+                    onChange={(e) =>
+                      updateNpcVar('debt', Math.max(0, parseInt(e.target.value, 10) || 0))
+                    }
+                    className="w-full bg-stone-950 border border-stone-700 rounded p-2 text-xs font-mono text-amber-300 text-center"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-stone-400 uppercase mb-1">
+                    Times Met
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={normalizedVars.timesMet}
+                    onChange={(e) =>
+                      updateNpcVar('timesMet', Math.max(0, parseInt(e.target.value, 10) || 0))
+                    }
+                    className="w-full bg-stone-950 border border-stone-700 rounded p-2 text-xs font-mono text-stone-200 text-center"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-stone-400 uppercase mb-1">
+                    Current Mood
+                  </label>
+                  <select
+                    value={normalizedVars.mood}
+                    onChange={(e) => updateNpcVar('mood', e.target.value)}
+                    className="w-full bg-stone-950 border border-stone-700 rounded p-2 text-xs text-amber-200 capitalize"
+                  >
+                    {!NPC_MOOD_PRESETS.includes(normalizedVars.mood as any) && (
+                      <option value={normalizedVars.mood}>{normalizedVars.mood}</option>
+                    )}
+                    {NPC_MOOD_PRESETS.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Custom Personal Variables */}
+              <div className="pt-3 border-t border-stone-800 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-stone-300 uppercase">
+                    <SlidersHorizontal size={13} className="text-rpg-gold" />
+                    Personal Custom Variables ({customVarsList.length})
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {PERSONAL_VAR_QUICK_PRESETS.filter(
+                      (p) => normalizedVars[p.key] === undefined
+                    ).map((preset) => (
+                      <button
+                        key={preset.key}
+                        type="button"
+                        onClick={() => updateNpcVar(preset.key, preset.value)}
+                        className="text-[10px] font-mono px-2 py-0.5 rounded bg-stone-950 hover:bg-stone-800 text-amber-300 border border-stone-700 cursor-pointer"
+                      >
+                        + {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {customVarsList.length > 0 ? (
+                  <div className="space-y-2">
+                    {customVarsList.map(([key, val]) => (
+                      <div
+                        key={key}
+                        data-testid={`custom-var-row-${key}`}
+                        className="flex flex-wrap items-center gap-2 bg-stone-950 border border-stone-800 rounded-lg p-2"
+                      >
+                        <span className="text-xs font-mono font-semibold text-amber-300 min-w-[140px]">
+                          {key}
+                        </span>
+                        <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-stone-900 border border-stone-800 text-stone-400">
+                          {typeof val}
+                        </span>
+                        {typeof val === 'boolean' ? (
+                          <button
+                            type="button"
+                            onClick={() => updateNpcVar(key, !val)}
+                            className={`px-3 py-1 rounded text-xs font-mono font-bold border cursor-pointer ${
+                              val
+                                ? 'bg-emerald-950/70 border-emerald-600 text-emerald-300'
+                                : 'bg-stone-900 border-stone-700 text-stone-400'
+                            }`}
+                          >
+                            {val ? 'true (Yes)' : 'false (No)'}
+                          </button>
+                        ) : typeof val === 'number' ? (
+                          <input
+                            type="number"
+                            value={val}
+                            onChange={(e) => updateNpcVar(key, Number(e.target.value) || 0)}
+                            className="flex-1 min-w-[100px] bg-stone-900 border border-stone-700 rounded px-2 py-1 text-xs font-mono text-white"
+                          />
+                        ) : (
+                          <input
+                            type="text"
+                            value={String(val)}
+                            onChange={(e) => updateNpcVar(key, e.target.value)}
+                            className="flex-1 min-w-[120px] bg-stone-900 border border-stone-700 rounded px-2 py-1 text-xs font-mono text-white"
+                          />
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => removeCustomNpcVar(key)}
+                          aria-label={`Remove variable ${key}`}
+                          className="text-stone-500 hover:text-red-400 p-1 ml-auto cursor-pointer"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-stone-500 italic">
+                    No custom personal variables yet. Add one below (for example: favorsOwed, knowsSecret, discountTier).
+                  </p>
+                )}
+
+                {/* Add New Personal Variable Row */}
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1">
+                  <input
+                    type="text"
+                    data-testid="new-custom-var-key"
+                    value={newVarKey}
+                    onChange={(e) => setNewVarKey(e.target.value)}
+                    placeholder="Variable name (e.g. favorsOwed)"
+                    className="sm:col-span-4 bg-stone-950 border border-stone-700 rounded px-2.5 py-1.5 text-xs font-mono text-white focus:border-rpg-gold outline-none"
+                  />
+                  <select
+                    data-testid="new-custom-var-type"
+                    value={newVarType}
+                    onChange={(e) => {
+                      const nextT = e.target.value as 'number' | 'string' | 'boolean';
+                      setNewVarType(nextT);
+                      setNewVarValue(nextT === 'number' ? '0' : nextT === 'boolean' ? 'false' : '');
+                    }}
+                    className="sm:col-span-3 bg-stone-950 border border-stone-700 rounded px-2 py-1.5 text-xs text-stone-200"
+                  >
+                    <option value="number">Number</option>
+                    <option value="boolean">True / False</option>
+                    <option value="string">Text</option>
+                  </select>
+                  {newVarType === 'boolean' ? (
+                    <select
+                      data-testid="new-custom-var-value"
+                      value={newVarValue}
+                      onChange={(e) => setNewVarValue(e.target.value)}
+                      className="sm:col-span-3 bg-stone-950 border border-stone-700 rounded px-2 py-1.5 text-xs font-mono text-white"
+                    >
+                      <option value="false">false (No)</option>
+                      <option value="true">true (Yes)</option>
+                    </select>
+                  ) : (
+                    <input
+                      type={newVarType === 'number' ? 'number' : 'text'}
+                      data-testid="new-custom-var-value"
+                      value={newVarValue}
+                      onChange={(e) => setNewVarValue(e.target.value)}
+                      placeholder="Initial value"
+                      className="sm:col-span-3 bg-stone-950 border border-stone-700 rounded px-2.5 py-1.5 text-xs font-mono text-white"
+                    />
+                  )}
+                  <button
+                    type="button"
+                    data-testid="add-custom-var-btn"
+                    onClick={handleAddCustomVar}
+                    className="sm:col-span-2 bg-amber-900/50 hover:bg-amber-800/70 text-amber-200 border border-amber-700/60 rounded px-2.5 py-1.5 text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Plus size={13} /> Add
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* NPC DIALOGUES CONFIGURATION */}
           <div className="bg-stone-900/60 p-4 md:p-6 rounded-xl border border-stone-800 space-y-3">

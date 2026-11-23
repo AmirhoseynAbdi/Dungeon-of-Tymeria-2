@@ -4,9 +4,11 @@ import {
   Agent,
   CustomBackgroundAsset,
   EventDefinition,
+  FactionDefinition,
   ItemDefinition,
   QuestDefinition,
   Spell,
+  StoryTreeNode,
   WorldNode
 } from '../types';
 import { INITIAL_AGENTS } from '../static/agentData';
@@ -18,6 +20,8 @@ import { ITEM_DEFINITIONS } from '../static/itemData';
 import { SPELLS } from '../static/spellData';
 import { ABILITIES } from '../static/abilityData';
 import { INITIAL_QUESTS } from '../static/questData';
+import { STORY_TREE_NODES } from '../static/storyTreeData';
+import { INITIAL_FACTIONS } from '../static/factionData';
 import { assetService } from './assetService';
 import { pruneDeletedCustomBackgroundFromNodes } from './backgroundService';
 
@@ -33,6 +37,8 @@ export interface DeletedIdsRegistry {
   actionTemplates?: string[];
   events?: string[];
   quests?: string[];
+  storyNodes?: string[];
+  factions?: string[];
 }
 
 export interface ModStorageData {
@@ -46,9 +52,25 @@ export interface ModStorageData {
   actionTemplates?: Record<string, ActionDefinition>;
   events?: EventDefinition[];
   quests?: QuestDefinition[];
+  storyNodes?: StoryTreeNode[];
+  factions?: FactionDefinition[];
   customBackgrounds?: CustomBackgroundAsset[];
   customMapImage?: string;
   deletedIds?: DeletedIdsRegistry;
+}
+
+export interface ModPackEnvelope {
+  format: 'dungeon-agent-mod-pack';
+  schemaVersion: 2;
+  exportedAt: string;
+  name?: string;
+  mods: ModStorageData;
+}
+
+export interface ModPackImportResult {
+  ok: boolean;
+  summary?: string;
+  error?: string;
 }
 
 const clone = <T>(val: T): T => JSON.parse(JSON.stringify(val));
@@ -64,6 +86,8 @@ const BASE_SPELLS: Record<string, Spell> = clone(SPELLS);
 const BASE_ABILITIES: Record<string, Ability> = clone(ABILITIES);
 const BASE_SPAWN_TABLE: Record<string, string[]> = clone(MOB_SPAWN_TABLE);
 const BASE_QUESTS: QuestDefinition[] = clone(INITIAL_QUESTS);
+const BASE_STORY_NODES: StoryTreeNode[] = clone(STORY_TREE_NODES);
+const BASE_FACTIONS: FactionDefinition[] = clone(INITIAL_FACTIONS);
 
 /**
  * Pure helper to merge a base record with custom additions/overrides and a deleted ID list.
@@ -155,6 +179,62 @@ export function mergeQuestDefinitions(
   return Array.from(map.values());
 }
 
+/**
+ * Pure helper to merge base Story Tree nodes with custom overrides and deleted IDs.
+ */
+export function mergeStoryTreeNodes(
+  baseNodes: StoryTreeNode[],
+  customNodes: StoryTreeNode[] | undefined,
+  deletedIds: string[] = []
+): StoryTreeNode[] {
+  const deletedSet = new Set(deletedIds);
+  const map = new Map<string, StoryTreeNode>();
+
+  baseNodes.forEach(node => {
+    if (!deletedSet.has(node.id)) {
+      map.set(node.id, clone(node));
+    }
+  });
+
+  if (Array.isArray(customNodes)) {
+    customNodes.forEach(node => {
+      if (node && node.id && !deletedSet.has(node.id)) {
+        map.set(node.id, clone(node));
+      }
+    });
+  }
+
+  return Array.from(map.values()).sort((a, b) => a.tier - b.tier || a.col - b.col);
+}
+
+/**
+ * Pure helper to merge base Faction definitions with custom overrides and deleted IDs.
+ */
+export function mergeFactionDefinitions(
+  baseFactions: FactionDefinition[],
+  customFactions: FactionDefinition[] | undefined,
+  deletedIds: string[] = []
+): FactionDefinition[] {
+  const deletedSet = new Set(deletedIds);
+  const map = new Map<string, FactionDefinition>();
+
+  baseFactions.forEach(f => {
+    if (!deletedSet.has(f.id)) {
+      map.set(f.id, clone(f));
+    }
+  });
+
+  if (Array.isArray(customFactions)) {
+    customFactions.forEach(f => {
+      if (f && f.id && !deletedSet.has(f.id)) {
+        map.set(f.id, clone(f));
+      }
+    });
+  }
+
+  return Array.from(map.values());
+}
+
 class ModService {
   public loadMods(): ModStorageData {
     try {
@@ -211,6 +291,14 @@ class ModService {
 
   public getMergedQuests(mods: ModStorageData = this.loadMods()): QuestDefinition[] {
     return mergeQuestDefinitions(BASE_QUESTS, mods.quests, mods.deletedIds?.quests);
+  }
+
+  public getMergedStoryNodes(mods: ModStorageData = this.loadMods()): StoryTreeNode[] {
+    return mergeStoryTreeNodes(BASE_STORY_NODES, mods.storyNodes, mods.deletedIds?.storyNodes);
+  }
+
+  public getMergedFactions(mods: ModStorageData = this.loadMods()): FactionDefinition[] {
+    return mergeFactionDefinitions(BASE_FACTIONS, mods.factions, mods.deletedIds?.factions);
   }
 
   public getMergedMobs(mods: ModStorageData = this.loadMods()): Record<string, Agent> {
@@ -627,6 +715,132 @@ class ModService {
 
     assetService.setCustomBackgrounds(mods.customBackgrounds || []);
     assetService.setCustomMapImage(mods.customMapImage || null);
+  }
+
+  // --- STORY TREE & FACTION CRUD ---
+
+  public upsertStoryNode(node: StoryTreeNode): void {
+    const mods = this.loadMods();
+    const list = mods.storyNodes ? [...mods.storyNodes] : [];
+    const idx = list.findIndex(n => n.id === node.id);
+    if (idx >= 0) list[idx] = clone(node);
+    else list.push(clone(node));
+    mods.storyNodes = list;
+
+    if (mods.deletedIds?.storyNodes) {
+      mods.deletedIds.storyNodes = mods.deletedIds.storyNodes.filter(id => id !== node.id);
+    }
+    this.saveMods(mods);
+  }
+
+  public deleteStoryNode(nodeId: string): void {
+    const mods = this.loadMods();
+    const remaining = this.getMergedStoryNodes(mods)
+      .filter(n => n.id !== nodeId)
+      .map(n => ({
+        ...n,
+        prerequisites: (n.prerequisites || []).filter(p => p !== nodeId),
+        mutuallyExclusiveWith: (n.mutuallyExclusiveWith || []).filter(m => m !== nodeId),
+      }));
+    mods.storyNodes = remaining;
+    if (!mods.deletedIds) mods.deletedIds = {};
+    const del = new Set(mods.deletedIds.storyNodes || []);
+    del.add(nodeId);
+    mods.deletedIds.storyNodes = Array.from(del);
+    this.saveMods(mods);
+  }
+
+  public upsertFaction(faction: FactionDefinition): void {
+    const mods = this.loadMods();
+    const list = mods.factions ? [...mods.factions] : [];
+    const idx = list.findIndex(f => f.id === faction.id);
+    if (idx >= 0) list[idx] = clone(faction);
+    else list.push(clone(faction));
+    mods.factions = list;
+
+    if (mods.deletedIds?.factions) {
+      mods.deletedIds.factions = mods.deletedIds.factions.filter(id => id !== faction.id);
+    }
+    this.saveMods(mods);
+  }
+
+  public deleteFaction(factionId: string): void {
+    const mods = this.loadMods();
+    const remaining = this.getMergedFactions(mods)
+      .filter(f => f.id !== factionId)
+      .map(f => ({
+        ...f,
+        rivalFactionIds: (f.rivalFactionIds || []).filter(r => r !== factionId),
+      }));
+    mods.factions = remaining;
+    if (!mods.deletedIds) mods.deletedIds = {};
+    const del = new Set(mods.deletedIds.factions || []);
+    del.add(factionId);
+    mods.deletedIds.factions = Array.from(del);
+    this.saveMods(mods);
+  }
+
+  // --- PORTABLE JSON MOD PACK EXPORT / IMPORT ---
+
+  public exportModPack(packName = 'Dungeon Agent Realm Pack'): ModPackEnvelope {
+    return {
+      format: 'dungeon-agent-mod-pack',
+      schemaVersion: 2,
+      exportedAt: new Date().toISOString(),
+      name: packName,
+      mods: this.loadMods(),
+    };
+  }
+
+  public importModPack(rawJson: string): ModPackImportResult {
+    try {
+      const parsed = JSON.parse(rawJson);
+      if (!parsed || typeof parsed !== 'object') {
+        return { ok: false, error: 'File does not contain a valid JSON object.' };
+      }
+
+      let incomingMods: ModStorageData | null = null;
+      if (parsed.format === 'dungeon-agent-mod-pack' && parsed.mods && typeof parsed.mods === 'object') {
+        incomingMods = parsed.mods as ModStorageData;
+      } else if (
+        'agents' in parsed ||
+        'worldNodes' in parsed ||
+        'storyNodes' in parsed ||
+        'factions' in parsed ||
+        'quests' in parsed ||
+        'items' in parsed ||
+        'events' in parsed
+      ) {
+        incomingMods = parsed as ModStorageData;
+      }
+
+      if (!incomingMods) {
+        return {
+          ok: false,
+          error: 'Unrecognized realm pack format. Expected a Dungeon Agent Mod Pack JSON.',
+        };
+      }
+
+      this.saveMods(clone(incomingMods));
+
+      const counts: string[] = [];
+      if (incomingMods.storyNodes?.length) counts.push(`${incomingMods.storyNodes.length} Story Nodes`);
+      if (incomingMods.factions?.length) counts.push(`${incomingMods.factions.length} Factions`);
+      if (incomingMods.quests?.length) counts.push(`${incomingMods.quests.length} Quests`);
+      if (incomingMods.agents?.length) counts.push(`${incomingMods.agents.length} Agents`);
+      if (incomingMods.items?.length) counts.push(`${incomingMods.items.length} Items`);
+      if (incomingMods.events?.length) counts.push(`${incomingMods.events.length} Events`);
+
+      return {
+        ok: true,
+        summary:
+          counts.length > 0
+            ? `Imported realm pack (${counts.join(', ')}).`
+            : 'Imported realm pack configuration.',
+      };
+    } catch {
+      return { ok: false, error: 'Invalid JSON syntax — unable to parse realm pack.' };
+    }
   }
 }
 

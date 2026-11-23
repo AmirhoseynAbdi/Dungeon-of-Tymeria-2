@@ -1,9 +1,15 @@
 import {
+  ActiveQuestProgress,
   Agent,
+  EventOption,
   GameEvent,
   PlayerQuestState,
   QuestCondition,
   QuestDefinition,
+  QuestPathShift,
+  QuestStepCard,
+  QuestStepOption,
+  QuestWorldCardOption,
   WorldNode,
 } from '../types';
 
@@ -48,10 +54,6 @@ export function evaluateSingleCondition(
     case 'MIN_LOCATION_STABILITY': {
       if (!location) return false;
       return (location.stability ?? 50) >= Number(condition.value || 0);
-    }
-    case 'MAX_LOCATION_BLIGHT': {
-      if (!location) return false;
-      return (location.blightLevel ?? 0) <= Number(condition.value ?? 100);
     }
     case 'HAS_ITEM': {
       if (!player) return false;
@@ -140,7 +142,7 @@ export function buildQuestStarterCardAgentAndEvent(
     icon: starter.icon || 'npc_villager_male',
     locationId,
     gold: quest.rewards?.gold || 100,
-    power: Math.max(12, (quest.steps?.length || 1) * 3),
+    power: 15,
     stats: {
       str: 10,
       dex: 10,
@@ -161,7 +163,7 @@ export function buildQuestStarterCardAgentAndEvent(
       maxXp: 100,
       level: 1,
       name: starter.npcName || starter.title,
-      class: `Quest · ${quest.steps.length} Steps`,
+      class: 'Quest',
     },
     inventory: [],
     equipment: {},
@@ -241,4 +243,288 @@ export function resolveNextQuestStepIndex(
   const next = currentIndex + 1;
   if (next >= totalSteps) return 'COMPLETE';
   return next;
+}
+
+export function resolveCurrentQuestStep(
+  quest: QuestDefinition,
+  progress?: ActiveQuestProgress | null
+): { step: QuestStepCard | null; stepIndex: number } {
+  if (!quest.steps || quest.steps.length === 0) {
+    return { step: null, stepIndex: 0 };
+  }
+  if (progress?.currentStepId) {
+    const byId = quest.steps.findIndex((s) => s.id === progress.currentStepId);
+    if (byId >= 0) {
+      return { step: quest.steps[byId], stepIndex: byId };
+    }
+  }
+  const safeIdx = Math.min(
+    Math.max(0, progress?.currentStepIndex ?? 0),
+    quest.steps.length - 1
+  );
+  return { step: quest.steps[safeIdx], stepIndex: safeIdx };
+}
+
+export function resolveNextQuestStep(
+  quest: QuestDefinition,
+  currentStepIndex: number,
+  option: QuestStepOption,
+  checkPassed: boolean
+): { nextStepIndex: number; nextStepId: string | null; isCompleted: boolean } {
+  const totalSteps = quest.steps.length;
+
+  const targetStepId = checkPassed
+    ? option.nextStepId
+    : option.failureNextStepId || (option.failureNextStepIndex ? undefined : option.nextStepId);
+
+  if (targetStepId === 'COMPLETE') {
+    return { nextStepIndex: Math.max(0, totalSteps - 1), nextStepId: null, isCompleted: true };
+  }
+
+  if (targetStepId) {
+    const foundIdx = quest.steps.findIndex((s) => s.id === targetStepId);
+    if (foundIdx >= 0) {
+      return {
+        nextStepIndex: foundIdx,
+        nextStepId: quest.steps[foundIdx].id,
+        isCompleted: false,
+      };
+    }
+  }
+
+  const directive = checkPassed
+    ? option.nextStepIndex
+    : option.failureNextStepIndex === 'SAME'
+      ? currentStepIndex
+      : option.failureNextStepIndex || option.nextStepIndex;
+
+  const resolvedIdx = resolveNextQuestStepIndex(currentStepIndex, totalSteps, directive);
+  if (resolvedIdx === 'COMPLETE') {
+    return { nextStepIndex: Math.max(0, totalSteps - 1), nextStepId: null, isCompleted: true };
+  }
+
+  return {
+    nextStepIndex: resolvedIdx,
+    nextStepId: quest.steps[resolvedIdx]?.id || null,
+    isCompleted: false,
+  };
+}
+
+export function getVisibleStepOptions(
+  step: QuestStepCard,
+  progress?: ActiveQuestProgress | null
+): QuestStepOption[] {
+  const flags = new Set(progress?.questFlags || []);
+  const filtered = (step.options || []).filter((opt) => {
+    if (opt.reqQuestFlags && opt.reqQuestFlags.some((f) => !flags.has(f))) {
+      return false;
+    }
+    if (opt.reqNotQuestFlags && opt.reqNotQuestFlags.some((f) => flags.has(f))) {
+      return false;
+    }
+    return true;
+  });
+  return filtered.length > 0 ? filtered : step.options || [];
+}
+
+export function getQuestCardOptionsForAgent(
+  target: Agent,
+  quests: QuestDefinition[],
+  questState?: PlayerQuestState
+): Array<{ quest: QuestDefinition; override: QuestWorldCardOption; option: EventOption }> {
+  if (!questState || !quests || quests.length === 0) return [];
+  const matches: Array<{ quest: QuestDefinition; override: QuestWorldCardOption; option: EventOption }> = [];
+
+  for (const quest of quests) {
+    const prog = questState.activeQuests?.[quest.id];
+    if (!prog || prog.isCompleted) continue;
+    if (!quest.worldCardOverrides || quest.worldCardOverrides.length === 0) continue;
+
+    const { step } = resolveCurrentQuestStep(quest, prog);
+    const currentStepId = step?.id;
+    const flags = new Set(prog.questFlags || []);
+
+    for (const override of quest.worldCardOverrides) {
+      if (override.activeOnStepIds && override.activeOnStepIds.length > 0) {
+        if (!currentStepId || !override.activeOnStepIds.includes(currentStepId)) {
+          continue;
+        }
+      }
+      if (override.reqQuestFlags && override.reqQuestFlags.some((f) => !flags.has(f))) {
+        continue;
+      }
+      if (override.reqNotQuestFlags && override.reqNotQuestFlags.some((f) => flags.has(f))) {
+        continue;
+      }
+
+      const idMatches = override.targetAgentId
+        ? target.id === override.targetAgentId || target.id.startsWith(`${override.targetAgentId}_`)
+        : true;
+      const roleMatches = override.targetAgentRole ? target.role === override.targetAgentRole : true;
+      const factionMatches = override.targetFaction
+        ? (target.factions || []).some(
+            (f) => f.toUpperCase() === override.targetFaction!.toUpperCase()
+          )
+        : true;
+
+      if (!override.targetAgentId && !override.targetAgentRole && !override.targetFaction) {
+        continue;
+      }
+
+      if (idMatches && roleMatches && factionMatches) {
+        matches.push({ quest, override, option: override.option });
+      }
+    }
+  }
+
+  return matches;
+}
+
+export function getActiveQuestWorldLeads(
+  quest: QuestDefinition,
+  progress?: ActiveQuestProgress | null
+): string[] {
+  if (!progress || progress.isCompleted || !quest.worldCardOverrides?.length) return [];
+  const { step } = resolveCurrentQuestStep(quest, progress);
+  const currentStepId = step?.id;
+  const flags = new Set(progress.questFlags || []);
+  const hints: string[] = [];
+
+  for (const override of quest.worldCardOverrides) {
+    if (!override.hintText) continue;
+    if (override.activeOnStepIds && override.activeOnStepIds.length > 0) {
+      if (!currentStepId || !override.activeOnStepIds.includes(currentStepId)) continue;
+    }
+    if (override.reqQuestFlags && override.reqQuestFlags.some((f) => !flags.has(f))) continue;
+    if (override.reqNotQuestFlags && override.reqNotQuestFlags.some((f) => flags.has(f))) continue;
+    if (!hints.includes(override.hintText)) {
+      hints.push(override.hintText);
+    }
+  }
+
+  return hints;
+}
+
+export interface QuestPathShiftResult {
+  applied: boolean;
+  questState: PlayerQuestState;
+  quest?: QuestDefinition;
+  newStep?: QuestStepCard | null;
+  completedNow: boolean;
+  logMessage?: string;
+}
+
+export function applyQuestPathShift(
+  questState: PlayerQuestState,
+  quests: QuestDefinition[],
+  shift: QuestPathShift,
+  turnCount: number,
+  sourceLabel: string
+): QuestPathShiftResult {
+  const quest = quests.find((q) => q.id === shift.questId);
+  if (!quest) {
+    return { applied: false, questState, completedNow: false };
+  }
+
+  const prevProgress = questState.activeQuests?.[quest.id];
+  if (!prevProgress || prevProgress.isCompleted) {
+    return { applied: false, questState, quest, completedNow: false };
+  }
+
+  const { step: prevStep } = resolveCurrentQuestStep(quest, prevProgress);
+  const completedObjectives = [...(prevProgress.completedObjectives || [])];
+  const objectiveToRecord = shift.objectiveCompleted || prevStep?.objective;
+  if (objectiveToRecord && !completedObjectives.includes(objectiveToRecord)) {
+    completedObjectives.push(objectiveToRecord);
+  }
+
+  const nextFlags = Array.from(
+    new Set([...(prevProgress.questFlags || []), ...(shift.addQuestFlags || [])])
+  );
+
+  const visitedStepIds = [...(prevProgress.visitedStepIds || [])];
+  if (prevStep?.id && !visitedStepIds.includes(prevStep.id)) {
+    visitedStepIds.push(prevStep.id);
+  }
+
+  const branchHistory = [
+    ...(prevProgress.branchHistory || []),
+    {
+      turn: turnCount,
+      source: sourceLabel,
+      summary: shift.logNote,
+      pathLabel: shift.pathLabel,
+    },
+  ];
+
+  if (shift.completeQuest) {
+    const nextProgress: ActiveQuestProgress = {
+      ...prevProgress,
+      currentStepIndex: Math.max(0, quest.steps.length - 1),
+      currentStepId: prevStep?.id,
+      activePathId: shift.pathId || prevProgress.activePathId,
+      activePathLabel: shift.pathLabel || prevProgress.activePathLabel,
+      visitedStepIds,
+      completedObjectives,
+      questFlags: nextFlags,
+      branchHistory,
+      endingTitle: shift.endingTitle || prevProgress.endingTitle,
+      endingSummary: shift.endingSummary || shift.logNote,
+      lastOutcomeLog: shift.logNote,
+      isCompleted: true,
+    };
+    return {
+      applied: true,
+      quest,
+      newStep: null,
+      completedNow: true,
+      logMessage: `Quest Path Shifted (${quest.title}): ${shift.logNote}`,
+      questState: {
+        ...questState,
+        activeQuests: {
+          ...questState.activeQuests,
+          [quest.id]: nextProgress,
+        },
+        completedQuestIds: Array.from(new Set([...questState.completedQuestIds, quest.id])),
+      },
+    };
+  }
+
+  const targetIndex = quest.steps.findIndex((s) => s.id === shift.targetStepId);
+  if (targetIndex < 0) {
+    return { applied: false, questState, quest, completedNow: false };
+  }
+  const targetStep = quest.steps[targetIndex];
+  if (!visitedStepIds.includes(targetStep.id)) {
+    visitedStepIds.push(targetStep.id);
+  }
+
+  const nextProgress: ActiveQuestProgress = {
+    ...prevProgress,
+    currentStepIndex: targetIndex,
+    currentStepId: targetStep.id,
+    activePathId: shift.pathId || targetStep.pathId || prevProgress.activePathId,
+    activePathLabel: shift.pathLabel || targetStep.pathLabel || prevProgress.activePathLabel,
+    visitedStepIds,
+    completedObjectives,
+    questFlags: nextFlags,
+    branchHistory,
+    lastOutcomeLog: shift.logNote,
+    isCompleted: false,
+  };
+
+  return {
+    applied: true,
+    quest,
+    newStep: targetStep,
+    completedNow: false,
+    logMessage: `Quest Path Shifted (${quest.title}): ${shift.logNote}`,
+    questState: {
+      ...questState,
+      activeQuests: {
+        ...questState.activeQuests,
+        [quest.id]: nextProgress,
+      },
+    },
+  };
 }

@@ -8,7 +8,9 @@ import {
   ActionDefinition,
   Spell,
   Ability,
-  QuestDefinition
+  QuestDefinition,
+  StoryTreeNode,
+  FactionDefinition
 } from '../../types';
 import { modService } from '../../services/modService';
 import { assetService } from '../../services/assetService';
@@ -35,10 +37,13 @@ import {
   Shield,
   Coins,
   Heart,
-  ScrollText
+  ScrollText,
+  GitBranch
 } from 'lucide-react';
 
 export type EntityCategoryTab =
+  | 'storyTree'
+  | 'factions'
   | 'quests'
   | 'cards'
   | 'events'
@@ -74,6 +79,8 @@ export const EntityManager: React.FC<EntityManagerProps> = ({
   const [confirmReset, setConfirmReset] = useState(false);
 
   // Registry state
+  const [storyNodesList, setStoryNodesList] = useState<StoryTreeNode[]>([]);
+  const [factionsList, setFactionsList] = useState<FactionDefinition[]>([]);
   const [questsList, setQuestsList] = useState<QuestDefinition[]>([]);
   const [agentsMap, setAgentsMap] = useState<Record<string, Agent>>({});
   const [eventsList, setEventsList] = useState<EventDefinition[]>([]);
@@ -97,6 +104,8 @@ export const EntityManager: React.FC<EntityManagerProps> = ({
 
   const refreshAll = () => {
     const mods = modService.loadMods();
+    setStoryNodesList(modService.getMergedStoryNodes(mods));
+    setFactionsList(modService.getMergedFactions(mods));
     setQuestsList(modService.getMergedQuests(mods));
     setAgentsMap(modService.getAllAgentsAndMobs(mods));
     setEventsList(modService.getMergedEvents(mods));
@@ -165,6 +174,18 @@ export const EntityManager: React.FC<EntityManagerProps> = ({
     modService.deleteQuest(quest.id);
     refreshAll();
     showToast(`Removed quest "${quest.title}"`);
+  };
+
+  const handleDeleteStoryNode = (node: StoryTreeNode) => {
+    modService.deleteStoryNode(node.id);
+    refreshAll();
+    showToast(`Removed story focus "${node.title}"`);
+  };
+
+  const handleDeleteFaction = (faction: FactionDefinition) => {
+    modService.deleteFaction(faction.id);
+    refreshAll();
+    showToast(`Removed faction "${faction.name}"`);
   };
 
   // --- INLINE CARD OPTION MANAGEMENT (FOR EVENTS) ---
@@ -358,6 +379,24 @@ export const EntityManager: React.FC<EntityManagerProps> = ({
     );
   }, [questsList, search]);
 
+  const filteredStoryNodes = useMemo(() => {
+    return storyNodesList.filter(
+      n =>
+        n.title.toLowerCase().includes(search.toLowerCase()) ||
+        n.id.toLowerCase().includes(search.toLowerCase()) ||
+        n.branch.toLowerCase().includes(search.toLowerCase())
+    );
+  }, [storyNodesList, search]);
+
+  const filteredFactions = useMemo(() => {
+    return factionsList.filter(
+      f =>
+        f.name.toLowerCase().includes(search.toLowerCase()) ||
+        f.id.toLowerCase().includes(search.toLowerCase()) ||
+        f.motto.toLowerCase().includes(search.toLowerCase())
+    );
+  }, [factionsList, search]);
+
   const tabs: {
     id: EntityCategoryTab;
     label: string;
@@ -366,8 +405,22 @@ export const EntityManager: React.FC<EntityManagerProps> = ({
     editorKey: string;
   }[] = [
     {
+      id: 'storyTree',
+      label: 'Story Tree',
+      count: storyNodesList.length,
+      icon: <GitBranch size={15} />,
+      editorKey: 'storyTree'
+    },
+    {
+      id: 'factions',
+      label: 'Factions',
+      count: factionsList.length,
+      icon: <Shield size={15} />,
+      editorKey: 'factions'
+    },
+    {
       id: 'quests',
-      label: 'Quests & Campaigns',
+      label: 'Side Quests',
       count: questsList.length,
       icon: <ScrollText size={15} />,
       editorKey: 'quests'
@@ -426,30 +479,30 @@ export const EntityManager: React.FC<EntityManagerProps> = ({
   const currentTabConfig = tabs.find(t => t.id === activeTab)!;
 
   return (
-    <div className="flex flex-col h-full bg-stone-950 text-stone-200 overflow-hidden">
+    <div className="flex flex-col h-full bg-[#0b0d0e] text-stone-200 overflow-hidden">
       {/* Top Bar */}
-      <div className="px-4 py-3 border-b border-stone-800 bg-stone-900 flex flex-wrap justify-between items-center gap-3 shrink-0 z-10">
+      <div className="px-4 py-3 border-b border-white/10 bg-[#111316] flex flex-wrap justify-between items-center gap-3 shrink-0 z-10">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={onBack}
-            className="flex items-center gap-1.5 text-stone-400 hover:text-white bg-stone-800 hover:bg-stone-700 px-3 py-1.5 rounded-lg border border-stone-700 text-xs font-bold uppercase tracking-wider transition-colors"
+            className="flex items-center gap-1.5 text-stone-300 hover:text-white bg-[#16191e] hover:bg-[#1e2229] px-3 py-1.5 rounded-lg border border-white/10 text-xs font-medium cursor-pointer transition-colors whitespace-nowrap"
           >
-            <ArrowLeft size={15} /> Dashboard
+            <ArrowLeft size={14} /> Dashboard
           </button>
           <div>
-            <h1 className="text-base md:text-lg font-serif font-bold text-rpg-gold tracking-wider flex items-center gap-2">
-              <Layers size={18} /> ENTITY & CARD REGISTRY
+            <h1 className="text-base md:text-lg font-serif font-semibold text-[#f3efe7] flex items-center gap-2">
+              <Layers size={17} className="text-[#d9b664]" /> Entity &amp; Framework Registry
             </h1>
-            <p className="text-[10px] text-stone-400">
-              Inspect, add, edit, or remove every card, option, NPC, mob, item, and location
+            <p className="text-[11px] text-stone-400">
+              Inspect, add, edit, or remove Story Tree nodes, factions, quests, cards, items, and locations
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
           {statusMessage && (
-            <div className="flex items-center gap-1.5 bg-emerald-950/90 border border-emerald-700/70 text-emerald-300 px-3 py-1.5 rounded-lg text-xs font-medium">
+            <div className="flex items-center gap-1.5 bg-emerald-950/90 border border-emerald-500/40 text-emerald-300 px-3 py-1.5 rounded-lg text-xs font-medium">
               <CheckCircle2 size={14} />
               <span>{statusMessage}</span>
             </div>
@@ -459,25 +512,25 @@ export const EntityManager: React.FC<EntityManagerProps> = ({
             <button
               type="button"
               onClick={() => setConfirmReset(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-300 border border-stone-700 text-xs font-bold uppercase tracking-wider transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#16191e] hover:bg-[#1e2229] text-stone-300 border border-white/10 text-xs font-medium cursor-pointer transition-colors whitespace-nowrap"
               title="Restore all deleted or modified entities to default"
             >
               <RotateCcw size={13} /> Reset Defaults
             </button>
           ) : (
-            <div className="flex items-center gap-1.5 bg-red-950/80 border border-red-700 px-2.5 py-1 rounded-lg">
-              <span className="text-[11px] text-red-200 font-bold">Reset all mods?</span>
+            <div className="flex items-center gap-1.5 bg-rose-950/80 border border-rose-500/40 px-2.5 py-1 rounded-lg">
+              <span className="text-[11px] text-rose-200 font-semibold">Reset all mods?</span>
               <button
                 type="button"
                 onClick={handleResetAllMods}
-                className="px-2 py-0.5 bg-red-600 hover:bg-red-500 text-white rounded text-[10px] font-bold uppercase"
+                className="px-2 py-0.5 bg-rose-600 hover:bg-rose-500 text-white rounded text-[10px] font-semibold uppercase cursor-pointer"
               >
                 Confirm
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmReset(false)}
-                className="px-2 py-0.5 bg-stone-800 text-stone-300 rounded text-[10px] uppercase"
+                className="px-2 py-0.5 bg-[#16191e] text-stone-300 rounded text-[10px] uppercase cursor-pointer"
               >
                 Cancel
               </button>
@@ -487,9 +540,9 @@ export const EntityManager: React.FC<EntityManagerProps> = ({
           <button
             type="button"
             onClick={() => onOpenEditor(currentTabConfig.editorKey, '__NEW__')}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-stone-950 font-bold text-xs uppercase tracking-wider shadow transition-colors"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#d9b664] hover:bg-[#e5c77e] text-[#0b0d0e] font-semibold text-xs cursor-pointer transition-colors whitespace-nowrap"
           >
-            <Plus size={15} /> Add {currentTabConfig.label.split(' ')[0]}
+            <Plus size={14} /> Add {currentTabConfig.label.split(' ')[0]}
           </button>
         </div>
       </div>
@@ -1191,6 +1244,99 @@ export const EntityManager: React.FC<EntityManagerProps> = ({
                       </div>
                     ))}
                   </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* 9. STORY TREE FOCUSES */}
+        {activeTab === 'storyTree' && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 max-w-6xl mx-auto">
+            {filteredStoryNodes.map((node) => (
+              <div
+                key={node.id}
+                className="bg-[#111316] border border-white/10 rounded-xl p-4 flex flex-col justify-between gap-3"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-stone-400">
+                    <span className="text-[#d9b664]">{node.branch}</span>
+                    <span>
+                      Tier {node.tier} · Col {node.col}
+                    </span>
+                  </div>
+                  <h3 className="font-serif font-semibold text-sm text-[#f3efe7] mt-1">
+                    {node.title}
+                  </h3>
+                  <p className="text-xs text-stone-400 mt-1 line-clamp-2">{node.summary}</p>
+                  <div className="text-[10px] font-mono text-stone-500 mt-2">
+                    Location: {nodesMap[node.locationId]?.name || node.locationId} ·{' '}
+                    {node.worldChanges.length} world changes
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 pt-2 border-t border-white/8">
+                  <button
+                    type="button"
+                    onClick={() => onOpenEditor('storyTree', node.id)}
+                    className="flex-1 py-1.5 rounded-lg bg-[#16191e] hover:bg-[#1e2229] text-xs font-medium text-stone-100 flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Edit3 size={12} /> Edit Focus
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteStoryNode(node)}
+                    className="px-2.5 py-1.5 rounded-lg bg-rose-950/50 hover:bg-rose-900/70 text-rose-300 border border-rose-500/30 text-xs font-medium flex items-center gap-1 cursor-pointer"
+                  >
+                    <Trash2 size={12} /> Remove
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* 10. FACTIONS */}
+        {activeTab === 'factions' && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 max-w-6xl mx-auto">
+            {filteredFactions.map((faction) => (
+              <div
+                key={faction.id}
+                className="bg-[#111316] border border-white/10 rounded-xl p-4 flex flex-col justify-between gap-3"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: faction.accentColor }}
+                      />
+                      <span className="text-[11px] font-mono text-stone-400">{faction.id}</span>
+                    </div>
+                    <span className="text-[11px] font-mono text-[#d9b664] tabular-nums">
+                      Start {faction.startingStanding > 0 ? `+${faction.startingStanding}` : faction.startingStanding}
+                    </span>
+                  </div>
+                  <h3 className="font-serif font-semibold text-sm text-[#f3efe7] mt-1">
+                    {faction.name}
+                  </h3>
+                  <p className="text-xs italic text-stone-400 mt-0.5">“{faction.motto}”</p>
+                  <p className="text-xs text-stone-400 mt-1.5 line-clamp-2">{faction.description}</p>
+                </div>
+                <div className="flex items-center gap-2 pt-2 border-t border-white/8">
+                  <button
+                    type="button"
+                    onClick={() => onOpenEditor('factions', faction.id)}
+                    className="flex-1 py-1.5 rounded-lg bg-[#16191e] hover:bg-[#1e2229] text-xs font-medium text-stone-100 flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Edit3 size={12} /> Edit Faction
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteFaction(faction)}
+                    className="px-2.5 py-1.5 rounded-lg bg-rose-950/50 hover:bg-rose-900/70 text-rose-300 border border-rose-500/30 text-xs font-medium flex items-center gap-1 cursor-pointer"
+                  >
+                    <Trash2 size={12} /> Remove
+                  </button>
                 </div>
               </div>
             ))}

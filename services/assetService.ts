@@ -33,6 +33,10 @@ const svgDataUri = (svgContent: string): string =>
 // Generated high-resolution portraits & 6 standalone unstretched biome backgrounds
 export const GENERATED_ASSETS = {
   valerius: '/src/assets/images/hero_valerius_1794148425630.jpg',
+  heroVanguard: '/src/assets/images/hero_vanguard_knight_1795369992343.jpg',
+  heroRogue: '/src/assets/images/hero_shadow_rogue_1795369969816.jpg',
+  heroMage: '/src/assets/images/hero_arcane_mage_1795369975125.jpg',
+  heroWarden: '/src/assets/images/hero_warden_druid_1795369972620.jpg',
   eldric: '/src/assets/images/npc_merchant_eldric_1794148427359.jpg',
   elara: '/src/assets/images/npc_alchemist_elara_1794148428531.jpg',
   goblinRaider: '/src/assets/images/mob_goblin_raider_1794148430244.jpg',
@@ -99,6 +103,10 @@ const makeItemSvg = (bg: string, accent: string, path: string): string =>
 
 const AVATAR_MAP: Record<string, string> = {
   'valerius.png': GENERATED_ASSETS.valerius,
+  'hero_vanguard.png': GENERATED_ASSETS.heroVanguard,
+  'hero_rogue.png': GENERATED_ASSETS.heroRogue,
+  'hero_mage.png': GENERATED_ASSETS.heroMage,
+  'hero_warden.png': GENERATED_ASSETS.heroWarden,
   'npc_eldric.png': GENERATED_ASSETS.eldric,
   'npc_silas.png': GENERATED_ASSETS.eldric,
   'npc_elara.png': GENERATED_ASSETS.elara,
@@ -153,7 +161,52 @@ const ITEM_SVG_MAP: Record<string, string> = {
   ale: makeItemSvg('#451a03', '#fbbf24', '<rect x="5" y="7" width="11" height="14" rx="2"/><path d="M16 9h3a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-3"/>'),
   log_wood: makeItemSvg('#2e1a0e', '#c2834b', '<rect x="3" y="8" width="18" height="8" rx="3"/><ellipse cx="6" cy="12" rx="1.5" ry="3.5"/><path d="M10 11h8"/>'),
   fish: makeItemSvg('#0c2231', '#67e8f9', '<path d="M6.5 12s3.5-5 8-5c2.5 0 4.5 2 6.5 5-2 3-4 5-6.5 5-4.5 0-8-5-8-5z"/><path d="M6.5 12L3 9v6l3.5-3z"/><circle cx="16" cy="11" r="1"/>'),
+  notebook: makeItemSvg('#291d12', '#e2b86b', '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="9" y1="7" x2="16" y2="7"/><line x1="9" y1="11" x2="15" y2="11"/>'),
+  chronicle: makeItemSvg('#1f162b', '#c084fc', '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>'),
+  book_evil: makeItemSvg('#2a0a18', '#f43f5e', '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><circle cx="12" cy="10" r="3"/>'),
 };
+
+export const LORE_DRAWING_REALM_SKETCH = svgDataUri(`
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 240" width="480" height="240">
+  <defs>
+    <linearGradient id="parch" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#271f16" />
+      <stop offset="50%" stop-color="#1e1710" />
+      <stop offset="100%" stop-color="#15100b" />
+    </linearGradient>
+  </defs>
+  <rect width="480" height="240" rx="14" fill="url(#parch)" stroke="#d9b664" stroke-opacity="0.45" stroke-width="2"/>
+  <rect x="10" y="10" width="460" height="220" rx="10" fill="none" stroke="#d9b664" stroke-opacity="0.2" stroke-dasharray="4 4"/>
+  <!-- Mountain Range Sketch -->
+  <path d="M40 175 L95 85 L145 175 Z" fill="#2c2218" stroke="#d9b664" stroke-width="1.8" stroke-opacity="0.75"/>
+  <path d="M115 175 L180 62 L245 175 Z" fill="#33271b" stroke="#d9b664" stroke-width="2" stroke-opacity="0.85"/>
+  <path d="M210 175 L265 95 L320 175 Z" fill="#2c2218" stroke="#d9b664" stroke-width="1.8" stroke-opacity="0.7"/>
+  <!-- Sun / Compass Rose -->
+  <circle cx="385" cy="78" r="28" fill="none" stroke="#d9b664" stroke-width="1.6" stroke-opacity="0.8"/>
+  <circle cx="385" cy="78" r="6" fill="#d9b664" fill-opacity="0.7"/>
+  <path d="M385 40 L385 116 M347 78 L423 78 M360 53 L410 103 M410 53 L360 103" stroke="#d9b664" stroke-width="1.2" stroke-opacity="0.6"/>
+  <!-- Wayfarer Trail -->
+  <path d="M55 195 Q165 155 255 188 T435 168" fill="none" stroke="#e7cfa0" stroke-width="2.2" stroke-dasharray="6 5"/>
+  <circle cx="180" cy="62" r="4" fill="#ef4444"/>
+  <text x="180" y="48" text-anchor="middle" fill="#f3efe7" font-family="Georgia, serif" font-size="11" letter-spacing="1.5">OBSIDIAN GATE</text>
+  <text x="240" y="218" text-anchor="middle" fill="#d9b664" font-family="Georgia, serif" font-style="italic" font-size="12" letter-spacing="1">Cartographer's Charcoal Sketch — Northern March</text>
+</svg>`);
+
+export const LORE_DRAWING_SUN_SEAL = svgDataUri(`
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 240" width="480" height="240">
+  <rect width="480" height="240" rx="14" fill="#17131d" stroke="#c084fc" stroke-opacity="0.45" stroke-width="2"/>
+  <circle cx="240" cy="112" r="68" fill="none" stroke="#d9b664" stroke-width="2" stroke-opacity="0.8"/>
+  <circle cx="240" cy="112" r="52" fill="none" stroke="#c084fc" stroke-width="1.5" stroke-dasharray="5 4" stroke-opacity="0.75"/>
+  <polygon points="240,52 256,94 300,94 264,120 278,162 240,136 202,162 216,120 180,94 224,94" fill="#d9b664" fill-opacity="0.18" stroke="#d9b664" stroke-width="1.8"/>
+  <text x="240" y="212" text-anchor="middle" fill="#e9d5ff" font-family="Georgia, serif" font-size="12" letter-spacing="2">ROYAL SIGIL OF THE SUN-CROWN</text>
+</svg>`);
+
+export const PRESET_LORE_DRAWINGS = [
+  { id: 'realm_sketch', label: 'Northern March Map Sketch', url: LORE_DRAWING_REALM_SKETCH },
+  { id: 'sun_seal', label: 'Sun-Crown Astral Seal', url: LORE_DRAWING_SUN_SEAL },
+  { id: 'sun_shrine', label: 'Shrine of the Sun Illustration', url: GENERATED_ASSETS.sunShrine },
+  { id: 'realm_vista', label: 'Dark Fantasy Realm Painting', url: GENERATED_ASSETS.realmBackdrop },
+];
 
 const DEFAULT_ITEM_SVG = makeItemSvg(
   '#1c1917',
@@ -285,6 +338,16 @@ class AssetService {
     if (filename.startsWith('data:') || filename.startsWith('/src/')) return filename;
     const key = filename.replace(/\.png$/i, '');
     return ITEM_SVG_MAP[key] || DEFAULT_ITEM_SVG;
+  }
+
+  public getLoreImageUrl(ref?: string): string | null {
+    if (!ref || !ref.trim()) return null;
+    if (ref.startsWith('data:') || ref.startsWith('http') || ref.startsWith('/src/')) {
+      return ref;
+    }
+    const preset = PRESET_LORE_DRAWINGS.find((p) => p.id === ref);
+    if (preset) return preset.url;
+    return this.getItemUrl(ref);
   }
 }
 

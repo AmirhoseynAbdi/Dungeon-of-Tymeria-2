@@ -2,10 +2,12 @@ import React, { useState, useEffect } from 'react';
 import {
   ActionDefinition,
   ActionOutcome,
-  ActionTarget,
-  ActionOp,
-  ActionEffect,
-  Attribute
+  Agent,
+  Attribute,
+  FactionDefinition,
+  ItemDefinition,
+  StoryTreeNode,
+  WorldNode,
 } from '../../types';
 import {
   Save,
@@ -17,12 +19,12 @@ import {
   CheckCircle,
   XCircle,
   ShieldAlert,
-  AlertTriangle,
   Zap,
   CheckCircle2
 } from 'lucide-react';
 import { modService } from '../../services/modService';
 import { useGame } from '../../context/GameContext';
+import { EffectListEditor } from './shared/VariableRuleBuilder';
 
 interface ActionEditorProps {
   onBack: () => void;
@@ -30,34 +32,15 @@ interface ActionEditorProps {
 }
 
 const ATTRIBUTES: Attribute[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
-const TARGETS: ActionTarget[] = ['PLAYER', 'TARGET', 'WORLD'];
-
-type FieldType = 'number' | 'tag_list' | 'inventory' | 'buff';
-
-interface FieldDefinition {
-  label: string;
-  type: FieldType;
-  ops: ActionOp[];
-}
-
-const FIELD_DEFS: Record<string, FieldDefinition> = {
-  gold: { label: 'Gold', type: 'number', ops: ['ADD', 'SUB', 'SET'] },
-  power: { label: 'Power', type: 'number', ops: ['ADD', 'SUB', 'SET'] },
-  'stats.hp': { label: 'HP', type: 'number', ops: ['ADD', 'SUB', 'SET'] },
-  'stats.maxHp': { label: 'Max HP', type: 'number', ops: ['ADD', 'SUB', 'SET'] },
-  'stats.mana': { label: 'Mana', type: 'number', ops: ['ADD', 'SUB', 'SET'] },
-  'stats.xp': { label: 'XP', type: 'number', ops: ['ADD'] },
-  stability: { label: 'Stability (World)', type: 'number', ops: ['ADD', 'SUB', 'SET'] },
-  blightLevel: { label: 'Blight (World)', type: 'number', ops: ['ADD', 'SUB', 'SET'] },
-  factions: { label: 'Factions', type: 'tag_list', ops: ['PUSH', 'REMOVE'] },
-  questIds: { label: 'Quest IDs', type: 'tag_list', ops: ['PUSH', 'REMOVE'] },
-  inventory: { label: 'Inventory', type: 'inventory', ops: ['ADD', 'REMOVE'] },
-  activeBuffs: { label: 'Active Buffs', type: 'buff', ops: ['PUSH'] }
-};
 
 export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelectedId }) => {
   const { actions } = useGame();
   const [templates, setTemplates] = useState<Record<string, ActionDefinition>>({});
+  const [agentsMap, setAgentsMap] = useState<Record<string, Agent>>({});
+  const [worldNodesMap, setWorldNodesMap] = useState<Record<string, WorldNode>>({});
+  const [factionsList, setFactionsList] = useState<FactionDefinition[]>([]);
+  const [itemsMap, setItemsMap] = useState<Record<string, ItemDefinition>>({});
+  const [storyNodesList, setStoryNodesList] = useState<StoryTreeNode[]>([]);
   const [deletedIds, setDeletedIds] = useState<string[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -75,6 +58,11 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
     const mods = modService.loadMods();
     const loaded = modService.getMergedActions(mods);
     setTemplates(loaded);
+    setAgentsMap(modService.getAllAgentsAndMobs(mods));
+    setWorldNodesMap(modService.getMergedWorldNodes(mods));
+    setFactionsList(modService.getMergedFactions(mods));
+    setItemsMap(modService.getMergedItems(mods));
+    setStoryNodesList(modService.getMergedStoryNodes(mods));
 
     if (initialSelectedId === '__NEW__') {
       const id = `act_${Date.now()}`;
@@ -149,38 +137,11 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
     outcome: ActionOutcome;
     onChange: (o: ActionOutcome) => void;
   }) => {
-    const addEffect = () => {
-      const newEffect: ActionEffect = { target: 'PLAYER', field: 'gold', op: 'ADD', value: 10 };
-      onChange({ ...outcome, effects: [...(outcome.effects || []), newEffect] });
-    };
-
-    const updateEffect = (idx: number, updates: Partial<ActionEffect>) => {
-      const newEffects = [...(outcome.effects || [])];
-      if (updates.field && updates.field !== newEffects[idx].field) {
-        const def = FIELD_DEFS[updates.field];
-        if (def) {
-          updates.op = def.ops[0];
-          if (def.type === 'number') updates.value = 0;
-          if (def.type === 'tag_list') updates.value = '';
-          if (def.type === 'inventory') updates.value = { itemId: '', quantity: 1 };
-          if (def.type === 'buff') updates.value = { attribute: 'str', amount: 1, duration: 3 };
-        }
-      }
-      newEffects[idx] = { ...newEffects[idx], ...updates };
-      onChange({ ...outcome, effects: newEffects });
-    };
-
-    const removeEffect = (idx: number) => {
-      const newEffects = [...(outcome.effects || [])];
-      newEffects.splice(idx, 1);
-      onChange({ ...outcome, effects: newEffects });
-    };
-
     return (
       <div className="space-y-4">
         <div>
           <label className="block text-[10px] uppercase font-bold text-stone-500 mb-1">
-            Log Message
+            Log Message (supports {'{{target.name}}'}, {'{{target.variables.relation}}'})
           </label>
           <input
             value={outcome.log || ''}
@@ -226,188 +187,17 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
           />
         </div>
 
-        <div className="border-t border-stone-800 pt-2">
-          <div className="flex justify-between items-center mb-2">
-            <label className="text-[10px] uppercase font-bold text-stone-500">Effects</label>
-            <button
-              type="button"
-              onClick={addEffect}
-              className="text-xs text-green-400 hover:text-green-300 flex items-center gap-1"
-            >
-              <Plus size={12} /> Add Effect
-            </button>
-          </div>
-
-          <div className="space-y-2">
-            {(outcome.effects || []).map((eff, idx) => {
-              const fieldDef = FIELD_DEFS[eff.field];
-              const isKnownField = !!fieldDef;
-
-              return (
-                <div
-                  key={idx}
-                  className="bg-stone-900 border border-stone-700 rounded p-2 flex flex-col gap-2 relative"
-                >
-                  <div className="flex gap-2">
-                    <select
-                      value={eff.target}
-                      onChange={e => updateEffect(idx, { target: e.target.value as ActionTarget })}
-                      className="bg-stone-800 text-xs border border-stone-600 rounded px-1 text-stone-300 w-20"
-                    >
-                      {TARGETS.map(t => (
-                        <option key={t} value={t}>
-                          {t}
-                        </option>
-                      ))}
-                    </select>
-
-                    <select
-                      value={eff.field}
-                      onChange={e => updateEffect(idx, { field: e.target.value })}
-                      className="flex-1 bg-stone-800 text-xs border border-stone-600 rounded px-1 text-yellow-500 font-bold"
-                    >
-                      {Object.entries(FIELD_DEFS).map(([key, def]) => (
-                        <option key={key} value={key}>
-                          {def.label}
-                        </option>
-                      ))}
-                    </select>
-
-                    <select
-                      value={eff.op}
-                      onChange={e => updateEffect(idx, { op: e.target.value as ActionOp })}
-                      className="bg-stone-800 text-xs border border-stone-600 rounded px-1 text-white w-20"
-                    >
-                      {isKnownField ? (
-                        fieldDef.ops.map(o => (
-                          <option key={o} value={o}>
-                            {o}
-                          </option>
-                        ))
-                      ) : (
-                        <option>{eff.op}</option>
-                      )}
-                    </select>
-
-                    <button
-                      type="button"
-                      onClick={() => removeEffect(idx)}
-                      className="text-stone-600 hover:text-red-400 ml-auto"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-
-                  <div className="bg-stone-950/50 p-2 rounded border border-stone-800">
-                    {fieldDef?.type === 'number' && (
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] uppercase font-bold text-stone-500">
-                          Value
-                        </span>
-                        <input
-                          type="number"
-                          value={eff.value}
-                          onChange={e => updateEffect(idx, { value: Number(e.target.value) })}
-                          className="bg-stone-800 border border-stone-700 rounded p-1 text-xs text-white font-mono w-full"
-                        />
-                      </div>
-                    )}
-
-                    {fieldDef?.type === 'tag_list' && (
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] uppercase font-bold text-stone-500">
-                          Tag / ID
-                        </span>
-                        <input
-                          type="text"
-                          value={eff.value}
-                          onChange={e => updateEffect(idx, { value: e.target.value })}
-                          className="bg-stone-800 border border-stone-700 rounded p-1 text-xs text-white w-full"
-                          placeholder="e.g. 'bandits' or 'quest_id'"
-                        />
-                      </div>
-                    )}
-
-                    {fieldDef?.type === 'inventory' && (
-                      <div className="flex gap-2">
-                        <div className="flex-1">
-                          <input
-                            placeholder="Item ID"
-                            value={eff.value?.itemId || ''}
-                            onChange={e =>
-                              updateEffect(idx, { value: { ...eff.value, itemId: e.target.value } })
-                            }
-                            className="w-full bg-stone-800 border border-stone-700 rounded p-1 text-xs text-white"
-                          />
-                        </div>
-                        <div className="w-20">
-                          <input
-                            type="number"
-                            placeholder="Qty"
-                            value={eff.value?.quantity || 1}
-                            onChange={e =>
-                              updateEffect(idx, {
-                                value: { ...eff.value, quantity: Number(e.target.value) }
-                              })
-                            }
-                            className="w-full bg-stone-800 border border-stone-700 rounded p-1 text-xs text-white text-center"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {fieldDef?.type === 'buff' && (
-                      <div className="grid grid-cols-3 gap-2">
-                        <select
-                          value={eff.value?.attribute || 'str'}
-                          onChange={e =>
-                            updateEffect(idx, {
-                              value: { ...eff.value, attribute: e.target.value }
-                            })
-                          }
-                          className="bg-stone-800 border border-stone-700 rounded p-1 text-[10px] text-white"
-                        >
-                          {ATTRIBUTES.map(a => (
-                            <option key={a} value={a}>
-                              {a}
-                            </option>
-                          ))}
-                        </select>
-                        <input
-                          type="number"
-                          placeholder="Amt"
-                          value={eff.value?.amount || 0}
-                          onChange={e =>
-                            updateEffect(idx, {
-                              value: { ...eff.value, amount: Number(e.target.value) }
-                            })
-                          }
-                          className="bg-stone-800 border border-stone-700 rounded p-1 text-[10px] text-white text-center"
-                        />
-                        <input
-                          type="number"
-                          placeholder="Turns"
-                          value={eff.value?.duration || 3}
-                          onChange={e =>
-                            updateEffect(idx, {
-                              value: { ...eff.value, duration: Number(e.target.value) }
-                            })
-                          }
-                          className="bg-stone-800 border border-stone-700 rounded p-1 text-[10px] text-white text-center"
-                        />
-                      </div>
-                    )}
-
-                    {!isKnownField && (
-                      <div className="text-red-400 text-[10px] flex items-center gap-1">
-                        <AlertTriangle size={10} /> Unknown field type.
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+        <div className="border-t border-stone-800 pt-3">
+          <EffectListEditor
+            effects={outcome.effects || []}
+            onChange={(nextEffects) => onChange({ ...outcome, effects: nextEffects })}
+            agents={agentsMap}
+            worldNodes={worldNodesMap}
+            factions={factionsList}
+            items={itemsMap}
+            storyNodes={storyNodesList}
+            testIdPrefix="action-outcome-effects"
+          />
         </div>
       </div>
     );

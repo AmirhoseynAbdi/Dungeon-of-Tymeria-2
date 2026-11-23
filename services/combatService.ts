@@ -1,5 +1,19 @@
 
-import { Agent, AgentAction, DamageType, VFXType, Ability, InventoryItem, Spell, CharacterStats, StatusEffectType, ItemDefinition, FloatingText } from '../types';
+import {
+  Agent,
+  AgentAction,
+  DamageType,
+  VFXType,
+  Ability,
+  InventoryItem,
+  Spell,
+  CharacterStats,
+  StatusEffectType,
+  ItemDefinition,
+  FloatingText,
+  EnemyPlannedIntent,
+  CombatIntentCategory,
+} from '../types';
 import { ITEM_DEFINITIONS } from '../static/itemData';
 import { SPELLS } from '../static/spellData';
 import { ABILITIES } from '../static/abilityData';
@@ -11,6 +25,11 @@ import {
   getWeaponAttackAttribute,
 } from './statRules';
 
+export const GUARD_BUFF_SOURCE_ID = 'tactical_guard_stance';
+
+export const isAgentGuarding = (agent: Agent | undefined): boolean =>
+  Boolean(agent?.activeBuffs?.some((b) => b.sourceId === GUARD_BUFF_SOURCE_ID));
+
 export interface CombatRollBreakdown {
   baseDiceRoll: number;
   attributeMod: number;
@@ -20,6 +39,7 @@ export interface CombatRollBreakdown {
   resisted: boolean;
   weakened: boolean;
   fortitudeBlocked: number;
+  guardedReduction?: number;
   finalDamage: number;
   hitD20: number;
   hitMod: number;
@@ -158,7 +178,7 @@ class CombatService {
         }
     });
 
-    if (!agent.equipment.mainHand) {
+    if (!actions.some((a) => a.type === 'attack')) {
       actions.unshift({
         id: 'unarmed_strike',
         name: 'Unarmed Strike',
@@ -420,6 +440,136 @@ class CombatService {
       return { id: 'wait', name: 'Wait', type: 'wait', damage: '0', damageType: 'force', costs: { concentration: 1 } };
   }
 
+  public createGuardAction(actor: Agent): AgentAction {
+    return {
+      id: 'tactical_guard',
+      name: 'Guard & Brace',
+      type: 'guard',
+      damage: '0',
+      damageType: 'physical',
+      description: 'Raise guard (+4 AC, halve incoming damage, counter-riposte melee hits until next turn).',
+      costs: { concentration: 1 },
+      targetIds: [actor.id],
+    };
+  }
+
+  /**
+   * Plans and telegraphs an enemy's upcoming action before the player commits their turn,
+   * honoring editable behaviorProfile.telegraphStyle and guardThresholdPct settings.
+   */
+  public planEnemyIntent(
+    enemy: Agent,
+    hostiles: Agent[],
+    friendlies: Agent[],
+    roundNumber = 1
+  ): EnemyPlannedIntent {
+    const livingEnemies = hostiles.filter((h) => h.stats.hp > 0);
+    const hpPct = (enemy.stats.hp / Math.max(1, enemy.stats.maxHp)) * 100;
+    const guardThreshold =
+      enemy.behaviorProfile?.guardThresholdPct ??
+      (enemy.behaviorProfile?.combatTactic === 'TANK' ||
+      enemy.behaviorProfile?.telegraphStyle === 'WARDEN'
+        ? 45
+        : enemy.behaviorProfile?.aggression === 'DEFENSIVE'
+          ? 35
+          : 0);
+
+    // Warden / Tank / Defensive enemies telegraph a Guard stance when wounded or on defensive cadence
+    if (
+      guardThreshold > 0 &&
+      hpPct <= guardThreshold &&
+      !isAgentGuarding(enemy) &&
+      (roundNumber % 2 === 0 || enemy.behaviorProfile?.telegraphStyle === 'WARDEN')
+    ) {
+      const guardAction = this.createGuardAction(enemy);
+      return {
+        enemyId: enemy.id,
+        category: 'DEFEND',
+        label: 'Iron Guard',
+        detail: '+4 AC · Counter Stance',
+        targetIds: [enemy.id],
+        action: guardAction,
+      };
+    }
+
+    // Project start-of-turn concentration budget so Round 2+ telegraphs reflect the enemy's actual turn
+    const projectedEnemy: Agent = {
+      ...enemy,
+      stats: {
+        ...enemy.stats,
+        concentration: Math.max(1, enemy.stats.concentration || 0, enemy.stats.maxConcentration || 1),
+      },
+    };
+    const planned = this.getAiDecision(projectedEnemy, hostiles, friendlies);
+    const intentKind = this.determineActionIntent(planned);
+    const targetIds =
+      planned.targetIds && planned.targetIds.length > 0
+        ? planned.targetIds
+        : livingEnemies[0]
+          ? [livingEnemies[0].id]
+          : [];
+
+    // Estimate expected damage cleanly for the telegraph indicator
+    let estimatedDamage: number | undefined;
+    if (planned.damage && planned.damage !== '0') {
+      const weapon = this.resolveWeapon(enemy, planned);
+      const attr =
+        planned.type === 'spell'
+          ? getAttributeMod(enemy.stats.int)
+          : getAttributeMod(enemy.stats[getWeaponAttackAttribute(enemy, weapon)]);
+      const avg = Math.round(
+        this.estimateAverageDamage(planned.damage) + attr + (enemy.stats.damage || 0)
+      );
+      estimatedDamage = Math.max(1, avg);
+    }
+
+    let category: CombatIntentCategory = 'ATTACK';
+    let label = planned.name.replace(/^Attack \((.+)\)$/, '$1 Strike');
+    let detail = estimatedDamage ? `~${estimatedDamage} dmg` : 'Preparing move';
+
+    if (planned.type === 'guard') {
+      category = 'DEFEND';
+      label = 'Iron Guard';
+      detail = '+4 AC · Counter Stance';
+    } else if (intentKind === 'help') {
+      const isHeal = Boolean(planned.effects && (planned.effects.hp || 0) > 0);
+      category = isHeal ? 'HEAL' : 'DEFEND';
+      label = isHeal ? 'Mend Wounds' : planned.name;
+      detail = isHeal ? `+${planned.effects?.hp || 8} HP` : 'Protective Ward';
+    } else if (planned.status && planned.status.length > 0) {
+      category = 'DEBUFF';
+      label = planned.name;
+      detail = estimatedDamage
+        ? `~${estimatedDamage} dmg · ${planned.status[0]}`
+        : `Inflicts ${planned.status[0]}`;
+    } else if (planned.type === 'spell') {
+      category = 'SPELL';
+      label = planned.name.replace(/^Cast\s+/i, '');
+      detail = estimatedDamage ? `~${estimatedDamage} ${planned.damageType}` : 'Arcane Cast';
+    } else if (
+      (estimatedDamage && estimatedDamage >= 10) ||
+      planned.type === 'ability' ||
+      enemy.behaviorProfile?.telegraphStyle === 'HEAVY_HITTER'
+    ) {
+      category = 'HEAVY_ATTACK';
+      label =
+        enemy.behaviorProfile?.telegraphStyle === 'HEAVY_HITTER' && planned.type === 'attack'
+          ? 'Heavy Cleave'
+          : label;
+      detail = estimatedDamage ? `~${estimatedDamage} dmg · Heavy` : 'Heavy Blow';
+    }
+
+    return {
+      enemyId: enemy.id,
+      category,
+      label,
+      detail,
+      estimatedDamage,
+      targetIds,
+      action: { ...planned, targetIds },
+    };
+  }
+
   private resolveWeapon(attacker: Agent, action: AgentAction): ItemDefinition | null {
     const weaponId = action.sourceItemId || attacker.equipment?.mainHand;
     return weaponId ? ITEM_DEFINITIONS[weaponId] || null : null;
@@ -604,11 +754,26 @@ class CombatService {
       }
     }
 
+    // Tactical Guard Stance mitigation: halves incoming damage (min 1)
+    let guardedReduction = 0;
+    if (damage > 0 && !isSelfTarget && isAgentGuarding(target)) {
+      const halved = Math.max(1, Math.floor(damage * 0.5));
+      guardedReduction = damage - halved;
+      damage = halved;
+      if (!floatingTexts[target.id]) floatingTexts[target.id] = [];
+      floatingTexts[target.id].push({
+        id: Math.random().toString(),
+        text: 'GUARDED',
+        color: 'text-sky-300',
+      });
+    }
+
     damage = Math.max(0, damage);
     if (damage > 0) {
         const critLabel = isCritical ? (critMinRoll < 20 ? `CRIT ${d20}!` : 'NAT 20 CRIT!') : `🎲 ${hitRoll} vs AC ${target.stats.ac}`;
         const fortNote = fortitudeBlocked > 0 ? `, -${fortitudeBlocked} Fortitude` : '';
-        logs.push(`${attacker.name} struck ${target.name} with ${action.name} for ${damage} dmg (${critLabel}${fortNote}).`);
+        const guardNote = guardedReduction > 0 ? `, -${guardedReduction} Guard` : '';
+        logs.push(`${attacker.name} struck ${target.name} with ${action.name} for ${damage} dmg (${critLabel}${fortNote}${guardNote}).`);
         if (!floatingTexts[target.id]) floatingTexts[target.id] = [];
         floatingTexts[target.id].push({ 
             id: Math.random().toString(), 
@@ -640,6 +805,7 @@ class CombatService {
         resisted,
         weakened,
         fortitudeBlocked,
+        guardedReduction,
         finalDamage: damage,
         hitD20: d20,
         hitMod,
@@ -700,10 +866,36 @@ class CombatService {
 
       const isAttack = (action.damage && action.damage !== '0') || action.type === 'attack';
       let primaryBreakdown: CombatRollBreakdown | undefined;
-      if (isAttack) {
+      if (action.type === 'guard') {
+          const existingBuffs = (updatedActor.activeBuffs || []).filter(
+            (b) => b.sourceId !== GUARD_BUFF_SOURCE_ID
+          );
+          const alreadyGuarding = isAgentGuarding(updatedActor);
+          updatedActor.activeBuffs = [
+            ...existingBuffs,
+            {
+              id: `buff_guard_${Date.now()}`,
+              sourceId: GUARD_BUFF_SOURCE_ID,
+              name: 'Guarding',
+              remainingTurns: 1,
+              maxTurns: 1,
+              effects: { ac: 4 },
+              isDot: false,
+            },
+          ];
+          if (!alreadyGuarding) {
+            updatedActor.stats.ac = (updatedActor.stats.ac || 10) + 4;
+          }
+          vfx = 'shield';
+          floatingTexts[updatedActor.id] = [
+            { id: Math.random().toString(), text: 'GUARD +4 AC', color: 'text-sky-300' },
+          ];
+          logs.push(`${updatedActor.name} raises a Guard Stance (+4 AC, halves incoming damage, ready to Riposte).`);
+      } else if (isAttack) {
           let atLeastOneHit = false;
           let tempVfx: VFXType = null;
           targetList.forEach((t, idx) => {
+              const targetWasGuarding = isAgentGuarding(t);
               const result = this.resolveAction(updatedActor, t, action);
               if (idx === 0 && result.rollBreakdown) {
                 primaryBreakdown = result.rollBreakdown;
@@ -720,6 +912,31 @@ class CombatService {
                   if (result.damage > 10 || result.isCritical) triggerShake = true;
               } else {
                   tempVfx = 'miss';
+              }
+
+              // Counter-Riposte: if a guarding defender is targeted by a melee/physical strike and survives
+              if (
+                targetWasGuarding &&
+                t.stats.hp > 0 &&
+                t.id !== updatedActor.id &&
+                (action.type === 'attack' || action.type === 'ability')
+              ) {
+                const riposteMod = Math.max(
+                  getAttributeMod(t.stats.str),
+                  getAttributeMod(t.stats.dex),
+                  0
+                );
+                const riposteDmg = Math.max(2, 2 + riposteMod);
+                updatedActor.stats.hp = Math.max(0, updatedActor.stats.hp - riposteDmg);
+                logs.push(`${t.name} executes a Counter-Riposte against ${updatedActor.name} for ${riposteDmg} dmg!`);
+                if (!floatingTexts[updatedActor.id]) floatingTexts[updatedActor.id] = [];
+                floatingTexts[updatedActor.id].push({
+                  id: Math.random().toString(),
+                  text: `RIPOSTE -${riposteDmg}`,
+                  color: 'text-amber-300',
+                  isCrit: true,
+                });
+                triggerShake = true;
               }
           });
           if (atLeastOneHit && (action.type === 'spell' || action.type === 'ability')) {
@@ -774,7 +991,7 @@ class CombatService {
       }
       let status: 'CONTINUE' | 'VICTORY' | 'DEFEAT' | 'CITY_FALLEN' = 'CONTINUE';
       const areOpponentsDefeated = Object.values(updatedOpponents).every(a => a.stats.hp <= 0);
-      if (areOpponentsDefeated) {
+      if (areOpponentsDefeated || (!isPlayerTurn && updatedActor.stats.hp <= 0 && Object.values(updatedAllies).every(a => a.id === updatedActor.id ? true : a.stats.hp <= 0))) {
           status = 'VICTORY';
       }
       return {

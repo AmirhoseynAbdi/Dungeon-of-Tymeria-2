@@ -1,4 +1,14 @@
-import { Agent, Condition, EventDefinition, GameEvent, WorldNode } from '../types';
+import {
+  Agent,
+  Condition,
+  EventDefinition,
+  GameEvent,
+  PlayerQuestState,
+  QuestDefinition,
+  StoryTreeState,
+  VariableValue,
+  WorldNode,
+} from '../types';
 import { modService } from './modService';
 import {
   canGatherFromResourceNpc,
@@ -6,43 +16,33 @@ import {
   isResourceNpc,
   normalizeResourceConfig,
 } from './resourceService';
+import { getActiveStoryOptionForAgent } from './storyTreeService';
+import { getQuestCardOptionsForAgent } from './questService';
+import {
+  evaluateCondition as evaluateUniversalCondition,
+  interpolateTemplate,
+  resolveEventOptions,
+  VariableEvalContext,
+} from './variableEngine';
 import { ACT_LEAVE } from '../static/actionData';
 
 export interface GetEventContextOptions {
   currentTurn?: number;
   resourceNpcLastGatheredTurn?: Record<string, number>;
+  storyTreeState?: StoryTreeState;
+  factionStandings?: Record<string, number>;
+  worldVariables?: Record<string, VariableValue>;
+  allAgents?: Record<string, Agent>;
+  quests?: QuestDefinition[];
+  questState?: PlayerQuestState;
 }
 
 class EventService {
-  private evaluateCondition(cond: Condition, target: Agent, player: Agent, location: WorldNode): boolean {
-    switch (cond.type) {
-      case 'AGENT_TYPE':
-        return String(target.type).toUpperCase() === String(cond.value).toUpperCase();
-      case 'AGENT_ROLE':
-        return target.role === cond.value;
-      case 'HAS_FACTION':
-        return Array.isArray(target.factions) && target.factions.includes(cond.value);
-      case 'MIN_POWER':
-        return (target.power || 0) >= Number(cond.value);
-      case 'MAX_POWER':
-        return (target.power || 0) <= Number(cond.value);
-      case 'MIN_LOCATION_BLIGHT':
-        return (location.blightLevel || 0) >= Number(cond.value);
-      case 'MAX_LOCATION_BLIGHT':
-        return (location.blightLevel || 0) <= Number(cond.value);
-      case 'MIN_LOCATION_STABILITY':
-        return (location.stability || 0) >= Number(cond.value);
-      case 'MAX_LOCATION_STABILITY':
-        return (location.stability || 0) <= Number(cond.value);
-      case 'HAS_ITEM':
-        return player.inventory.some(i => i.itemId === cond.value && i.quantity > 0);
-      case 'HAS_QUEST':
-        return Array.isArray(player.questIds) && player.questIds.includes(cond.value);
-      case 'IS_UNDER_SIEGE':
-        return Boolean(location.isUnderSiege) === Boolean(cond.value);
-      default:
-        return true;
-    }
+  private evaluateCondition(
+    cond: Condition,
+    ctx: VariableEvalContext
+  ): boolean {
+    return evaluateUniversalCondition(cond, ctx);
   }
 
   public getEvent(
@@ -51,6 +51,23 @@ class EventService {
     location: WorldNode,
     options: GetEventContextOptions = {}
   ): GameEvent {
+    const evalCtx: VariableEvalContext = {
+      target,
+      player,
+      location,
+      storyTreeState: options.storyTreeState,
+      factionStandings: options.factionStandings,
+      worldVariables: options.worldVariables,
+      turnCount: options.currentTurn ?? 0,
+      allAgents: options.allAgents,
+    };
+
+    const activeStoryInjection = getActiveStoryOptionForAgent(
+      target.id,
+      options.storyTreeState,
+      modService.getMergedStoryNodes()
+    );
+
     if (isResourceNpc(target)) {
       const config = normalizeResourceConfig(target.resourceConfig);
       const effective = getEffectiveYieldRange(config, player.stats);
@@ -59,7 +76,7 @@ class EventService {
       const cooldown = canGatherFromResourceNpc(target.id, config, currentTurn, lastMap);
       const itemsCatalog = modService.getMergedItems();
       const itemNames = config.yieldItems
-        .map(id => itemsCatalog[id]?.name || id)
+        .map((id) => itemsCatalog[id]?.name || id)
         .join(', ');
       const rangeText =
         effective.min === effective.max
@@ -71,32 +88,42 @@ class EventService {
           : '';
       const gatherActionLabel = config.gatherLabel || 'Gather Materials';
 
+      const resourceOptions = [
+        {
+          id: 'opt_resource_gather',
+          label: cooldown.allowed
+            ? `${gatherActionLabel} (${rangeText})`
+            : `Cooldown (${cooldown.remainingTurns}t)`,
+          action: {
+            id: 'act_gather_resource_npc',
+            type: 'GATHER_RESOURCE_NPC',
+            success: { trigger: 'CLOSE' as const },
+          },
+        },
+        {
+          id: 'opt_resource_leave',
+          label: 'Leave',
+          action: ACT_LEAVE,
+        },
+      ];
+
+      if (activeStoryInjection) {
+        resourceOptions.push(activeStoryInjection.option);
+      }
+
       return {
         id: `evt_resource_${target.id}_t${currentTurn}_${cooldown.allowed ? 'ready' : 'cd'}`,
         definitionId: 'evt_resource_npc_gather',
         targetAgentId: target.id,
         locationId: location.id,
-        description: cooldown.allowed
-          ? `Possible yields: ${itemNames}. Collects ${rangeText} units per visit${bonusNote}.`
-          : `Possible yields: ${itemNames}. Already gathered recently — ready again in ${cooldown.remainingTurns} turn${cooldown.remainingTurns === 1 ? '' : 's'}.`,
-        options: [
-          {
-            id: 'opt_resource_gather',
-            label: cooldown.allowed
-              ? `${gatherActionLabel} (${rangeText})`
-              : `Cooldown (${cooldown.remainingTurns}t)`,
-            action: {
-              id: 'act_gather_resource_npc',
-              type: 'GATHER_RESOURCE_NPC',
-              success: { trigger: 'CLOSE' },
-            },
-          },
-          {
-            id: 'opt_resource_leave',
-            label: 'Leave',
-            action: ACT_LEAVE,
-          },
-        ],
+        description: activeStoryInjection
+          ? `${activeStoryInjection.node.summary} Possible yields: ${itemNames}.`
+          : cooldown.allowed
+            ? `Possible yields: ${itemNames}. Collects ${rangeText} units per visit${bonusNote}.`
+            : `Possible yields: ${itemNames}. Already gathered recently — ready again in ${cooldown.remainingTurns} turn${cooldown.remainingTurns === 1 ? '' : 's'}.`,
+        options: resourceOptions,
+        storyNodeId: activeStoryInjection?.node.id,
+        storyNodeTitle: activeStoryInjection?.node.title,
       };
     }
 
@@ -104,8 +131,8 @@ class EventService {
     const actionsMap = modService.getMergedActions();
 
     const matched =
-      definitions.find(def =>
-        def.conditions.every(c => this.evaluateCondition(c, target, player, location))
+      definitions.find((def) =>
+        def.conditions.every((c) => this.evaluateCondition(c, evalCtx))
       ) ||
       definitions[definitions.length - 1] || {
         id: 'evt_fallback',
@@ -117,31 +144,52 @@ class EventService {
           {
             id: 'opt_fallback_leave',
             label: 'Step Away',
-            action: { id: 'act_leave', success: { log: 'You step away.', trigger: 'CLOSE' } }
-          }
-        ]
+            action: { id: 'act_leave', success: { log: 'You step away.', trigger: 'CLOSE' } },
+          },
+        ],
       };
 
-    const validOptions = matched.options
-      .filter(opt => {
-        if (!opt.reqCondition || opt.reqCondition.length === 0) return true;
-        return opt.reqCondition.every(c => this.evaluateCondition(c, target, player, location));
-      })
-      .map(opt => {
-        const resolvedTemplate = opt.action?.id ? actionsMap[opt.action.id] : undefined;
-        return {
-          ...opt,
-          action: resolvedTemplate ? { ...resolvedTemplate, ...opt.action } : opt.action
-        };
-      });
+    const validOptions = resolveEventOptions(matched.options, evalCtx, actionsMap, 4);
+
+    // Inject active Story Focus action & active Nonlinear Quest card options (capped at 4 directional options)
+    const finalOptions = [...validOptions];
+    const injectOption = (opt: (typeof finalOptions)[number], preferredIndex = 2) => {
+      if (finalOptions.some((o) => o.id === opt.id)) return;
+      if (finalOptions.length >= 4) {
+        const idx = Math.min(preferredIndex, finalOptions.length - 1);
+        finalOptions[idx] = opt;
+      } else {
+        finalOptions.push(opt);
+      }
+    };
+
+    if (activeStoryInjection) {
+      injectOption(activeStoryInjection.option, 2);
+    }
+
+    const activeQuestsCatalog = options.quests || modService.getMergedQuests();
+    const questCardInjections = getQuestCardOptionsForAgent(
+      target,
+      activeQuestsCatalog,
+      options.questState
+    );
+    questCardInjections.forEach((entry, idx) => {
+      // Place on UP (index 2) or DOWN (index 3) so primary interaction (LEFT) and leave (RIGHT) stay intact
+      const slotIndex = activeStoryInjection ? 3 : idx === 0 ? 2 : 3;
+      injectOption(entry.option, slotIndex);
+    });
+
+    const resolvedDescription = interpolateTemplate(matched.description, evalCtx);
 
     return {
-      id: `evt_${target.id}_${matched.id}`,
+      id: `evt_${target.id}_${matched.id}${activeStoryInjection ? `_story_${activeStoryInjection.node.id}` : ''}${questCardInjections.length > 0 ? `_q_${questCardInjections.map((q) => q.override.id).join('_')}` : ''}`,
       definitionId: matched.id,
       targetAgentId: target.id,
       locationId: location.id,
-      description: matched.description,
-      options: validOptions
+      description: resolvedDescription,
+      options: finalOptions,
+      storyNodeId: activeStoryInjection?.node.id,
+      storyNodeTitle: activeStoryInjection?.node.title,
     };
   }
 
@@ -153,15 +201,18 @@ class EventService {
   ): GameEvent | null {
     if (!location) return null;
     const candidates = location.presentAgentIds
-      .filter(id => id !== player.id)
-      .map(id => agents[id])
-      .filter(a => a && a.stats.hp > 0);
+      .filter((id) => id !== player.id)
+      .map((id) => agents[id])
+      .filter((a) => a && a.stats.hp > 0);
 
     if (candidates.length === 0) return null;
 
-    const hostile = candidates.find(a => a.type === 'MONSTER');
+    const hostile = candidates.find((a) => a.type === 'MONSTER');
     const chosen = hostile || candidates[0];
-    return this.getEvent(chosen, player, location, options);
+    return this.getEvent(chosen, player, location, {
+      ...options,
+      allAgents: options.allAgents || agents,
+    });
   }
 }
 

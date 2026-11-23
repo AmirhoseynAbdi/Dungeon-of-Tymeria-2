@@ -30,7 +30,7 @@ export function computeMonsterThreatRating(mob: Agent): ThreatAssessment {
     (mob.knownSpells?.length || 0) * 10 +
     (mob.knownAbilities?.length || 0) * 8 +
     (mob.resistances?.length || 0) * 5;
-  const roleMult = mob.role === 'BOSS' ? 1.35 : mob.role === 'BLIGHT' ? 1.15 : 1;
+  const roleMult = mob.role === 'BOSS' ? 1.35 : 1;
 
   const raw = Math.round((hpScore + acScore + statBonus + kitBonus + (mob.level || 1) * 5) * roleMult);
 

@@ -83,7 +83,7 @@ export const resolveBiomeFromText = (text: string = ''): BiomeType => {
     lower.includes('dungeon') ||
     lower.includes('mine') ||
     lower.includes('cave') ||
-    lower.includes('blight') ||
+    lower.includes('obsidian') ||
     lower.includes('ironhold') ||
     lower.includes('cellar') ||
     lower.includes('cages')

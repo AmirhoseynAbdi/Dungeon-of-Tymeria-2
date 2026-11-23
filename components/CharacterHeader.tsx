@@ -1,22 +1,38 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Agent, WorldNode } from '../types';
 import { assetService } from '../services/assetService';
 import { splitPortraitIndicators } from '../services/statusEffectService';
-import { ChevronDown, ChevronUp, ArrowUpCircle } from 'lucide-react';
+import {
+  ArrowUpCircle,
+  BookOpen,
+  Compass,
+  FastForward,
+  HelpCircle,
+  LogOut,
+  Map as MapIcon,
+  MoreHorizontal,
+  ScrollText,
+  Settings,
+  Shuffle,
+  User,
+} from 'lucide-react';
 
 interface CharacterHeaderProps {
   agent: Agent;
   location?: WorldNode;
   activeQuestCount?: number;
+  chronicleCount?: number;
   onReset: () => void;
   onOpenHero?: () => void;
   onOpenLevelUp?: () => void;
   onOpenInventory?: () => void;
   onOpenMap?: () => void;
   onOpenQuests?: () => void;
+  onOpenChronicle?: () => void;
   onOpenSpells?: () => void;
   onOpenTutorials?: () => void;
   onOpenSettings?: () => void;
+  onToggleLog?: () => void;
   onShuffleTurn?: () => void;
   onSkipCard?: () => void;
   canSkipCard?: boolean;
@@ -29,20 +45,20 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
   onReset,
   onOpenHero,
   onOpenLevelUp,
-  onOpenInventory,
   onOpenMap,
   onOpenQuests,
-  onOpenSpells,
   onOpenTutorials,
   onOpenSettings,
+  onToggleLog,
   onShuffleTurn,
   onSkipCard,
   canSkipCard = false,
 }) => {
-  const [mobileMenuExpanded, setMobileMenuExpanded] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const popoverRef = useRef<HTMLDivElement>(null);
+
   const { stats } = agent;
   const unspentStatPoints = stats.unspentStatPoints || 0;
-  const bagCount = (agent.inventory || []).reduce((sum, item) => sum + (item.quantity || 0), 0);
   const { all: activeConditions } = splitPortraitIndicators(agent);
 
   const hpPct = Math.max(0, Math.min(100, Math.round((stats.hp / Math.max(1, stats.maxHp)) * 100)));
@@ -52,90 +68,106 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
     Math.min(100, Math.round((stats.stamina / Math.max(1, stats.maxStamina)) * 100))
   );
 
-  const runMenuAction = (fn?: () => void) => {
-    setMobileMenuExpanded(false);
+  useEffect(() => {
+    if (!moreOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
+        setMoreOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMoreOpen(false);
+    };
+    window.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [moreOpen]);
+
+  const runAction = (fn?: () => void) => {
+    setMoreOpen(false);
     fn?.();
   };
 
   return (
     <>
-      {/* TOP-LEFT: MINIMALIST HERO SUMMARY */}
+      {/* TOP-LEFT: COMPACT CANDLELIGHT HERO PLAQUE */}
       <div
         data-spotlight-id="hero-hud"
         className="fixed top-2.5 left-2.5 sm:top-4 sm:left-4 z-40 pointer-events-auto select-none"
       >
         <button
           type="button"
+          data-testid="hud-hero-plaque"
           onClick={onOpenHero}
-          title="Inspect Hero Character Sheet & Equipment"
-          aria-label="Inspect Hero Character Sheet and Equipment"
-          className="text-left cursor-pointer group flex items-center gap-2.5 sm:gap-3 p-2 sm:p-2.5 rounded-xl bg-[#111316]/88 hover:bg-[#16191e]/95 border border-white/10 hover:border-[#d9b664]/50 shadow-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d9b664]"
+          title="Open Character Hub (Stats, Inventory & Grimoire)"
+          aria-label="Open Character Hub"
+          className="text-left cursor-pointer group flex items-center gap-2.5 p-2 sm:p-2.5 rounded-xl bg-[#1b1612]/92 hover:bg-[#241d17]/95 border border-[#e8ce9e]/16 hover:border-[#dfb563]/55 shadow-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#dfb563]"
         >
-          {/* Portrait */}
-          <div className="relative w-11 h-11 sm:w-14 sm:h-14 rounded-lg border border-white/15 bg-[#0b0d0e] overflow-hidden shrink-0">
+          <div className="relative w-10 h-10 sm:w-12 sm:h-12 rounded-lg border border-[#e8ce9e]/18 bg-[#120f0c] overflow-hidden shrink-0">
             <img
               src={assetService.getAvatarUrl(agent.icon)}
               alt={agent.name}
+              referrerPolicy="no-referrer"
               className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-200"
             />
           </div>
 
-          {/* Identity + 3 Clean Meters */}
-          <div className="flex flex-col min-w-[110px] sm:w-36 gap-1">
+          <div className="flex flex-col min-w-[96px] sm:w-36 gap-1">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="font-serif font-semibold text-xs sm:text-sm text-stone-100 truncate">
+              <span className="font-serif font-semibold text-xs sm:text-sm text-[#f4ead5] truncate max-w-[90px] sm:max-w-none">
                 {agent.name}
               </span>
-              <span className="font-mono text-[10px] text-[#d9b664] shrink-0 tabular-nums">
+              <span className="font-mono text-[10px] text-[#dfb563] shrink-0 tabular-nums">
                 Lv.{agent.level}
               </span>
             </div>
 
-            {/* HP / MP / STA Slim Bars */}
             <div className="space-y-1">
               <div className="flex items-center gap-1.5">
-                <div className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                <div className="flex-1 h-1.5 rounded-full bg-[#120f0c] overflow-hidden">
                   <div
-                    className="h-full bg-[#e05252] transition-all duration-200"
+                    className="h-full bg-[#cf564e] transition-all duration-200"
                     style={{ width: `${hpPct}%` }}
                   />
                 </div>
-                <span className="hidden sm:inline font-mono text-[9px] text-stone-300 w-10 text-right tabular-nums">
+                <span className="hidden sm:inline font-mono text-[9px] text-[#f4ead5] w-10 text-right tabular-nums">
                   {stats.hp}/{stats.maxHp}
                 </span>
               </div>
 
               <div className="flex items-center gap-1.5">
-                <div className="flex-1 h-1 rounded-full bg-white/10 overflow-hidden">
+                <div className="flex-1 h-1 rounded-full bg-[#120f0c] overflow-hidden">
                   <div
-                    className="h-full bg-[#5b95f9] transition-all duration-200"
+                    className="h-full bg-[#6c9be8] transition-all duration-200"
                     style={{ width: `${mpPct}%` }}
                   />
                 </div>
-                <span className="hidden sm:inline font-mono text-[9px] text-stone-400 w-10 text-right tabular-nums">
+                <span className="hidden sm:inline font-mono text-[9px] text-[#b6a68d] w-10 text-right tabular-nums">
                   {stats.mana}mp
                 </span>
               </div>
 
               <div className="flex items-center gap-1.5">
-                <div className="flex-1 h-1 rounded-full bg-white/10 overflow-hidden">
+                <div className="flex-1 h-1 rounded-full bg-[#120f0c] overflow-hidden">
                   <div
-                    className="h-full bg-[#d99b38] transition-all duration-200"
+                    className="h-full bg-[#dfb563] transition-all duration-200"
                     style={{ width: `${staPct}%` }}
                   />
                 </div>
-                <span className="hidden sm:inline font-mono text-[9px] text-stone-400 w-10 text-right tabular-nums">
+                <span className="hidden sm:inline font-mono text-[9px] text-[#b6a68d] w-10 text-right tabular-nums">
                   {stats.stamina}st
                 </span>
               </div>
             </div>
 
-            {/* Unboxed Metadata Line */}
-            <div className="flex items-center justify-between text-[10px] font-mono text-stone-400 tabular-nums pt-0.5">
+            <div className="hidden sm:flex items-center justify-between text-[10px] font-mono text-[#b6a68d] tabular-nums pt-0.5">
               <span>AC {stats.ac}</span>
-              <span className="text-[#d9b664]">{agent.gold}g</span>
+              <span className="text-[#dfb563]">{agent.gold}g</span>
               {activeConditions.length > 0 && (
-                <span className="text-amber-300">· {activeConditions.length}fx</span>
+                <span className="text-[#dfb563]">· {activeConditions.length}fx</span>
               )}
             </div>
           </div>
@@ -146,172 +178,182 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
             type="button"
             data-testid="header-levelup-btn"
             onClick={() => (onOpenLevelUp ? onOpenLevelUp() : onOpenHero?.())}
-            className="mt-2 w-full px-2.5 py-1.5 rounded-lg bg-[#d9b664] hover:bg-[#e5c67a] text-[#0b0d0e] font-semibold text-[11px] flex items-center justify-between gap-2 shadow-lg cursor-pointer transition-colors"
+            className="mt-1.5 w-full px-2.5 py-1.5 rounded-lg bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-[11px] flex items-center justify-between gap-2 shadow-lg cursor-pointer transition-colors"
           >
             <span className="flex items-center gap-1.5">
               <ArrowUpCircle size={13} />
               Level Up
             </span>
-            <span className="font-mono font-bold">+{unspentStatPoints} pts</span>
+            <span className="font-mono font-bold tabular-nums">+{unspentStatPoints}</span>
           </button>
         )}
       </div>
 
-      {/* TOP-RIGHT: MINIMALIST GAME MENU */}
+      {/* TOP-RIGHT: UNIFIED 3-HUB DOCK + COMPACT MORE POPOVER */}
       <div
+        ref={popoverRef}
         data-spotlight-id="game-menu"
-        className="fixed top-2.5 right-2.5 sm:top-4 sm:right-4 z-40 pointer-events-auto select-none"
+        className="fixed top-2.5 right-2.5 sm:top-4 sm:right-4 z-40 pointer-events-auto select-none flex flex-col items-end gap-2"
       >
-        <div className="w-40 sm:w-52 rounded-xl bg-[#111316]/88 border border-white/10 shadow-lg overflow-hidden">
-          {/* Header Row */}
+        <nav
+          aria-label="Primary Game Hubs"
+          className="flex items-center gap-1 p-1 rounded-xl bg-[#1b1612]/92 border border-[#e8ce9e]/16 shadow-lg backdrop-blur-md"
+        >
           <button
             type="button"
-            data-testid="mobile-menu-toggle"
-            onClick={() => setMobileMenuExpanded((prev) => !prev)}
-            className="w-full px-3 py-2 flex items-center justify-between border-b border-white/[0.08] text-stone-200 sm:cursor-default"
+            data-testid="hud-character-btn"
+            onClick={() => runAction(onOpenHero)}
+            className="min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-lg hover:bg-[#241d17] text-[#f4ead5] hover:text-[#dfb563] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
           >
-            <span className="text-[11px] font-semibold tracking-wider uppercase text-stone-400">
-              Menu
-            </span>
-            <span className="sm:hidden text-stone-400">
-              {mobileMenuExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-            </span>
+            <User size={14} className="text-[#dfb563] shrink-0" />
+            <span className="hidden sm:inline">Character</span>
           </button>
 
-          {/* Compact Mobile Quick Row */}
-          {!mobileMenuExpanded && (
-            <div className="sm:hidden grid grid-cols-3 divide-x divide-white/[0.08] text-[11px] font-medium text-stone-200 text-center">
-              <button
-                type="button"
-                onClick={onOpenInventory}
-                className="py-1.5 hover:bg-white/[0.05] active:bg-white/10"
-              >
-                Bag ({bagCount})
-              </button>
-              <button
-                type="button"
-                onClick={onOpenMap}
-                className="py-1.5 hover:bg-white/[0.05] active:bg-white/10"
-              >
-                Map
-              </button>
-              <button
-                type="button"
-                onClick={onOpenQuests}
-                className="py-1.5 hover:bg-white/[0.05] active:bg-white/10"
-              >
-                Quests{activeQuestCount > 0 ? ` (${activeQuestCount})` : ''}
-              </button>
-            </div>
+          <button
+            type="button"
+            data-testid="menu-story-quests-btn"
+            onClick={() => runAction(onOpenQuests)}
+            className="min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-lg hover:bg-[#241d17] text-[#f4ead5] hover:text-[#dfb563] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <BookOpen size={14} className="text-[#dfb563] shrink-0" />
+            <span className="hidden sm:inline">Journal</span>
+            {activeQuestCount > 0 && (
+              <span className="font-mono text-[11px] font-semibold text-[#dfb563] tabular-nums">
+                {activeQuestCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            data-testid="hud-map-btn"
+            onClick={() => runAction(onOpenMap)}
+            title={location ? `Current Location: ${location.name}` : 'Open World Map'}
+            className="min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-lg hover:bg-[#241d17] text-[#f4ead5] hover:text-[#dfb563] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <MapIcon size={14} className="text-[#dfb563] shrink-0" />
+            <span className="hidden sm:inline">Map</span>
+            {location && (
+              <span className="hidden lg:inline text-[11px] text-[#b6a68d] truncate max-w-[110px]">
+                · {location.name}
+              </span>
+            )}
+          </button>
+
+          <div className="w-px h-5 bg-[#e8ce9e]/14 mx-0.5" aria-hidden="true" />
+
+          {canSkipCard && onSkipCard && (
+            <button
+              type="button"
+              data-testid="hud-skip-card-btn"
+              onClick={() => runAction(onSkipCard)}
+              title="Skip current encounter card"
+              className="min-h-[40px] px-2.5 py-1.5 rounded-lg hover:bg-[#241d17] text-[#b6a68d] hover:text-[#f4ead5] text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <FastForward size={13} />
+              <span className="hidden md:inline">Skip</span>
+            </button>
           )}
 
-          {/* Menu List */}
-          <div
-            className={`${
-              mobileMenuExpanded ? 'flex' : 'hidden sm:flex'
-            } flex-col divide-y divide-white/[0.06] text-xs font-medium text-stone-200`}
+          <button
+            type="button"
+            data-testid="hud-more-btn"
+            aria-label="More Actions"
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen((v) => !v)}
+            className={`min-h-[40px] min-w-[40px] px-2 rounded-lg inline-flex items-center justify-center transition-colors cursor-pointer ${
+              moreOpen
+                ? 'bg-[#241d17] text-[#dfb563]'
+                : 'text-[#b6a68d] hover:bg-[#241d17] hover:text-[#f4ead5]'
+            }`}
           >
-            <button
-              type="button"
-              onClick={() => runMenuAction(onOpenInventory)}
-              className="px-3 py-2 text-left hover:bg-white/[0.05] hover:text-white flex items-center justify-between transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <span>inventory</span>
-              <span className="text-[11px] font-mono text-stone-400 tabular-nums">{bagCount}</span>
-            </button>
+            <MoreHorizontal size={16} />
+          </button>
+        </nav>
 
-            <button
-              type="button"
-              onClick={() => runMenuAction(onOpenMap)}
-              className="px-3 py-2 text-left hover:bg-white/[0.05] hover:text-white flex items-center justify-between gap-2 transition-colors cursor-pointer whitespace-nowrap"
-              title={location ? `Current Location: ${location.name}` : 'Open World Map'}
-            >
-              <span>map</span>
-              {location && (
-                <span className="text-[11px] text-stone-400 truncate max-w-[120px]">
-                  {location.name}
-                </span>
+        {/* Compact Utility Popover */}
+        {moreOpen && (
+          <div
+            data-testid="hud-more-menu"
+            className="w-52 rounded-xl bg-[#1b1612]/98 border border-[#e8ce9e]/18 shadow-2xl overflow-hidden divide-y divide-[#e8ce9e]/10 text-xs text-[#f4ead5]"
+          >
+            <div className="p-1.5 space-y-0.5">
+              {onShuffleTurn && (
+                <button
+                  type="button"
+                  data-testid="hud-next-turn-btn"
+                  onClick={() => runAction(onShuffleTurn)}
+                  className="w-full px-3 py-2 rounded-lg hover:bg-[#241d17] text-left flex items-center gap-2.5 transition-colors cursor-pointer"
+                >
+                  <Shuffle size={14} className="text-[#dfb563]" />
+                  <span>Next Turn</span>
+                </button>
               )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => runMenuAction(onOpenQuests)}
-              className="px-3 py-2 text-left hover:bg-white/[0.05] hover:text-white flex items-center justify-between transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <span>quests</span>
-              {activeQuestCount > 0 && (
-                <span className="text-[11px] font-mono font-semibold text-[#d9b664] tabular-nums">
-                  {activeQuestCount}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => runMenuAction(onOpenHero)}
-              className="px-3 py-2 text-left hover:bg-white/[0.05] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
-            >
-              hero &amp; stats
-            </button>
-
-            <button
-              type="button"
-              onClick={() => runMenuAction(onOpenSpells)}
-              className="px-3 py-2 text-left hover:bg-white/[0.05] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
-            >
-              magic
-            </button>
-
-            <button
-              type="button"
-              data-testid="menu-tutorials-btn"
-              onClick={() => runMenuAction(onOpenTutorials)}
-              className="px-3 py-2 text-left hover:bg-white/[0.05] hover:text-[#d9b664] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              tutorials
-            </button>
-
-            <div className="px-3 py-2 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => runMenuAction(onShuffleTurn)}
-                className="hover:text-[#d9b664] transition-colors cursor-pointer whitespace-nowrap"
-                title="Pass Turn & Reshuffle Location Deck"
-              >
-                next turn
-              </button>
               {canSkipCard && onSkipCard && (
                 <button
                   type="button"
-                  onClick={() => runMenuAction(onSkipCard)}
-                  className="text-[11px] text-stone-400 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
-                  title="Skip current encounter card"
+                  onClick={() => runAction(onSkipCard)}
+                  className="w-full px-3 py-2 rounded-lg hover:bg-[#241d17] text-left flex items-center gap-2.5 transition-colors cursor-pointer md:hidden"
                 >
-                  skip
+                  <FastForward size={14} className="text-[#b6a68d]" />
+                  <span>Skip Card</span>
+                </button>
+              )}
+              {onToggleLog && (
+                <button
+                  type="button"
+                  data-testid="hud-log-btn"
+                  onClick={() => runAction(onToggleLog)}
+                  className="w-full px-3 py-2 rounded-lg hover:bg-[#241d17] text-left flex items-center gap-2.5 transition-colors cursor-pointer"
+                >
+                  <ScrollText size={14} className="text-[#b6a68d]" />
+                  <span>Activity Log</span>
                 </button>
               )}
             </div>
 
-            <div className="px-3 py-2 flex items-center justify-between gap-2 text-stone-400">
+            <div className="p-1.5 space-y-0.5">
+              {onOpenTutorials && (
+                <button
+                  type="button"
+                  data-testid="menu-tutorials-btn"
+                  onClick={() => runAction(onOpenTutorials)}
+                  className="w-full px-3 py-2 rounded-lg hover:bg-[#241d17] text-left flex items-center gap-2.5 transition-colors cursor-pointer"
+                >
+                  <HelpCircle size={14} className="text-[#dfb563]" />
+                  <span>Tutorials</span>
+                </button>
+              )}
+              {onOpenSettings && (
+                <button
+                  type="button"
+                  data-testid="hud-settings-btn"
+                  onClick={() => runAction(onOpenSettings)}
+                  className="w-full px-3 py-2 rounded-lg hover:bg-[#241d17] text-left flex items-center gap-2.5 transition-colors cursor-pointer"
+                >
+                  <Settings size={14} className="text-[#b6a68d]" />
+                  <span>Settings</span>
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => runMenuAction(onOpenSettings)}
-                className="hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                data-testid="hud-title-btn"
+                onClick={() => runAction(onReset)}
+                className="w-full px-3 py-2 rounded-lg hover:bg-[#2a1917] text-left text-[#e09d97] flex items-center gap-2.5 transition-colors cursor-pointer"
               >
-                settings
-              </button>
-              <button
-                type="button"
-                onClick={() => runMenuAction(onReset)}
-                className="text-[11px] hover:text-rose-300 transition-colors cursor-pointer whitespace-nowrap"
-                title="Return to Title Screen"
-              >
-                title
+                <LogOut size={14} />
+                <span>Title Screen</span>
               </button>
             </div>
+
+            {location && (
+              <div className="px-3.5 py-2 text-[11px] text-[#8f806b] flex items-center gap-1.5 bg-[#120f0c]/60">
+                <Compass size={12} className="text-[#dfb563] shrink-0" />
+                <span className="truncate">{location.name}</span>
+              </div>
+            )}
           </div>
-        </div>
+        )}
       </div>
     </>
   );

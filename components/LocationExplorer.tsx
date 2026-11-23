@@ -6,6 +6,8 @@ import {
   GameEvent,
   PlayerQuestState,
   QuestDefinition,
+  StoryTreeState,
+  VariableValue,
   WorldNode,
 } from '../types';
 import { eventService } from '../services/eventService';
@@ -30,7 +32,9 @@ interface LocationExplorerProps {
   playerAgent?: Agent;
   quests?: QuestDefinition[];
   questState?: PlayerQuestState;
+  storyTreeState?: StoryTreeState;
   activeQuestCount?: number;
+  chronicleCount?: number;
   activeEncounterOutcome?: EncounterOutcomeReport | null;
   onDismissEncounterOutcome?: () => void;
   isDiceRolling?: boolean;
@@ -46,13 +50,17 @@ interface LocationExplorerProps {
   onOpenLevelUp?: () => void;
   onOpenInventory?: () => void;
   onOpenQuests?: () => void;
+  onOpenChronicle?: () => void;
   onOpenSpells?: () => void;
   onOpenTutorials?: () => void;
   onOpenSettings?: () => void;
+  onToggleLog?: () => void;
   onReset?: () => void;
   controlMode?: 'swipe' | 'button' | 'hunter';
   currentTurn?: number;
   resourceNpcLastGatheredTurn?: Record<string, number>;
+  factionStandings?: Record<string, number>;
+  worldVariables?: Record<string, VariableValue>;
 }
 
 const EMPTY_QUEST_STATE: PlayerQuestState = {
@@ -103,7 +111,9 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
   playerAgent,
   quests = [],
   questState = EMPTY_QUEST_STATE,
+  storyTreeState,
   activeQuestCount = 0,
+  chronicleCount = 0,
   activeEncounterOutcome = null,
   onDismissEncounterOutcome,
   isDiceRolling = false,
@@ -119,13 +129,17 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
   onOpenLevelUp,
   onOpenInventory,
   onOpenQuests,
+  onOpenChronicle,
   onOpenSpells,
   onOpenTutorials,
   onOpenSettings,
+  onToggleLog,
   onReset,
   controlMode = 'swipe',
   currentTurn = 0,
   resourceNpcLastGatheredTurn = {},
+  factionStandings = {},
+  worldVariables = {},
 }) => {
   const baseAgentsMap = useMemo(() => {
     if (agentsMap) return agentsMap;
@@ -252,6 +266,12 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
     return eventService.getEvent(activeCardAgent, playerAgent, location, {
       currentTurn,
       resourceNpcLastGatheredTurn,
+      storyTreeState,
+      factionStandings,
+      worldVariables,
+      allAgents: resolvedAgentsMap,
+      quests,
+      questState,
     });
   }, [
     activeCardAgent,
@@ -261,6 +281,12 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
     questStarterCardsMap,
     currentTurn,
     resourceNpcLastGatheredTurn,
+    storyTreeState,
+    factionStandings,
+    worldVariables,
+    resolvedAgentsMap,
+    quests,
+    questState,
   ]);
 
   const advanceToNextEncounter = useCallback(() => {
@@ -363,22 +389,25 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
   const isDeckExhausted = !activeCardAgent || resolvedIndex >= deckIds.length;
 
   return (
-    <div className="relative w-full h-full flex flex-col justify-between overflow-hidden select-none bg-[#0b0d0e]">
-      {/* Top-Left Hero Summary & Top-Right Menu */}
+    <div className="relative w-full h-full flex flex-col justify-between overflow-hidden select-none bg-[#120f0c]">
+      {/* Top-Left Hero Summary & Top-Right Unified 3-Hub Dock */}
       {playerAgent && (
         <CharacterHeader
           agent={playerAgent}
           location={location}
           activeQuestCount={activeQuestCount}
+          chronicleCount={chronicleCount}
           onReset={onReset || (() => {})}
           onOpenHero={onOpenHero}
           onOpenLevelUp={onOpenLevelUp}
           onOpenInventory={onOpenInventory}
           onOpenMap={onOpenMap}
           onOpenQuests={onOpenQuests}
+          onOpenChronicle={onOpenChronicle}
           onOpenSpells={onOpenSpells}
           onOpenTutorials={onOpenTutorials}
           onOpenSettings={onOpenSettings}
+          onToggleLog={onToggleLog}
           onShuffleTurn={handleShuffleNextTurn}
           onSkipCard={handleSkipToNextCard}
           canSkipCard={!isDeckExhausted && remainingCount > 1 && !activeEncounterOutcome}
@@ -424,17 +453,17 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
                   location.environmentTheme
                 )}
               />
-              <div className="relative z-30 w-full max-w-sm mx-4 bg-[#111316]/92 border border-white/12 rounded-2xl p-6 text-center shadow-2xl flex flex-col items-center gap-4">
-                <div className="w-11 h-11 rounded-xl bg-[#181c21] border border-white/10 flex items-center justify-center text-[#d9b664]">
+              <div className="relative z-30 w-full max-w-sm mx-4 bg-[#1b1612]/95 border border-[#e8ce9e]/18 rounded-2xl p-6 text-center shadow-2xl flex flex-col items-center gap-4">
+                <div className="w-11 h-11 rounded-xl bg-[#241d17] border border-[#e8ce9e]/16 flex items-center justify-center text-[#dfb563]">
                   <Layers size={20} />
                 </div>
                 <div>
-                  <h3 className="text-lg font-serif font-semibold text-stone-100">
+                  <h3 className="text-lg font-serif font-semibold text-[#f4ead5]">
                     {location.name} Cleared
                   </h3>
-                  <p className="text-xs text-stone-400 mt-1 leading-relaxed">
+                  <p className="text-xs text-[#b6a68d] mt-1 leading-relaxed">
                     All encounters in{' '}
-                    <span className="text-stone-200 font-medium">{location.name}</span> have been
+                    <span className="text-[#f4ead5] font-medium">{location.name}</span> have been
                     resolved.
                   </p>
                 </div>
@@ -445,7 +474,7 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
                       type="button"
                       data-testid="camp-rest-btn"
                       onClick={handleCampRestDeck}
-                      className="flex-1 min-w-[130px] flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-[#d9b664] hover:bg-[#e5c67a] text-[#0b0d0e] font-semibold text-xs transition-colors active:scale-95 cursor-pointer whitespace-nowrap"
+                      className="flex-1 min-w-[130px] flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-xs transition-colors active:scale-95 cursor-pointer whitespace-nowrap"
                     >
                       <Flame size={14} />
                       Rest / Make Camp
@@ -456,8 +485,8 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
                     onClick={handleShuffleNextTurn}
                     className={`flex-1 min-w-[120px] flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl font-semibold text-xs transition-colors active:scale-95 cursor-pointer whitespace-nowrap ${
                       onCampRest
-                        ? 'bg-[#191d22] hover:bg-[#232830] text-stone-200 border border-white/10'
-                        : 'bg-[#d9b664] hover:bg-[#e5c67a] text-[#0b0d0e]'
+                        ? 'bg-[#241d17] hover:bg-[#2d251d] text-[#f4ead5] border border-[#e8ce9e]/16'
+                        : 'bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c]'
                     }`}
                   >
                     <Shuffle size={14} />
@@ -467,7 +496,7 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
                     <button
                       type="button"
                       onClick={onOpenMap}
-                      className="flex-1 min-w-[120px] flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-[#191d22] hover:bg-[#232830] text-stone-200 border border-white/10 font-semibold text-xs transition-colors active:scale-95 cursor-pointer whitespace-nowrap"
+                      className="flex-1 min-w-[120px] flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-[#241d17] hover:bg-[#2d251d] text-[#f4ead5] border border-[#e8ce9e]/16 font-semibold text-xs transition-colors active:scale-95 cursor-pointer whitespace-nowrap"
                     >
                       <Compass size={14} />
                       Open Map

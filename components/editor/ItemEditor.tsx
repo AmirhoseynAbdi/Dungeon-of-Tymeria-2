@@ -4,7 +4,8 @@ import {
   ItemType,
   ItemRarity,
   DamageType,
-  Attribute
+  Attribute,
+  LoreFont
 } from '../../types';
 import { StatStepper } from './shared/StatStepper';
 import { SlotPaperDoll } from './shared/SlotPaperDoll';
@@ -23,9 +24,14 @@ import {
   Package,
   CheckCircle2,
   Hammer,
-  Lock
+  Lock,
+  BookOpen,
+  Image as ImageIcon,
+  Type as TypeIcon
 } from 'lucide-react';
 import { modService } from '../../services/modService';
+import { assetService, PRESET_LORE_DRAWINGS } from '../../services/assetService';
+import { LORE_FONT_META, LoreModal } from '../LoreModal';
 import {
   RARITY_SPAWN_WEIGHTS,
   isItemSpawnableInNpcInventory,
@@ -45,7 +51,8 @@ const ITEM_TYPES: ItemType[] = [
   'CONSUMABLE',
   'RESOURCE',
   'QUEST',
-  'LUXURY'
+  'LUXURY',
+  'LORE'
 ];
 const RARITIES: ItemRarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
 const RARITY_COLOR_CLASSES: Record<ItemRarity, string> = {
@@ -105,6 +112,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({ onBack, initialSelectedI
   const [diceFace, setDiceFace] = useState('d6');
   const [diceMod, setDiceMod] = useState(0);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
+  const [isLoreModalPreviewOpen, setIsLoreModalPreviewOpen] = useState(false);
 
   const showToast = (msg: string) => {
     setStatusMsg(msg);
@@ -179,6 +187,18 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({ onBack, initialSelectedI
         const result = reader.result as string;
         setPreviewImage(result);
         setItem(prev => ({ ...prev, icon: result }));
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleLoreImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const result = reader.result as string;
+        setItem(prev => ({ ...prev, loreImage: result }));
       };
       reader.readAsDataURL(file);
     }
@@ -259,6 +279,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({ onBack, initialSelectedI
   const isGear = ['WEAPON', 'ARMOR', 'ACCESSORY'].includes(item.type);
   const isWeapon = item.type === 'WEAPON';
   const isConsumable = item.type === 'CONSUMABLE';
+  const isLore = item.type === 'LORE';
   const isSpawnableActive = item.spawnable !== false && !item.craftableOnly;
   const effectiveSpawnChance = isSpawnableActive
     ? typeof item.spawnChance === 'number'
@@ -482,13 +503,24 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({ onBack, initialSelectedI
                   Type
                 </label>
                 <select
+                  data-testid="item-editor-type-select"
                   value={item.type}
                   onChange={e => {
                     const newType = e.target.value as ItemType;
                     setItem({
                       ...item,
                       type: newType,
-                      equipSlot: newType === 'WEAPON' ? 'mainHand' : undefined
+                      equipSlot: newType === 'WEAPON' ? 'mainHand' : undefined,
+                      icon:
+                        newType === 'LORE' && item.icon === 'default_item.png'
+                          ? 'notebook'
+                          : item.icon,
+                      loreFont:
+                        newType === 'LORE' && !item.loreFont ? 'handwritten' : item.loreFont,
+                      loreText:
+                        newType === 'LORE' && !item.loreText
+                          ? 'Entry I — Record your realm lore, journal notes, or ciphered clues here...'
+                          : item.loreText
                     });
                   }}
                   className="w-full bg-stone-950 border border-stone-700 rounded p-2 text-sm text-stone-300"
@@ -1100,8 +1132,185 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({ onBack, initialSelectedI
               </div>
             </div>
           )}
+
+          {/* SECTION 5: LORE / NOTEBOOK CONTENT & DRAWING */}
+          {isLore && (
+            <div
+              data-testid="item-editor-lore-section"
+              className="bg-stone-900/60 p-6 rounded-xl border border-amber-700/40 space-y-6"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-800 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <BookOpen size={20} className="text-rpg-gold" />
+                  <div>
+                    <h3 className="text-rpg-gold font-serif font-bold tracking-wider text-sm md:text-base">
+                      Lore & Notebook Module Designer
+                    </h3>
+                    <p className="text-[11px] text-stone-400">
+                      Attach a drawing or photo, choose a display font, and write scrollable lore text that opens when clicked in-game.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  data-testid="item-editor-open-lore-modal-btn"
+                  onClick={() => setIsLoreModalPreviewOpen(true)}
+                  className="px-3.5 py-1.5 rounded-lg bg-[#d9b664] hover:bg-[#e5c67a] text-[#0b0d0e] text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+                >
+                  <BookOpen size={14} /> Test Reader Module
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Left Column: Font Selector + Drawing Attachment + Text Editor */}
+                <div className="space-y-5">
+                  {/* Font Selector */}
+                  <div>
+                    <label className="flex items-center gap-1.5 text-xs font-bold text-stone-300 uppercase mb-2">
+                      <TypeIcon size={14} className="text-rpg-gold" /> Lore Typography Font
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(['handwritten', 'serif', 'runic', 'mono'] as LoreFont[]).map((fontKey) => {
+                        const meta = LORE_FONT_META[fontKey];
+                        const active = (item.loreFont || 'serif') === fontKey;
+                        return (
+                          <button
+                            key={fontKey}
+                            type="button"
+                            data-testid={`lore-font-${fontKey}`}
+                            onClick={() => setItem({ ...item, loreFont: fontKey })}
+                            className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
+                              active
+                                ? 'bg-amber-950/50 border-rpg-gold text-white shadow'
+                                : 'bg-stone-950 border-stone-800 text-stone-400 hover:border-stone-700'
+                            }`}
+                          >
+                            <div className="text-xs font-bold text-rpg-gold">{meta.label}</div>
+                            <div className="text-[10px] text-stone-400 mt-0.5">{meta.badge}</div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Attached Photo / Drawing */}
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <label className="flex items-center gap-1.5 text-xs font-bold text-stone-300 uppercase">
+                        <ImageIcon size={14} className="text-rpg-gold" /> Attached Drawing / Photo
+                      </label>
+                      {item.loreImage && (
+                        <button
+                          type="button"
+                          onClick={() => setItem({ ...item, loreImage: undefined })}
+                          className="text-[11px] text-rose-400 hover:underline font-medium"
+                        >
+                          Remove Drawing
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="px-3 py-2 rounded-lg bg-stone-950 hover:bg-stone-800 border border-stone-700 text-xs font-bold text-stone-200 flex items-center gap-1.5 cursor-pointer transition-colors">
+                        <Upload size={14} className="text-rpg-gold" /> Upload Photo / Drawing
+                        <input
+                          type="file"
+                          data-testid="item-editor-lore-image-upload"
+                          accept="image/*"
+                          onChange={handleLoreImageUpload}
+                          className="hidden"
+                        />
+                      </label>
+
+                      <select
+                        data-testid="item-editor-lore-preset-select"
+                        value={
+                          PRESET_LORE_DRAWINGS.some((p) => p.id === item.loreImage)
+                            ? item.loreImage
+                            : ''
+                        }
+                        onChange={(e) =>
+                          setItem({
+                            ...item,
+                            loreImage: e.target.value || undefined,
+                          })
+                        }
+                        className="bg-stone-950 border border-stone-700 rounded-lg px-2.5 py-2 text-xs text-stone-300"
+                      >
+                        <option value="">Or pick preset illustration...</option>
+                        {PRESET_LORE_DRAWINGS.map((preset) => (
+                          <option key={preset.id} value={preset.id}>
+                            {preset.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Long-Form Lore Text Input */}
+                  <div>
+                    <label className="block text-xs font-bold text-stone-300 uppercase mb-1.5">
+                      Notebook / Lore Text Content
+                    </label>
+                    <textarea
+                      data-testid="item-editor-lore-text"
+                      value={item.loreText || ''}
+                      onChange={(e) => setItem({ ...item, loreText: e.target.value })}
+                      placeholder="Write the journal pages, historical chronicle, or secret notes..."
+                      className="w-full bg-stone-950 border border-stone-700 rounded-xl p-3 text-sm text-stone-200 h-48 resize-y leading-relaxed"
+                    />
+                  </div>
+                </div>
+
+                {/* Right Column: Live Scrollable In-Game Module Preview */}
+                <div className="flex flex-col">
+                  <label className="block text-xs font-bold text-stone-400 uppercase mb-2">
+                    Live In-Game Reader Preview (Scrollable)
+                  </label>
+                  <div
+                    data-testid="item-editor-lore-preview"
+                    className="flex-1 rounded-2xl border border-[#d9b664]/35 bg-[#141210] overflow-hidden flex flex-col max-h-[380px]"
+                  >
+                    <div className="px-4 py-3 border-b border-[#d9b664]/20 bg-[#1c1813] flex items-center justify-between shrink-0">
+                      <span className="font-serif font-bold text-sm text-[#f3efe7] truncate">
+                        {item.name || 'Untitled Notebook'}
+                      </span>
+                      <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-[#d9b664]/15 text-[#d9b664]">
+                        {LORE_FONT_META[item.loreFont || 'serif'].label}
+                      </span>
+                    </div>
+                    <div className="p-4 overflow-y-auto space-y-4 flex-1">
+                      {assetService.getLoreImageUrl(item.loreImage) && (
+                        <div className="rounded-lg overflow-hidden border border-[#d9b664]/25 bg-[#0b0d0e]">
+                          <img
+                            src={assetService.getLoreImageUrl(item.loreImage)!}
+                            alt="Lore preview"
+                            className="w-full max-h-40 object-contain"
+                          />
+                        </div>
+                      )}
+                      <div
+                        data-testid="item-editor-lore-preview-text"
+                        data-lore-font={item.loreFont || 'serif'}
+                        className={`p-3.5 rounded-xl bg-[#1a1510]/90 border border-[#d9b664]/15 whitespace-pre-line ${
+                          LORE_FONT_META[item.loreFont || 'serif'].className
+                        }`}
+                      >
+                        {item.loreText || item.description || 'No lore text entered yet.'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
+
+      <LoreModal
+        item={isLoreModalPreviewOpen ? item : null}
+        onClose={() => setIsLoreModalPreviewOpen(false)}
+      />
     </div>
   );
 };

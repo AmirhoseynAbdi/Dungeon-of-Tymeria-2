@@ -41,7 +41,6 @@ test('locations with no custom background resolve to their assigned Environment 
     backgroundImage: '',
     presentAgentIds: [],
     stability: 95,
-    blightLevel: 0,
     controllingFaction: 'KINGDOM',
     resources: [],
   };
@@ -52,7 +51,7 @@ test('locations with no custom background resolve to their assigned Environment 
   assert.equal(resolvedCastle.label, 'Castle');
   assert.equal(resolvedCastle.imageUrl, ENVIRONMENT_THEMES.castle.standardImage);
 
-  const dungeonResolved = resolveStageBackground('', 'Blight Vault', [], 'dungeon', ENVIRONMENT_THEMES);
+  const dungeonResolved = resolveStageBackground('', 'Obsidian Vault', [], 'dungeon', ENVIRONMENT_THEMES);
   assert.equal(dungeonResolved.mode, 'template');
   assert.equal(dungeonResolved.themeId, 'dungeon');
   assert.equal(dungeonResolved.imageUrl, ENVIRONMENT_THEMES.dungeon.standardImage);
@@ -88,7 +87,6 @@ test('custom background overrides Environment Theme standard image and reverts c
     backgroundImage: 'custom_bg_keep',
     presentAgentIds: [],
     stability: 80,
-    blightLevel: 0,
     controllingFaction: 'KINGDOM',
     resources: [],
   };

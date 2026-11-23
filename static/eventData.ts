@@ -11,10 +11,16 @@ import {
   ACT_MEDITATE,
   ACT_PAY_BANDIT_TRIBUTE,
   ACT_INTIMIDATE_BANDIT,
+  ACT_BANDIT_SHAKEDOWN,
   ACT_PERSUADE_GUARD,
   ACT_BRIBE_GUARD,
-  ACT_CLEANSE_BLIGHT,
+  ACT_GUARD_BACKUP,
+  ACT_GUARD_DEFUSE,
+  ACT_ROYAL_STIPEND,
+  ACT_PURIFY_SANCTUM,
   ACT_START_MERCHANT_QUEST,
+  ACT_MERCHANT_PATRON_GIFT,
+  ACT_MERCHANT_AMENDS,
   ACT_LISTEN_SECRETS,
   ACT_STEALTH_AMBUSH,
   ACT_SCOUT_WEAKNESS,
@@ -27,9 +33,9 @@ export const EVENT_DEFINITIONS: EventDefinition[] = [
   {
     id: 'evt_boss_warlord',
     priority: 100,
-    title: 'Warlord of the Blight',
+    title: 'Warlord of the Iron Horde',
     description:
-      '"KNEEL OR BE CRUSHED!" Warlord Grok raises his blood-forged greatsword as dark energy crackles around the gate.',
+      '"KNEEL OR BE CRUSHED!" Warlord Grok raises his blood-forged greatsword as war-drums thunder around the cavern gate.',
     conditions: [{ type: 'AGENT_ROLE', value: 'BOSS' }],
     options: [
       { id: 'opt_boss_fight', label: 'Challenge Warlord', action: ACT_FIGHT },
@@ -39,32 +45,13 @@ export const EVENT_DEFINITIONS: EventDefinition[] = [
     ],
   },
 
-  // 2. BLIGHT MONSTER ENCOUNTER (4 options)
-  {
-    id: 'evt_blight_entity',
-    priority: 90,
-    title: 'Blighted Aberration',
-    description:
-      'A creature twisted by dark corruption blocks the path, radiating unnatural cold and malice.',
-    conditions: [
-      { type: 'AGENT_TYPE', value: 'MONSTER' },
-      { type: 'AGENT_ROLE', value: 'BLIGHT' },
-    ],
-    options: [
-      { id: 'opt_blight_fight', label: 'Slay the Horror', action: ACT_FIGHT },
-      { id: 'opt_blight_leave', label: 'Slip Past Quietly', action: ACT_LEAVE },
-      { id: 'opt_blight_cleanse', label: 'Cleanse Spirit (WIS)', action: ACT_CLEANSE_BLIGHT },
-      { id: 'opt_blight_ambush', label: 'Shadow Strike (DEX)', action: ACT_STEALTH_AMBUSH },
-    ],
-  },
-
-  // 3. BANDIT ENCOUNTER (4 options)
+  // 2. BANDIT ENCOUNTER (4 options + dynamic fear/relation variants)
   {
     id: 'evt_bandit_ambush',
     priority: 85,
     title: 'Highway Ambush',
     description:
-      'A hooded cutthroat steps from the shadows, blade drawn. "Your coin pouch or your life, traveler!"',
+      '{{target.name}} steps from the shadows, blade drawn. "Your coin pouch or your life, traveler!"',
     conditions: [
       { type: 'AGENT_TYPE', value: 'MONSTER' },
       { type: 'HAS_FACTION', value: 'BANDITS' },
@@ -72,12 +59,38 @@ export const EVENT_DEFINITIONS: EventDefinition[] = [
     options: [
       { id: 'opt_bandit_fight', label: 'Draw Steel & Fight', action: ACT_FIGHT },
       { id: 'opt_bandit_evade', label: 'Circle Around', action: ACT_LEAVE },
-      { id: 'opt_bandit_intimidate', label: 'Intimidate (STR)', action: ACT_INTIMIDATE_BANDIT },
-      { id: 'opt_bandit_pay', label: 'Pay Toll (50g)', action: ACT_PAY_BANDIT_TRIBUTE },
+      {
+        id: 'opt_bandit_intimidate',
+        label: 'Intimidate (STR)',
+        action: ACT_INTIMIDATE_BANDIT,
+        variants: [
+          {
+            id: 'var_bandit_shakedown',
+            label: 'Demand Bandit Tribute',
+            priority: 20,
+            conditions: [{ type: 'NPC_VAR', key: 'fear', op: '>=', value: 35 }],
+            action: ACT_BANDIT_SHAKEDOWN,
+          },
+        ],
+      },
+      {
+        id: 'opt_bandit_pay',
+        label: 'Pay Toll (50g)',
+        action: ACT_PAY_BANDIT_TRIBUTE,
+        variants: [
+          {
+            id: 'var_bandit_rumors',
+            label: 'Trade Road Rumors',
+            priority: 15,
+            conditions: [{ type: 'NPC_VAR', key: 'relation', op: '>=', value: 0 }],
+            action: ACT_LISTEN_SECRETS,
+          },
+        ],
+      },
     ],
   },
 
-  // 4. GENERIC MONSTER ENCOUNTER (Goblins, Wolves, Orcs) (4 options)
+  // 3. GENERIC MONSTER ENCOUNTER (Goblins, Wolves, Orcs, Crawlers) (4 options)
   {
     id: 'evt_monster_encounter',
     priority: 80,
@@ -93,7 +106,7 @@ export const EVENT_DEFINITIONS: EventDefinition[] = [
     ],
   },
 
-  // 5. ALCHEMIST ENCOUNTER (4 options)
+  // 4. ALCHEMIST ENCOUNTER (4 options)
   {
     id: 'evt_alchemist_shop',
     priority: 75,
@@ -109,7 +122,7 @@ export const EVENT_DEFINITIONS: EventDefinition[] = [
     ],
   },
 
-  // 6. MERCHANT ENCOUNTER (4 options)
+  // 5. MERCHANT ENCOUNTER (4 options + dynamic relation variants)
   {
     id: 'evt_merchant_shop',
     priority: 70,
@@ -120,12 +133,35 @@ export const EVENT_DEFINITIONS: EventDefinition[] = [
     options: [
       { id: 'opt_merch_trade', label: 'Browse Wares', action: ACT_TRADE },
       { id: 'opt_merch_leave', label: 'Move Along', action: ACT_LEAVE },
-      { id: 'opt_merch_quest', label: 'Ask for Work', action: ACT_START_MERCHANT_QUEST },
+      {
+        id: 'opt_merch_quest',
+        label: 'Ask for Work',
+        action: ACT_START_MERCHANT_QUEST,
+        variants: [
+          {
+            id: 'var_merch_patron_gift',
+            label: 'Claim Patron Gift',
+            priority: 25,
+            conditions: [
+              { type: 'NPC_VAR', key: 'relation', op: '>=', value: 20 },
+              { type: 'NPC_VAR', key: 'patronGiftClaimed', op: '!=', value: true },
+            ],
+            action: ACT_MERCHANT_PATRON_GIFT,
+          },
+          {
+            id: 'var_merch_amends',
+            label: 'Make Amends (15g)',
+            priority: 20,
+            conditions: [{ type: 'NPC_VAR', key: 'relation', op: '<', value: 0 }],
+            action: ACT_MERCHANT_AMENDS,
+          },
+        ],
+      },
       { id: 'opt_merch_steal', label: 'Cut Purse (DEX)', action: ACT_PICKPOCKET },
     ],
   },
 
-  // 7. CITY / STRONGHOLD MARKET (4 options)
+  // 6. CITY / STRONGHOLD MARKET (4 options)
   {
     id: 'evt_city_market',
     priority: 68,
@@ -141,39 +177,85 @@ export const EVENT_DEFINITIONS: EventDefinition[] = [
     ],
   },
 
-  // 8. ROYAL / LEADER ENCOUNTER (4 options)
+  // 7. ROYAL / LEADER ENCOUNTER (4 options + dynamic relation stipend variant)
   {
     id: 'evt_leader_audience',
     priority: 65,
     title: 'Royal Audience',
     description:
-      '"The Blight creeps closer to our borders each day, Spellblade. Will you stand with the realm?"',
+      '"The Iron Horde presses closer to our borders each day, Spellblade. Will you stand with the realm?"',
     conditions: [{ type: 'AGENT_ROLE', value: 'LEADER' }],
     options: [
-      { id: 'opt_lead_blessing', label: 'Royal Blessing', action: ACT_PRAY },
+      {
+        id: 'opt_lead_blessing',
+        label: 'Royal Blessing',
+        action: ACT_PRAY,
+        variants: [
+          {
+            id: 'var_lead_stipend',
+            label: 'Claim War Stipend',
+            priority: 20,
+            conditions: [{ type: 'NPC_VAR', key: 'relation', op: '>=', value: 25 }],
+            action: ACT_ROYAL_STIPEND,
+          },
+        ],
+      },
       { id: 'opt_lead_leave', label: 'Bow & Depart', action: ACT_LEAVE },
       { id: 'opt_lead_secrets', label: 'Realm Counsel (+XP)', action: ACT_LISTEN_SECRETS },
       { id: 'opt_lead_spar', label: 'Honor Duel', action: ACT_FIGHT },
     ],
   },
 
-  // 9. GUARD ENCOUNTER (4 options)
+  // 8. GUARD ENCOUNTER (4 options + dynamic relation & bribe-history variants)
   {
     id: 'evt_guard_patrol',
     priority: 60,
     title: 'Citadel Sentinel',
     description:
-      'An armored sentinel rests a gauntleted hand on his warhammer. "State your business, traveler."',
+      '{{target.name}} rests a gauntleted hand on a warhammer. "State your business, traveler."',
     conditions: [{ type: 'AGENT_ROLE', value: 'GUARD' }],
     options: [
-      { id: 'opt_guard_persuade', label: 'Salute & Chat (CHA)', action: ACT_PERSUADE_GUARD },
+      {
+        id: 'opt_guard_persuade',
+        label: 'Salute & Chat (CHA)',
+        action: ACT_PERSUADE_GUARD,
+        variants: [
+          {
+            id: 'var_guard_backup',
+            label: 'Request Watch Favor',
+            priority: 25,
+            conditions: [{ type: 'NPC_VAR', key: 'relation', op: '>=', value: 25 }],
+            action: ACT_GUARD_BACKUP,
+          },
+          {
+            id: 'var_guard_defuse',
+            label: 'De-escalate Tension (CHA)',
+            priority: 20,
+            conditions: [{ type: 'NPC_VAR', key: 'relation', op: '<=', value: -10 }],
+            action: ACT_GUARD_DEFUSE,
+          },
+        ],
+      },
       { id: 'opt_guard_leave', label: 'Pass Peacefully', action: ACT_LEAVE },
-      { id: 'opt_guard_bribe', label: 'Slip 20g Coin', action: ACT_BRIBE_GUARD },
+      {
+        id: 'opt_guard_bribe',
+        label: 'Slip 20g Coin',
+        action: ACT_BRIBE_GUARD,
+        variants: [
+          {
+            id: 'var_guard_secret_debt',
+            label: 'Call In Watch Tip',
+            priority: 20,
+            conditions: [{ type: 'NPC_VAR', key: 'bribesTaken', op: '>=', value: 1 }],
+            action: ACT_LISTEN_SECRETS,
+          },
+        ],
+      },
       { id: 'opt_guard_fight', label: 'Cross Blades', action: ACT_FIGHT },
     ],
   },
 
-  // 10. FACILITIES: TEMPLE, MINE, FARM, TOWER (3 to 4 options each)
+  // 9. FACILITIES: TEMPLE, MINE, FARM, TOWER (3 to 4 options each)
   {
     id: 'evt_facility_temple',
     priority: 55,
@@ -185,7 +267,7 @@ export const EVENT_DEFINITIONS: EventDefinition[] = [
       { id: 'opt_temple_pray', label: 'Offer Prayer (+HP/MP)', action: ACT_PRAY },
       { id: 'opt_temple_leave', label: 'Continue Onward', action: ACT_LEAVE },
       { id: 'opt_temple_meditate', label: 'Meditate (+5 MP)', action: ACT_MEDITATE },
-      { id: 'opt_temple_cleanse', label: 'Purify Relic (WIS)', action: ACT_CLEANSE_BLIGHT },
+      { id: 'opt_temple_purify', label: 'Bless Region (WIS)', action: ACT_PURIFY_SANCTUM },
     ],
   },
   {
@@ -227,7 +309,7 @@ export const EVENT_DEFINITIONS: EventDefinition[] = [
     ],
   },
 
-  // 11. DEFAULT FALLBACK (3 options)
+  // 10. DEFAULT FALLBACK (3 options)
   {
     id: 'evt_default_greeting',
     priority: 1,

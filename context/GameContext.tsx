@@ -14,24 +14,61 @@ import {
   QuestDefinition,
   PlayerQuestState,
   QuestStepOption,
+  StoryTreeNode,
+  StoryTreeState,
+  StoryWorldChange,
+  FactionDefinition,
+  RealmChronicleEntry,
   EnvironmentTheme,
   EnvironmentThemeId,
   CustomBackgroundAsset,
   AmbientSoundCueId,
+  VariableValue,
 } from '../types';
+import { normalizeAgentVariables } from '../services/variableEngine';
 import { INITIAL_PLAYER } from '../static/agentData';
 import { INITIAL_WORLD_NODES } from '../static/worldData';
 import { ENVIRONMENT_THEMES } from '../static/backgroundData';
-import { storageService, SaveData, SaveProfileId } from '../services/storageService';
+import {
+  storageService,
+  SaveData,
+  SaveProfileId,
+  SAVE_SCHEMA_VERSION,
+} from '../services/storageService';
 import { statService } from '../services/statService';
 import { audioService } from '../services/audioService';
 import { modService } from '../services/modService';
 import { populateAgentInventoryWithChance } from '../services/spawnService';
-import { resolveNextQuestStepIndex } from '../services/questService';
+import {
+  resolveCurrentQuestStep,
+  resolveNextQuestStep,
+} from '../services/questService';
+import {
+  activateStoryNode,
+  buildEventForStoryNode,
+  createInitialStoryTreeState,
+  normalizeStoryTreeState,
+} from '../services/storyTreeService';
+import {
+  appendChronicleEntry,
+  applyFactionChangesFromWorldChanges,
+  applyFactionStandingDelta,
+  applyQuestWorldImpact,
+  createInitialFactionStandings,
+  createInitialRealmChronicle,
+  normalizeFactionStandings,
+} from '../services/realmService';
 import {
   EncounterOutcomeReport,
   buildEncounterOutcomeReport,
 } from '../services/encounterOutcomeService';
+import {
+  CharacterDraft,
+  applyOriginWorldImpacts,
+  buildCustomPlayerAgent,
+  getClassPreset,
+  getOriginPreset,
+} from '../services/characterCreatorService';
 
 // Logic Hooks
 import { useTurnLogic } from './hooks/useTurnLogic';
@@ -47,6 +84,13 @@ interface GameState {
   customBackgrounds: CustomBackgroundAsset[];
   quests: QuestDefinition[];
   questState: PlayerQuestState;
+  storyNodes: StoryTreeNode[];
+  storyTreeState: StoryTreeState;
+  factions: FactionDefinition[];
+  factionStandings: Record<string, number>;
+  worldVariables: Record<string, VariableValue>;
+  realmChronicle: RealmChronicleEntry[];
+  focusedMapLocationId: string | null;
   logs: GameLogEntry[];
   isLoading: boolean;
   playerAgentId: string;
@@ -67,6 +111,7 @@ interface GameState {
     isCombatOpen: boolean;
     isAlchemyOpen: boolean;
     isQuestJournalOpen: boolean;
+    isChronicleOpen: boolean;
     isLevelUpOpen: boolean;
     isTutorialsOpen: boolean;
     isIntroOpen: boolean;
@@ -86,7 +131,7 @@ interface GameContextType {
   actions: {
     handleReset: (profileId?: SaveProfileId) => void;
     handleLoadGame: (profileId?: SaveProfileId) => boolean;
-    selectProfileAndStartNew: (profileId: SaveProfileId) => void;
+    selectProfileAndStartNew: (profileId: SaveProfileId, characterDraft?: CharacterDraft) => void;
     selectProfileAndLoad: (profileId: SaveProfileId) => boolean;
     deleteProfileSave: (profileId: SaveProfileId) => void;
     reloadMods: () => void;
@@ -118,6 +163,9 @@ interface GameContextType {
     openQuestTheater: (questId: string) => void;
     closeQuestTheater: () => void;
     handleQuestStepOption: (questId: string, option: QuestStepOption) => void;
+    chooseStoryNode: (nodeId: string) => void;
+    openMapAtLocation: (locationId: string) => void;
+    clearFocusedMapLocation: () => void;
     handleUpgradeStat: (attribute: Attribute) => void;
     completeIntro: () => void;
   };
@@ -147,7 +195,11 @@ const buildHydratedInitialAgents = (): Record<string, Agent> => {
   const hydrated: Record<string, Agent> = {};
   Object.keys(merged).forEach(key => {
     const withChanceLoot = populateAgentInventoryWithChance(merged[key], itemsCatalog, 2);
-    hydrated[key] = statService.recalculateDerivedStats(withChanceLoot);
+    const recalculated = statService.recalculateDerivedStats(withChanceLoot);
+    hydrated[key] = {
+      ...recalculated,
+      variables: normalizeAgentVariables(recalculated),
+    };
   });
   return hydrated;
 };
@@ -160,6 +212,17 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [customBackgrounds, setCustomBackgrounds] = useState<CustomBackgroundAsset[]>(() => modService.getCustomBackgrounds());
   const [quests, setQuests] = useState<QuestDefinition[]>(() => modService.getMergedQuests());
   const [questState, setQuestState] = useState<PlayerQuestState>(() => ({ ...DEFAULT_QUEST_STATE }));
+  const [storyNodes, setStoryNodes] = useState<StoryTreeNode[]>(() => modService.getMergedStoryNodes());
+  const [storyTreeState, setStoryTreeState] = useState<StoryTreeState>(() => createInitialStoryTreeState());
+  const [factions, setFactions] = useState<FactionDefinition[]>(() => modService.getMergedFactions());
+  const [factionStandings, setFactionStandings] = useState<Record<string, number>>(() =>
+    createInitialFactionStandings(modService.getMergedFactions())
+  );
+  const [worldVariables, setWorldVariables] = useState<Record<string, VariableValue>>({});
+  const [realmChronicle, setRealmChronicle] = useState<RealmChronicleEntry[]>(() =>
+    createInitialRealmChronicle()
+  );
+  const [focusedMapLocationId, setFocusedMapLocationId] = useState<string | null>(null);
   const [logs, setLogs] = useState<GameLogEntry[]>(() => [
     { id: 'init_welcome', timestamp: Date.now(), message: 'Welcome to Dungeon Agent. Swipe or click cards to explore.', type: 'system' }
   ]);
@@ -207,6 +270,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isCombatOpen: false,
       isAlchemyOpen: false,
       isQuestJournalOpen: false,
+      isChronicleOpen: false,
       isLevelUpOpen: false,
       isTutorialsOpen: false,
       isIntroOpen: false,
@@ -232,6 +296,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const turnCountRef = useRef(turnCount);
   const resourceNpcLastGatheredTurnRef = useRef(resourceNpcLastGatheredTurn);
   const questStateRef = useRef(questState);
+  const storyTreeStateRef = useRef(storyTreeState);
+  const factionsRef = useRef(factions);
+  const factionStandingsRef = useRef(factionStandings);
+  const worldVariablesRef = useRef(worldVariables);
+  const realmChronicleRef = useRef(realmChronicle);
   const logsRef = useRef(logs);
   const hasSeenIntroRef = useRef<boolean>(true);
   useEffect(() => { agentsRef.current = agents; }, [agents]);
@@ -241,6 +310,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => { turnCountRef.current = turnCount; }, [turnCount]);
   useEffect(() => { resourceNpcLastGatheredTurnRef.current = resourceNpcLastGatheredTurn; }, [resourceNpcLastGatheredTurn]);
   useEffect(() => { questStateRef.current = questState; }, [questState]);
+  useEffect(() => { storyTreeStateRef.current = storyTreeState; }, [storyTreeState]);
+  useEffect(() => { factionsRef.current = factions; }, [factions]);
+  useEffect(() => { factionStandingsRef.current = factionStandings; }, [factionStandings]);
+  useEffect(() => { worldVariablesRef.current = worldVariables; }, [worldVariables]);
+  useEffect(() => { realmChronicleRef.current = realmChronicle; }, [realmChronicle]);
   useEffect(() => { logsRef.current = logs; }, [logs]);
 
   // Helpers
@@ -267,7 +341,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     currentNodes?: Record<string, WorldNode>,
     nextQuestState?: PlayerQuestState,
     nextTurnCount?: number,
-    nextLastGatheredMap?: Record<string, number>
+    nextLastGatheredMap?: Record<string, number>,
+    nextStoryTreeState?: StoryTreeState,
+    nextFactionStandings?: Record<string, number>,
+    nextChronicle?: RealmChronicleEntry[],
+    nextWorldVariables?: Record<string, VariableValue>
   ) => {
     const resolvedPlayer = currentAgents[playerAgentId] || playerAgent;
     if (!resolvedPlayer) return;
@@ -281,7 +359,24 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (nextQuestState) {
       questStateRef.current = nextQuestState;
     }
+    const resolvedStoryTreeState = nextStoryTreeState || storyTreeStateRef.current;
+    if (nextStoryTreeState) {
+      storyTreeStateRef.current = nextStoryTreeState;
+    }
+    const resolvedStandings = nextFactionStandings || factionStandingsRef.current;
+    if (nextFactionStandings) {
+      factionStandingsRef.current = nextFactionStandings;
+    }
+    const resolvedChronicle = nextChronicle || realmChronicleRef.current;
+    if (nextChronicle) {
+      realmChronicleRef.current = nextChronicle;
+    }
+    const resolvedWorldVariables = nextWorldVariables || worldVariablesRef.current;
+    if (nextWorldVariables) {
+      worldVariablesRef.current = nextWorldVariables;
+    }
     const saveData: SaveData = {
+      version: SAVE_SCHEMA_VERSION,
       profileId: targetProfileId,
       agents: currentAgents,
       worldNodes: currentNodes || worldNodesRef.current,
@@ -292,17 +387,123 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       turnCount: resolvedTurnCount,
       timestamp: Date.now(),
       questState: resolvedQuestState,
+      storyTreeState: resolvedStoryTreeState,
+      factionStandings: resolvedStandings,
+      worldVariables: resolvedWorldVariables,
+      realmChronicle: resolvedChronicle,
       resourceNpcLastGatheredTurn: resolvedLastGathered,
       hasSeenIntro: hasSeenIntroRef.current,
     };
     storageService.saveGame(saveData, targetProfileId);
   }, [playerAgentId, combatState, playerAgent]);
 
+  const handleWorldChronicleEntries = useCallback((entries: RealmChronicleEntry[]) => {
+    if (!entries.length) return;
+    setRealmChronicle((prev) => {
+      let next = prev;
+      entries.forEach((entry) => {
+        next = appendChronicleEntry(next, entry);
+      });
+      realmChronicleRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const handleCombatVictory = useCallback((defeatedEnemies: Agent[], locationId?: string) => {
+    if (!defeatedEnemies.length) return;
+    const loc = locationId ? worldNodesRef.current[locationId] : undefined;
+    const controllingFaction = loc?.controllingFaction?.toUpperCase();
+    const isMajorFoe = defeatedEnemies.some(
+      (e) =>
+        e.role === 'BOSS' ||
+        (e.factions || []).some((f) => f.toUpperCase() === 'HORDE')
+    );
+
+    const impactNotes: string[] = defeatedEnemies.map((e) => `Defeated ${e.name}`);
+    let nextStandings = factionStandingsRef.current;
+
+    if (controllingFaction && controllingFaction !== 'HORDE') {
+      const bonus = isMajorFoe ? 10 : 5;
+      const deltaRes = applyFactionStandingDelta(
+        nextStandings,
+        controllingFaction,
+        bonus,
+        factionsRef.current,
+        false
+      );
+      nextStandings = deltaRes.standings;
+      factionStandingsRef.current = nextStandings;
+      setFactionStandings(nextStandings);
+      impactNotes.push(...deltaRes.impactNotes);
+      deltaRes.logs.forEach((l) => addLog(l, 'system'));
+    }
+
+    const foeNames = defeatedEnemies.map((e) => e.name).join(', ');
+    const nextChronicle = appendChronicleEntry(realmChronicleRef.current, {
+      turn: turnCountRef.current,
+      category: 'COMBAT',
+      title: isMajorFoe ? `Major Victory at ${loc?.name || 'the Realm'}` : `Skirmish Won at ${loc?.name || 'the Realm'}`,
+      summary: `Prevailed in tactical combat against ${foeNames}.`,
+      locationId: loc?.id,
+      factionId: controllingFaction !== 'HORDE' ? controllingFaction : undefined,
+      impactNotes,
+    });
+    realmChronicleRef.current = nextChronicle;
+    setRealmChronicle(nextChronicle);
+  }, [addLog]);
+
+  const handleStoryWorldShift = useCallback((payload: {
+    completedNode?: StoryTreeNode;
+    worldChanges: StoryWorldChange[];
+    outcomeNote?: string;
+    locationId?: string;
+  }): string[] => {
+    const factionRes = applyFactionChangesFromWorldChanges(
+      payload.worldChanges,
+      factionStandingsRef.current,
+      factionsRef.current
+    );
+
+    if (factionRes.impactNotes.length > 0) {
+      factionStandingsRef.current = factionRes.standings;
+      setFactionStandings(factionRes.standings);
+    }
+
+    const impactNotes = Array.from(
+      new Set([
+        ...payload.worldChanges.map((c) => c.summary),
+        ...factionRes.impactNotes,
+      ])
+    );
+
+    if (payload.completedNode || impactNotes.length > 0) {
+      const nextChronicle = appendChronicleEntry(realmChronicleRef.current, {
+        turn: turnCountRef.current,
+        category: payload.completedNode ? 'STORY' : 'FACTION',
+        title: payload.completedNode
+          ? `Focus Completed: ${payload.completedNode.title}`
+          : 'Realm Alignment Shift',
+        summary:
+          payload.outcomeNote ||
+          payload.completedNode?.summary ||
+          'Decisions across the realm altered local stability and faction loyalties.',
+        locationId: payload.locationId || payload.completedNode?.locationId,
+        impactNotes: impactNotes.length > 0 ? impactNotes : ['Realm chronicle updated'],
+      });
+      realmChronicleRef.current = nextChronicle;
+      setRealmChronicle(nextChronicle);
+    }
+
+    return factionRes.logs;
+  }, []);
+
   // --- MODULAR HOOKS ---
 
   const turnLogic = useTurnLogic({
       agents, worldNodes, playerAgentId, gameSettings, 
-      setAgents, setWorldNodes, advanceTurn, setActiveEvent, addLog, autoSave
+      setAgents, setWorldNodes, advanceTurn, setActiveEvent, addLog,
+      onWorldChronicleEntries: handleWorldChronicleEntries,
+      autoSave
   });
 
   const inventoryLogic = useInventoryLogic({
@@ -314,6 +515,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       agents, playerAgentId, combatState, gameSettings,
       setAgents, setCombatState, setUiState, setCurrentVfx, setDiceRollRequest, addLog,
       agentsRef, gameSettingsRef, setWorldNodes, currentLocationId: currentLocation?.id,
+      onCombatVictory: handleCombatVictory,
       onSaveProgress: (nextAgents, nextNodes) => autoSave(nextAgents, nextNodes)
   });
 
@@ -322,13 +524,44 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       currentTurn: turnCount,
       resourceNpcLastGatheredTurn,
       setResourceNpcLastGatheredTurn,
+      storyNodes,
+      storyTreeState,
+      setStoryTreeState,
+      quests,
+      questState,
+      setQuestState,
+      factionStandings,
+      setFactionStandings,
+      worldVariables,
+      setWorldVariables,
+      setTurnCount,
       setAgents, setWorldNodes, setActiveEvent, setActiveTradePartnerId, setUiState,
       setDiceRollRequest,
       setActiveEncounterOutcome,
       addLog,
       startCombat: combatLogic.startCombat,
-      onSaveProgress: (nextAgents, nextNodes, nextLastGathered) =>
-        autoSave(nextAgents, nextNodes, undefined, undefined, nextLastGathered)
+      onStoryWorldShift: handleStoryWorldShift,
+      onSaveProgress: (
+        nextAgents,
+        nextNodes,
+        nextLastGathered,
+        nextStoryState,
+        nextStandings,
+        nextWorldVars,
+        nextTurn,
+        nextQuestState
+      ) =>
+        autoSave(
+          nextAgents,
+          nextNodes,
+          nextQuestState,
+          nextTurn,
+          nextLastGathered,
+          nextStoryState,
+          nextStandings,
+          undefined,
+          nextWorldVars
+        )
   });
 
   const { activeAmbientTheme, activeAmbientCue, activeAmbientProfile } = useEnvironmentAmbientAudio({
@@ -350,6 +583,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const acceptQuest = useCallback((questId: string) => {
     const quest = quests.find(q => q.id === questId);
     if (!quest) return;
+    const firstStep = quest.steps[0];
 
     setQuestState(prev => {
       const existing = prev.activeQuests[questId];
@@ -360,6 +594,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           [questId]: existing || {
             questId,
             currentStepIndex: 0,
+            currentStepId: firstStep?.id,
+            activePathId: firstStep?.pathId,
+            activePathLabel: firstStep?.pathLabel,
+            visitedStepIds: firstStep?.id ? [firstStep.id] : [],
+            completedObjectives: [],
+            questFlags: [],
+            branchHistory: [],
             startedAt: Date.now(),
             lastOutcomeLog: `Quest started: "${quest.title}"`,
             isCompleted: false,
@@ -372,7 +613,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return nextState;
     });
 
-    addLog(`Quest Accepted: "${quest.title}" — ${quest.steps[0]?.objective || ''}`, 'system');
+    addLog(`Quest Accepted: "${quest.title}" — ${firstStep?.objective || ''}`, 'system');
   }, [quests, addLog, autoSave, worldNodes]);
 
   const refuseQuest = useCallback((questId: string) => {
@@ -408,21 +649,20 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     checkPassed: boolean,
     rollSummary?: string
   ) => {
-    const directive = checkPassed
-      ? option.nextStepIndex
-      : (option.failureNextStepIndex === 'SAME'
-          ? currentStepIdx
-          : option.failureNextStepIndex || option.nextStepIndex);
-
-    const resolvedNext = resolveNextQuestStepIndex(currentStepIdx, quest.steps.length, directive);
-    const isNowComplete = resolvedNext === 'COMPLETE';
+    const currentStep = quest.steps[currentStepIdx];
+    const resolution = resolveNextQuestStep(quest, currentStepIdx, option, checkPassed);
+    const isNowComplete = resolution.isCompleted;
+    const nextStep = !isNowComplete ? quest.steps[resolution.nextStepIndex] : null;
 
     const logText = checkPassed
-      ? (option.resultLog || `Completed Step ${currentStepIdx + 1}: ${quest.steps[currentStepIdx]?.title}`)
-      : (option.failureLog || option.resultLog || `Struggled through Step ${currentStepIdx + 1}.`);
+      ? (option.resultLog || `Resolved: ${currentStep?.title || quest.title}`)
+      : (option.failureLog || option.resultLog || `Struggled through ${currentStep?.title || quest.title}.`);
 
     const fullLog = rollSummary ? `${rollSummary} — ${logText}` : logText;
     addLog(fullLog, checkPassed ? 'info' : 'error');
+
+    const bonusGold = isNowComplete && checkPassed ? (option.rewardBonusGold || 0) : 0;
+    const bonusXp = isNowComplete && checkPassed ? (option.rewardBonusXp || 0) : 0;
 
     // Apply player deltas (gold, xp, hp, reward items, plus quest completion rewards)
     const currentPlayer = agentsRef.current[playerAgentId];
@@ -449,8 +689,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       if (isNowComplete) {
-        goldDelta += quest.rewards?.gold || 0;
-        xpDelta += quest.rewards?.xp || 0;
+        goldDelta += (quest.rewards?.gold || 0) + bonusGold;
+        xpDelta += (quest.rewards?.xp || 0) + bonusXp;
         (quest.rewards?.itemIds || []).forEach(id => addItemToBag(id));
       }
 
@@ -488,28 +728,130 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     }
 
+    let nextWorldNodesSnapshot = worldNodesRef.current;
+    let nextStoryStateAfterQuest = storyTreeStateRef.current;
+    let nextStandingsAfterQuest = factionStandingsRef.current;
+    let nextChronicleAfterQuest = realmChronicleRef.current;
+
     if (isNowComplete) {
+      const totalGoldReward = (quest.rewards?.gold || 0) + bonusGold;
+      const totalXpReward = (quest.rewards?.xp || 0) + bonusXp;
       addLog(
-        `Quest Completed: "${quest.title}"! Rewards: +${quest.rewards.gold} Gold, +${quest.rewards.xp} XP.`,
+        `Quest Completed: "${quest.title}"! Rewards: +${totalGoldReward} Gold, +${totalXpReward} XP.`,
         'loot'
       );
+
+      const questWithResolvedImpact: QuestDefinition =
+        checkPassed && option.worldImpactOverride
+          ? { ...quest, worldImpact: option.worldImpactOverride }
+          : quest;
+
+      // Bridge Side Quest completion directly into live World State, Factions, Story Flags, & Realm Chronicle
+      const impactRes = applyQuestWorldImpact(
+        questWithResolvedImpact,
+        worldNodesRef.current,
+        agentsRef.current,
+        playerAgentId,
+        storyTreeStateRef.current,
+        factionStandingsRef.current,
+        factionsRef.current,
+        turnCountRef.current
+      );
+      nextWorldNodesSnapshot = impactRes.worldNodes;
+      nextStoryStateAfterQuest = impactRes.storyTreeState;
+      nextStandingsAfterQuest = impactRes.factionStandings;
+      nextChronicleAfterQuest = appendChronicleEntry(
+        realmChronicleRef.current,
+        impactRes.chronicleEntry
+      );
+
+      agentsRef.current = impactRes.agents;
+      worldNodesRef.current = nextWorldNodesSnapshot;
+      storyTreeStateRef.current = nextStoryStateAfterQuest;
+      factionStandingsRef.current = nextStandingsAfterQuest;
+      realmChronicleRef.current = nextChronicleAfterQuest;
+
+      setAgents(impactRes.agents);
+      setWorldNodes(nextWorldNodesSnapshot);
+      setStoryTreeState(nextStoryStateAfterQuest);
+      setFactionStandings(nextStandingsAfterQuest);
+      setRealmChronicle(nextChronicleAfterQuest);
+      impactRes.logs.forEach((l) => addLog(l, 'system'));
     }
 
     setQuestState(prev => {
       const prevProgress = prev.activeQuests[quest.id];
       const nextActiveQuests = { ...prev.activeQuests };
+      const completedObjectives = [...(prevProgress?.completedObjectives || [])];
+      if (currentStep?.objective && !completedObjectives.includes(currentStep.objective)) {
+        completedObjectives.push(currentStep.objective);
+      }
+
+      const visitedStepIds = [...(prevProgress?.visitedStepIds || [])];
+      if (currentStep?.id && !visitedStepIds.includes(currentStep.id)) {
+        visitedStepIds.push(currentStep.id);
+      }
+      if (nextStep?.id && !visitedStepIds.includes(nextStep.id)) {
+        visitedStepIds.push(nextStep.id);
+      }
+
+      const nextFlags = Array.from(
+        new Set([
+          ...(prevProgress?.questFlags || []),
+          ...(checkPassed && option.setsQuestFlags ? option.setsQuestFlags : []),
+        ])
+      );
+
+      const resolvedPathId =
+        (checkPassed ? option.pathId : undefined) ||
+        nextStep?.pathId ||
+        prevProgress?.activePathId;
+      const resolvedPathLabel =
+        (checkPassed ? option.pathLabel : undefined) ||
+        nextStep?.pathLabel ||
+        prevProgress?.activePathLabel;
+
+      const branchHistory = [...(prevProgress?.branchHistory || [])];
+      const didBranchShift =
+        Boolean(checkPassed && (option.branchTag || option.pathLabel)) &&
+        (option.pathLabel !== prevProgress?.activePathLabel || Boolean(option.branchTag));
+      if (didBranchShift) {
+        branchHistory.push({
+          turn: turnCountRef.current,
+          source: currentStep?.title || quest.title,
+          summary: logText,
+          pathLabel: resolvedPathLabel || option.branchTag,
+        });
+      }
 
       if (isNowComplete) {
         nextActiveQuests[quest.id] = {
           ...(prevProgress || { questId: quest.id, startedAt: Date.now() }),
-          currentStepIndex: quest.steps.length - 1,
+          currentStepIndex: currentStepIdx,
+          currentStepId: currentStep?.id,
+          activePathId: resolvedPathId,
+          activePathLabel: resolvedPathLabel,
+          visitedStepIds,
+          completedObjectives,
+          questFlags: nextFlags,
+          branchHistory,
+          endingTitle: (checkPassed ? option.endingTitle : undefined) || prevProgress?.endingTitle,
+          endingSummary:
+            (checkPassed ? option.endingSummary : undefined) || logText,
           lastOutcomeLog: fullLog,
           isCompleted: true,
         };
       } else {
         nextActiveQuests[quest.id] = {
           ...(prevProgress || { questId: quest.id, startedAt: Date.now() }),
-          currentStepIndex: resolvedNext,
+          currentStepIndex: resolution.nextStepIndex,
+          currentStepId: resolution.nextStepId || undefined,
+          activePathId: resolvedPathId,
+          activePathLabel: resolvedPathLabel,
+          visitedStepIds,
+          completedObjectives,
+          questFlags: nextFlags,
+          branchHistory,
           lastOutcomeLog: fullLog,
           isCompleted: false,
         };
@@ -524,7 +866,16 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         activeQuests: nextActiveQuests,
         completedQuestIds: nextCompletedIds,
       };
-      autoSave(agentsRef.current, worldNodes, nextState);
+      autoSave(
+        agentsRef.current,
+        nextWorldNodesSnapshot,
+        nextState,
+        undefined,
+        undefined,
+        nextStoryStateAfterQuest,
+        nextStandingsAfterQuest,
+        nextChronicleAfterQuest
+      );
       return nextState;
     });
 
@@ -563,7 +914,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const quest = quests.find(q => q.id === questId);
     if (!quest) return;
     const progress = questState.activeQuests[questId];
-    const currentStepIdx = progress ? progress.currentStepIndex : 0;
+    const { stepIndex: currentStepIdx } = resolveCurrentQuestStep(quest, progress);
 
     if (option.isCheck && option.checkAttribute && option.difficultyClass && playerAgent) {
       const attrKey = option.checkAttribute;
@@ -596,6 +947,56 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     executeQuestStepOutcome(quest, currentStepIdx, option, true);
   }, [quests, questState.activeQuests, playerAgent, executeQuestStepOutcome]);
+
+  // --- STORY TREE ACTIONS ---
+
+  const chooseStoryNode = useCallback((nodeId: string) => {
+    const node = storyNodes.find((n) => n.id === nodeId);
+    if (!node) return;
+    const currentPlayer = agentsRef.current[playerAgentId];
+    const activation = activateStoryNode(nodeId, storyTreeStateRef.current, storyNodes, currentPlayer);
+    if (!activation.activated) {
+      addLog(activation.reason || 'This story focus is currently locked.', 'error');
+      return;
+    }
+
+    storyTreeStateRef.current = activation.storyTreeState;
+    setStoryTreeState(activation.storyTreeState);
+    setActiveEncounterOutcome(null);
+    setUiState((prev) => ({ ...prev, isQuestJournalOpen: false }));
+
+    const triggeredEvent = buildEventForStoryNode(
+      node,
+      currentLocation.id,
+      agentsRef.current,
+      worldNodesRef.current,
+      playerAgentId
+    );
+    setActiveEvent(triggeredEvent);
+    addLog(`Story Focus Selected: "${node.title}" — ${node.eventTitle}`, 'system');
+    autoSave(
+      agentsRef.current,
+      worldNodesRef.current,
+      undefined,
+      undefined,
+      undefined,
+      activation.storyTreeState
+    );
+  }, [storyNodes, playerAgentId, currentLocation.id, addLog, autoSave]);
+
+  const openMapAtLocation = useCallback((locationId: string) => {
+    setFocusedMapLocationId(locationId);
+    setUiState((prev) => ({
+      ...prev,
+      isQuestJournalOpen: false,
+      isChronicleOpen: false,
+      isMapOpen: true,
+    }));
+  }, []);
+
+  const clearFocusedMapLocation = useCallback(() => {
+    setFocusedMapLocationId(null);
+  }, []);
 
   const handlePassTurnWithQuestRefresh = useCallback((_skipEvent?: boolean) => {
     setActiveEncounterOutcome(null);
@@ -678,21 +1079,56 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // --- INIT & CORE ---
 
-  const initGame = useCallback(() => {
-      const hydratedAgents = buildHydratedInitialAgents();
+  const initGame = useCallback((characterDraft?: CharacterDraft) => {
+      let hydratedAgents = buildHydratedInitialAgents();
       const mergedNodes = modService.getMergedWorldNodes();
       const mergedQuests = modService.getMergedQuests();
-      const welcomeLogs: GameLogEntry[] = [{ id: 'init_welcome', timestamp: Date.now(), message: "Welcome to Dungeon Agent. The world awaits.", type: 'system' }];
+      const mergedStoryNodes = modService.getMergedStoryNodes();
+      const mergedFactions = modService.getMergedFactions();
+      let initialStandings = createInitialFactionStandings(mergedFactions);
+
+      if (characterDraft) {
+        const customPlayer = buildCustomPlayerAgent(characterDraft);
+        hydratedAgents = {
+          ...hydratedAgents,
+          [INITIAL_PLAYER.id]: customPlayer,
+        };
+        const impacted = applyOriginWorldImpacts(characterDraft, hydratedAgents, initialStandings);
+        hydratedAgents = impacted.agents;
+        initialStandings = impacted.factionStandings;
+      }
+
+      const initialChronicle = createInitialRealmChronicle();
+      const activeHero = hydratedAgents[INITIAL_PLAYER.id];
+      const welcomeMessage = characterDraft
+        ? `Welcome to Dungeon Agent, ${activeHero.name} the ${getClassPreset(characterDraft.classId).name} (${getOriginPreset(characterDraft.originId).name}). The Crossroads await.`
+        : "Welcome to Dungeon Agent. The world awaits.";
+      const welcomeLogs: GameLogEntry[] = [
+        { id: 'init_welcome', timestamp: Date.now(), message: welcomeMessage, type: 'system' },
+      ];
       agentsRef.current = hydratedAgents;
       worldNodesRef.current = mergedNodes;
+      factionsRef.current = mergedFactions;
+      factionStandingsRef.current = initialStandings;
+      worldVariablesRef.current = {};
+      realmChronicleRef.current = initialChronicle;
       setAgents(hydratedAgents);
       setWorldNodes(mergedNodes);
       setQuests(mergedQuests);
+      setStoryNodes(mergedStoryNodes);
+      setFactions(mergedFactions);
+      setFactionStandings(initialStandings);
+      setWorldVariables({});
+      setRealmChronicle(initialChronicle);
       setQuestState({ ...DEFAULT_QUEST_STATE });
+      const freshStory = createInitialStoryTreeState();
+      storyTreeStateRef.current = freshStory;
+      setStoryTreeState(freshStory);
+      setFocusedMapLocationId(null);
       setPlayerAgentId(INITIAL_PLAYER.id);
       setLogs(welcomeLogs);
       setActiveEncounterOutcome(null);
-      return { hydratedAgents, mergedNodes, welcomeLogs };
+      return { hydratedAgents, mergedNodes, welcomeLogs, initialStandings, initialChronicle };
   }, []);
 
   const reloadMods = useCallback(() => {
@@ -700,18 +1136,33 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const mergedAgents = modService.getAllAgentsAndMobs();
       const hydratedAgents: Record<string, Agent> = {};
       Object.keys(mergedAgents).forEach(key => {
-        hydratedAgents[key] = statService.recalculateDerivedStats(mergedAgents[key]);
+        const recalculated = statService.recalculateDerivedStats(mergedAgents[key]);
+        hydratedAgents[key] = {
+          ...recalculated,
+          variables: normalizeAgentVariables(recalculated),
+        };
       });
       const mergedNodes = modService.getMergedWorldNodes();
       const mergedQuests = modService.getMergedQuests();
+      const mergedStoryNodes = modService.getMergedStoryNodes();
+      const mergedFactions = modService.getMergedFactions();
+      const syncedStandings = normalizeFactionStandings(factionStandingsRef.current, mergedFactions);
+
+      factionsRef.current = mergedFactions;
+      factionStandingsRef.current = syncedStandings;
       setAgents(hydratedAgents);
       setWorldNodes(mergedNodes);
       setCustomBackgrounds(modService.getCustomBackgrounds());
       setQuests(mergedQuests);
+      setStoryNodes(mergedStoryNodes);
+      setFactions(mergedFactions);
+      setFactionStandings(syncedStandings);
   }, []);
 
   const applyLoadedSave = useCallback((saved: SaveData, targetProfileId: SaveProfileId) => {
     const baselineAgents = modService.getAllAgentsAndMobs();
+    const mergedStoryNodes = modService.getMergedStoryNodes();
+    const mergedFactions = modService.getMergedFactions();
     const normalizedAgents: Record<string, Agent> = {};
     Object.entries(saved.agents).forEach(([id, ag]) => {
       const base = baselineAgents[id];
@@ -723,17 +1174,48 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             dialogues: Array.isArray(ag.dialogues) && ag.dialogues.length > 0 ? ag.dialogues : base.dialogues,
           }
         : ag;
-      normalizedAgents[id] = statService.recalculateDerivedStats(mergedAgent);
+      if (id === saved.playerAgentId && Array.isArray(mergedAgent.inventory)) {
+        const hasNotebook = mergedAgent.inventory.some((i) => i.itemId === 'weathered_notebook');
+        if (!hasNotebook) {
+          mergedAgent.inventory = [
+            { itemId: 'weathered_notebook', quantity: 1 },
+            ...mergedAgent.inventory,
+          ];
+        }
+      }
+      const recalc = statService.recalculateDerivedStats(mergedAgent);
+      normalizedAgents[id] = {
+        ...recalc,
+        variables: normalizeAgentVariables({
+          ...recalc,
+          variables: {
+            ...(base?.variables || {}),
+            ...(recalc.variables || {}),
+          },
+        }),
+      };
     });
     const nextQuestState: PlayerQuestState = {
       ...DEFAULT_QUEST_STATE,
       ...(saved.questState || {}),
     };
+    const nextStoryTreeState = normalizeStoryTreeState(saved.storyTreeState);
+    const nextStandings = normalizeFactionStandings(saved.factionStandings, mergedFactions);
+    const nextWorldVars = { ...(saved.worldVariables || {}) };
+    const nextChronicle =
+      Array.isArray(saved.realmChronicle) && saved.realmChronicle.length > 0
+        ? saved.realmChronicle
+        : createInitialRealmChronicle();
     const nextTurnCount = saved.turnCount || 0;
     const nextLastGathered = { ...(saved.resourceNpcLastGatheredTurn || {}) };
     agentsRef.current = normalizedAgents;
     worldNodesRef.current = saved.worldNodes;
     questStateRef.current = nextQuestState;
+    storyTreeStateRef.current = nextStoryTreeState;
+    factionsRef.current = mergedFactions;
+    factionStandingsRef.current = nextStandings;
+    worldVariablesRef.current = nextWorldVars;
+    realmChronicleRef.current = nextChronicle;
     logsRef.current = saved.logs;
     turnCountRef.current = nextTurnCount;
     resourceNpcLastGatheredTurnRef.current = nextLastGathered;
@@ -763,12 +1245,19 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setActiveEncounterOutcome(null);
     setActiveTradePartnerId(null);
     setQuests(modService.getMergedQuests());
+    setStoryNodes(mergedStoryNodes);
+    setFactions(mergedFactions);
+    setFactionStandings(nextStandings);
+    setWorldVariables(nextWorldVars);
+    setRealmChronicle(nextChronicle);
     const isAutostart =
       typeof window !== 'undefined' &&
       new URLSearchParams(window.location.search).get('autostart') === '1';
     const hasSeenIntro = saved.hasSeenIntro !== false;
     hasSeenIntroRef.current = hasSeenIntro;
     setQuestState(nextQuestState);
+    setStoryTreeState(nextStoryTreeState);
+    setFocusedMapLocationId(null);
     setUiState({
       isMapOpen: false,
       isInventoryOpen: false,
@@ -779,9 +1268,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isCombatOpen: Boolean(saved.combatState?.isActive),
       isAlchemyOpen: false,
       isQuestJournalOpen: false,
+      isChronicleOpen: false,
       isLevelUpOpen: false,
       isTutorialsOpen: false,
-      isIntroOpen: !hasSeenIntro && !isAutostart,
+      isIntroOpen: false,
     });
   }, []);
 
@@ -836,18 +1326,25 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isCombatOpen: false,
       isAlchemyOpen: false,
       isQuestJournalOpen: false,
+      isChronicleOpen: false,
       isLevelUpOpen: false,
       isTutorialsOpen: false,
       isIntroOpen: false,
     });
   }, [initGame]);
 
-  const selectProfileAndStartNew = useCallback((profileId: SaveProfileId) => {
+  const selectProfileAndStartNew = useCallback((profileId: SaveProfileId, characterDraft?: CharacterDraft) => {
     storageService.setActiveProfileId(profileId);
     setActiveProfileId(profileId);
     activeProfileIdRef.current = profileId;
-    storageService.clearSave(profileId);
-    const { hydratedAgents, mergedNodes, welcomeLogs } = initGame();
+    storageService.clearSave(profileId, { skipCloudSync: true });
+    const {
+      hydratedAgents,
+      mergedNodes,
+      welcomeLogs,
+      initialStandings,
+      initialChronicle,
+    } = initGame(characterDraft);
     const emptyCombat: CombatState = { isActive: false, opponentIds: [], allyIds: [], thinkingAgentId: undefined, turnCount: 0, combatLog: [], vfxQueue: [], vfxTimestamp: 0, floatingTexts: {}, screenShake: false, turnQueue: [], currentTurnIndex: 0 };
     turnCountRef.current = 0;
     resourceNpcLastGatheredTurnRef.current = {};
@@ -859,7 +1356,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setActiveEvent(null);
     setActiveEncounterOutcome(null);
     setActiveTradePartnerId(null);
-    hasSeenIntroRef.current = false;
+    hasSeenIntroRef.current = true;
     setQuestState({ ...DEFAULT_QUEST_STATE });
     setUiState({
       isMapOpen: false,
@@ -871,11 +1368,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isCombatOpen: false,
       isAlchemyOpen: false,
       isQuestJournalOpen: false,
+      isChronicleOpen: false,
       isLevelUpOpen: false,
       isTutorialsOpen: false,
-      isIntroOpen: true,
+      isIntroOpen: false,
     });
     storageService.saveGame({
+      version: SAVE_SCHEMA_VERSION,
       profileId,
       agents: hydratedAgents,
       worldNodes: mergedNodes,
@@ -886,8 +1385,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       turnCount: 0,
       timestamp: Date.now(),
       questState: { ...DEFAULT_QUEST_STATE },
+      storyTreeState: createInitialStoryTreeState(),
+      factionStandings: initialStandings,
+      realmChronicle: initialChronicle,
       resourceNpcLastGatheredTurn: {},
-      hasSeenIntro: false,
+      hasSeenIntro: true,
     }, profileId);
   }, [initGame]);
 
@@ -943,6 +1445,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       customBackgrounds,
       quests,
       questState,
+      storyNodes,
+      storyTreeState,
+      factions,
+      factionStandings,
+      worldVariables,
+      realmChronicle,
+      focusedMapLocationId,
       logs,
       isLoading,
       playerAgentId,
@@ -999,6 +1508,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       openQuestTheater,
       closeQuestTheater,
       handleQuestStepOption,
+      chooseStoryNode,
+      openMapAtLocation,
+      clearFocusedMapLocation,
       handleUpgradeStat,
       completeIntro,
     }

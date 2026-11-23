@@ -67,7 +67,7 @@ export const ABILITIES: Record<string, Ability> = {
         reqTags: []
     },
     'venom_bite': {
-        id: 'venom_bite', name: 'Venomous Bite', description: 'Injects corrosive blight venom over 2 turns.',
+        id: 'venom_bite', name: 'Venomous Bite', description: 'Injects corrosive cavern venom over 2 turns.',
         icon: 'tooth', rarity: 'uncommon',
         costs: { stamina: 2 },
         targetType: 'single',

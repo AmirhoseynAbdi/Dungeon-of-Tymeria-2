@@ -14,11 +14,14 @@ import {
   Trees,
 } from 'lucide-react';
 
+import { LocationStoryMarker } from '../services/storyTreeService';
+
 interface WorldMapProps {
   nodes: Record<string, WorldNode>;
   activeNodeId?: string; // Current player location
   selectedNodeId?: string; // Node clicked by user
   reachableNodeIds?: string[]; // Nodes that can be traveled to
+  storyLocationMarkers?: Record<string, LocationStoryMarker>;
   onNodeClick: (nodeId: string) => void;
 }
 
@@ -30,7 +33,6 @@ const FACTION_ACCENTS: Record<string, string> = {
   neutral: '#a1a1aa',
   bandits: '#6b7280',
   horde: '#b91c1c',
-  blight: '#a855f7',
   none: '#9ca3af',
 };
 
@@ -47,7 +49,7 @@ const COMPACT_NODE_NAMES: Record<string, string> = {
   eldoria: 'Eldoria',
   silverlake: 'Silverlake',
   highpass: 'Frostwind Pass',
-  blight_gate: 'Blight Gate',
+  obsidian_gate: 'Obsidian Gate',
 };
 
 function getCompactNodeLabel(node: WorldNode): string {
@@ -131,6 +133,7 @@ export const WorldMap: React.FC<WorldMapProps> = ({
   activeNodeId,
   selectedNodeId,
   reachableNodeIds = [],
+  storyLocationMarkers = {},
   onNodeClick,
 }) => {
   const nodeList: WorldNode[] = Object.values(nodes);
@@ -220,14 +223,24 @@ export const WorldMap: React.FC<WorldMapProps> = ({
         const isSelected = selectedNodeId === node.id;
         const isReachable = reachableNodeIds.includes(node.id);
         const label = getCompactNodeLabel(node);
+        const storyMarker = storyLocationMarkers[node.id];
+        const hasActiveStory = Boolean(storyMarker?.activeNode);
+        const hasAvailableStory = (storyMarker?.availableNodes?.length || 0) > 0;
 
         return (
           <button
             key={node.id}
             type="button"
-            title={node.name}
+            title={
+              storyMarker?.activeNode
+                ? `${node.name} — Active Story Focus: ${storyMarker.activeNode.title}`
+                : hasAvailableStory
+                  ? `${node.name} — Story Focus Available: ${storyMarker.availableNodes[0].title}`
+                  : node.name
+            }
             data-testid={`map-node-${node.id}`}
             data-player-here={isActiveLocation ? 'true' : undefined}
+            data-story-focus={hasActiveStory ? 'active' : hasAvailableStory ? 'available' : undefined}
             onClick={() => onNodeClick(node.id)}
             className={`absolute -translate-x-1/2 -translate-y-1/2 group flex flex-col items-center cursor-pointer transition-transform duration-150 focus:outline-none ${
               isActiveLocation
@@ -266,6 +279,20 @@ export const WorldMap: React.FC<WorldMapProps> = ({
               >
                 {renderNodeIcon(node, isActiveLocation, isSelected)}
               </div>
+
+              {/* Story Focus Marker Pin (Top-Right of Node Medallion) */}
+              {(hasActiveStory || hasAvailableStory) && (
+                <span
+                  aria-label={hasActiveStory ? 'Active Story Focus' : 'Available Story Focus'}
+                  className={`absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full border border-[#0b0d0e] flex items-center justify-center text-[8px] font-bold leading-none shadow ${
+                    hasActiveStory
+                      ? 'bg-[#d9b664] text-[#0b0d0e]'
+                      : 'bg-[#1a1f26] text-[#d9b664] border-[#d9b664]/80'
+                  }`}
+                >
+                  ★
+                </span>
+              )}
 
               {/* Tiny Faction Rim Dot (only non-player nodes for subtle territory cue without clutter) */}
               {!isActiveLocation && (

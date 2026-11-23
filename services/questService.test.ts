@@ -3,12 +3,20 @@ import assert from 'node:assert/strict';
 import { INITIAL_QUESTS } from '../static/questData';
 import { EVENT_DEFINITIONS } from '../static/eventData';
 import {
+  applyQuestPathShift,
   buildQuestStarterCardAgentAndEvent,
+  getActiveQuestWorldLeads,
   getEligibleQuestStarters,
+  getQuestCardOptionsForAgent,
   getQuestIdFromStarterCardId,
+  getVisibleStepOptions,
   isQuestStarterCardId,
+  resolveCurrentQuestStep,
+  resolveNextQuestStep,
   resolveNextQuestStepIndex,
 } from './questService';
+import { eventService } from './eventService';
+import { INITIAL_AGENTS } from '../static/agentData';
 import { Agent, PlayerQuestState, WorldNode } from '../types';
 
 const mockPlayer: Agent = {
@@ -66,15 +74,22 @@ const mockLocation: WorldNode = {
   backgroundImage: 'village',
   presentAgentIds: [],
   stability: 70,
-  blightLevel: 10,
   controllingFaction: 'villagers',
   resources: [],
 };
 
-test('quest_farmers_missing_wife has 10 steps with clear objectives and sequential progression', () => {
+test('quest_farmers_missing_wife supports nonlinear branching routes and multiple endings', () => {
   const farmerQuest = INITIAL_QUESTS.find((q) => q.id === 'quest_farmers_missing_wife');
   assert.ok(farmerQuest, 'Farmer quest should exist in INITIAL_QUESTS');
-  assert.equal(farmerQuest.steps.length, 10, 'Farmer quest must have exactly 10 steps');
+  assert.ok(farmerQuest.steps.length >= 12, 'Farmer quest includes alternate nonlinear branch steps');
+  assert.ok(
+    farmerQuest.steps.some((s) => s.id === 'step_black_market_broker'),
+    'Includes Black-Market Broker branch step'
+  );
+  assert.ok(
+    farmerQuest.steps.some((s) => s.id === 'step_shadow_exchange'),
+    'Includes Midnight Shadow Exchange branch step'
+  );
 
   farmerQuest.steps.forEach((step, idx) => {
     assert.ok(step.title.length > 0, `Step ${idx + 1} has a title`);
@@ -85,21 +100,177 @@ test('quest_farmers_missing_wife has 10 steps with clear objectives and sequenti
     );
   });
 
-  let stepCursor: number | 'COMPLETE' = 0;
-  let visitedCount = 0;
-  while (stepCursor !== 'COMPLETE' && visitedCount < 20) {
-    const step = farmerQuest.steps[stepCursor];
-    assert.ok(step, `Step at index ${stepCursor} exists`);
-    const primaryOption = step.options[0];
-    stepCursor = resolveNextQuestStepIndex(
-      stepCursor,
-      farmerQuest.steps.length,
-      primaryOption.nextStepIndex
-    );
-    visitedCount++;
+  // Route 1: Ravine pursuit primary spine reaches completion via resolveNextQuestStep
+  let cursorIdx = 0;
+  let completed = false;
+  let visited = 0;
+  while (!completed && visited < 20) {
+    const step = farmerQuest.steps[cursorIdx];
+    assert.ok(step, `Step at index ${cursorIdx} exists`);
+    const next = resolveNextQuestStep(farmerQuest, cursorIdx, step.options[0], true);
+    completed = next.isCompleted;
+    cursorIdx = next.nextStepIndex;
+    visited++;
   }
-  assert.equal(visitedCount, 10, 'Traversed all 10 steps in sequence');
-  assert.equal(stepCursor, 'COMPLETE', 'Reached COMPLETE after step 10');
+  assert.equal(completed, true, 'Primary ravine route reaches completion');
+  assert.ok(visited >= 4 && visited <= 12, `Primary route completed in ${visited} scenes`);
+
+  // Route 2: Black-Market Broker -> Shadow Exchange reaches alternate bloodless completion
+  const brokerIdx = farmerQuest.steps.findIndex((s) => s.id === 'step_black_market_broker');
+  assert.ok(brokerIdx >= 0, 'Broker step exists');
+  const brokerStep = farmerQuest.steps[brokerIdx];
+  const exchangeOption = brokerStep.options.find((o) => o.nextStepId === 'step_shadow_exchange');
+  assert.ok(exchangeOption, 'Broker step offers branch to step_shadow_exchange');
+
+  const toExchange = resolveNextQuestStep(farmerQuest, brokerIdx, exchangeOption!, true);
+  assert.equal(toExchange.isCompleted, false);
+  assert.equal(toExchange.nextStepId, 'step_shadow_exchange');
+
+  const exchangeStep = farmerQuest.steps[toExchange.nextStepIndex];
+  const finishExchange = resolveNextQuestStep(
+    farmerQuest,
+    toExchange.nextStepIndex,
+    exchangeStep.options[0],
+    true
+  );
+  assert.equal(finishExchange.isCompleted, true, 'Shadow Exchange route resolves the quest');
+});
+
+test('world card options dynamically inject quest-shifting choices and applyQuestPathShift updates objectives', () => {
+  const farmerQuest = INITIAL_QUESTS.find((q) => q.id === 'quest_farmers_missing_wife')!;
+  const eldric = INITIAL_AGENTS.npc_merchant_eldric;
+  assert.ok(eldric, 'Merchant Eldric exists in INITIAL_AGENTS');
+
+  const inactiveState: PlayerQuestState = {
+    activeQuests: {},
+    completedQuestIds: [],
+    activeTheaterQuestId: null,
+    refusedQuestIdsThisTurn: [],
+  };
+
+  // Before accepting quest, Merchant Eldric has no injected quest options
+  assert.equal(
+    getQuestCardOptionsForAgent(eldric, INITIAL_QUESTS, inactiveState).length,
+    0,
+    'No quest card options injected when quest is inactive'
+  );
+
+  // After accepting quest at step 1, Eldric receives the Black-Market Trail quest card option
+  const activeState: PlayerQuestState = {
+    activeQuests: {
+      [farmerQuest.id]: {
+        questId: farmerQuest.id,
+        currentStepIndex: 0,
+        currentStepId: farmerQuest.steps[0].id,
+        visitedStepIds: [farmerQuest.steps[0].id],
+        completedObjectives: [],
+        questFlags: [],
+        branchHistory: [],
+        startedAt: 1,
+        isCompleted: false,
+      },
+    },
+    completedQuestIds: [],
+    activeTheaterQuestId: null,
+    refusedQuestIdsThisTurn: [],
+  };
+
+  const leadsBefore = getActiveQuestWorldLeads(farmerQuest, activeState.activeQuests[farmerQuest.id]);
+  assert.ok(leadsBefore.length >= 2, 'Active quest exposes world leads for Crossroads allies');
+
+  const injected = getQuestCardOptionsForAgent(eldric, INITIAL_QUESTS, activeState);
+  assert.equal(injected.length, 1, 'Merchant Eldric gets 1 active quest option');
+  assert.ok(injected[0].option.label.includes('Eldric'), 'Injected option references Eldric');
+
+  // Verify eventService.getEvent embeds the quest option onto Eldric's encounter card (2-4 options)
+  const eldricEvent = eventService.getEvent(eldric, mockPlayer, mockLocation, {
+    currentTurn: 2,
+    quests: INITIAL_QUESTS,
+    questState: activeState,
+  });
+  assert.ok(
+    eldricEvent.options.length >= 2 && eldricEvent.options.length <= 4,
+    'World card with injected quest option keeps 2-4 options'
+  );
+  const questOpt = eldricEvent.options.find((o) => o.action?.success?.questShift);
+  assert.ok(questOpt, 'eventService.getEvent includes the questShift option on Eldric');
+
+  // Applying the questShift moves the active quest to step_black_market_broker and updates objectives
+  const shiftResult = applyQuestPathShift(
+    activeState,
+    INITIAL_QUESTS,
+    questOpt!.action!.success.questShift!,
+    2,
+    eldric.name
+  );
+  assert.equal(shiftResult.applied, true);
+  assert.equal(shiftResult.completedNow, false);
+  assert.equal(shiftResult.newStep?.id, 'step_black_market_broker');
+
+  const updatedProg = shiftResult.questState.activeQuests[farmerQuest.id];
+  assert.equal(updatedProg.currentStepId, 'step_black_market_broker');
+  assert.equal(updatedProg.activePathLabel, 'Black-Market Trail');
+  assert.ok(updatedProg.completedObjectives && updatedProg.completedObjectives.length === 1);
+  assert.ok(updatedProg.branchHistory && updatedProg.branchHistory.length === 1);
+  assert.ok(updatedProg.questFlags?.includes('eldric_broker_lead'));
+
+  // Resolved current step matches the shifted branch step
+  const { step: resolvedStep } = resolveCurrentQuestStep(farmerQuest, updatedProg);
+  assert.equal(resolvedStep?.id, 'step_black_market_broker');
+
+  // Once the flag is set, the same override is not injected a second time
+  assert.equal(
+    getQuestCardOptionsForAgent(eldric, INITIAL_QUESTS, shiftResult.questState).length,
+    0,
+    'Consumed quest card override is not injected again'
+  );
+});
+
+test('getVisibleStepOptions filters options by questFlags and resolveNextQuestStep handles failure branches', () => {
+  const reliquaryQuest = INITIAL_QUESTS.find((q) => q.id === 'quest_whispering_reliquary');
+  assert.ok(reliquaryQuest, 'Nonlinear Ashwood Reliquary quest exists');
+  assert.ok(
+    (reliquaryQuest.worldCardOverrides?.length || 0) >= 2,
+    'Ashwood Reliquary includes multiple world card overrides'
+  );
+
+  // Verify legacy resolveNextQuestStepIndex still behaves accurately
+  assert.equal(resolveNextQuestStepIndex(0, 3, 'NEXT'), 1);
+  assert.equal(resolveNextQuestStepIndex(2, 3, 'NEXT'), 'COMPLETE');
+  assert.equal(resolveNextQuestStepIndex(0, 3, 'COMPLETE'), 'COMPLETE');
+
+  // Verify getVisibleStepOptions respects reqQuestFlags / reqNotQuestFlags
+  const sampleStep = {
+    ...reliquaryQuest.steps[0],
+    options: [
+      { id: 'o1', label: 'Always', log: 'ok' },
+      { id: 'o2', label: 'Flagged', log: 'ok', reqQuestFlags: ['secret_key'] },
+      { id: 'o3', label: 'HiddenWhenFlagged', log: 'ok', reqNotQuestFlags: ['secret_key'] },
+    ],
+  };
+  const withoutFlag = getVisibleStepOptions(sampleStep, {
+    questId: reliquaryQuest.id,
+    currentStepIndex: 0,
+    startedAt: 1,
+    isCompleted: false,
+    questFlags: [],
+  });
+  assert.deepEqual(
+    withoutFlag.map((o) => o.id),
+    ['o1', 'o3']
+  );
+
+  const withFlag = getVisibleStepOptions(sampleStep, {
+    questId: reliquaryQuest.id,
+    currentStepIndex: 0,
+    startedAt: 1,
+    isCompleted: false,
+    questFlags: ['secret_key'],
+  });
+  assert.deepEqual(
+    withFlag.map((o) => o.id),
+    ['o1', 'o2']
+  );
 });
 
 test('evaluateQuestConditions and getEligibleQuestStarters respect prerequisites', () => {
@@ -121,6 +292,10 @@ test('evaluateQuestConditions and getEligibleQuestStarters respect prerequisites
   assert.ok(
     eligibleInitial.some((q) => q.id === 'quest_farmers_missing_wife'),
     'Farmer quest should be eligible initially'
+  );
+  assert.ok(
+    eligibleInitial.some((q) => q.id === 'quest_whispering_reliquary'),
+    'Ashwood Reliquary nonlinear quest should be eligible initially'
   );
   assert.ok(
     !eligibleInitial.some((q) => q.id === 'quest_lords_retribution'),
@@ -148,13 +323,15 @@ test('evaluateQuestConditions and getEligibleQuestStarters respect prerequisites
   );
 });
 
-test('buildQuestStarterCardAgentAndEvent creates valid 2-4 option deck card', () => {
+test('buildQuestStarterCardAgentAndEvent creates valid 2-4 option deck card without exposing step progression', () => {
   const farmerQuest = INITIAL_QUESTS[0];
   const { cardId, agent, event } = buildQuestStarterCardAgentAndEvent(farmerQuest, 'crossroads');
 
   assert.ok(isQuestStarterCardId(cardId));
   assert.equal(getQuestIdFromStarterCardId(cardId), farmerQuest.id);
   assert.equal(agent.name, farmerQuest.starterCard.title);
+  assert.equal(agent.stats.class, 'Quest');
+  assert.ok(!/step/i.test(agent.stats.class), 'Starter card class does not leak step counts');
   assert.ok(event.options.length >= 2 && event.options.length <= 4);
   assert.equal(event.options[0].label, farmerQuest.starterCard.acceptLabel);
   assert.equal(event.options[1].label, farmerQuest.starterCard.refuseLabel);
@@ -256,9 +433,9 @@ test('spawnService respects item spawnable, craftableOnly, and rarity spawn weig
   assert.equal(getItemSpawnChance(superiorHeal), 0);
 
   // Non-spawnable quest/boss items never spawn in NPC inventories
-  const blightedTome = ITEM_DEFINITIONS.blighted_tome;
-  assert.equal(isItemSpawnableInNpcInventory(blightedTome), false);
-  assert.equal(getItemSpawnChance(blightedTome), 0);
+  const cursedTome = ITEM_DEFINITIONS.cursed_tome;
+  assert.equal(isItemSpawnableInNpcInventory(cursedTome), false);
+  assert.equal(getItemSpawnChance(cursedTome), 0);
 
   // Custom spawnChance override works when spawnable is true
   const customRareItem = {

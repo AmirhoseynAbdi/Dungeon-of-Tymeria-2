@@ -15,6 +15,8 @@ export const INITIAL_PLAYER: Agent = {
   power: 20,
   stats: { ...INITIAL_STATS },
   inventory: [
+    { itemId: 'weathered_notebook', quantity: 1 },
+    { itemId: 'ancient_chronicle', quantity: 1 },
     { itemId: 'potion_heal_minor', quantity: 3 },
     { itemId: 'potion_mana_minor', quantity: 2 },
     { itemId: 'red_herb', quantity: 2 },
@@ -49,7 +51,7 @@ export const BOSS_WARLORD: Agent = {
   role: 'BOSS',
   level: 5,
   icon: 'orc_warlord.png',
-  locationId: 'blight_gate',
+  locationId: 'obsidian_gate',
   gold: 300,
   power: 55,
   stats: {
@@ -78,9 +80,18 @@ export const BOSS_WARLORD: Agent = {
   knownAbilities: ['heavy_blow', 'cleave'],
   resistances: ['fire', 'poison'],
   weaknesses: ['radiant'],
-  factions: ['HORDE', 'BLIGHT'],
+  factions: ['HORDE'],
   relationships: [],
-  questIds: []
+  questIds: [],
+  variables: {
+    relation: -75,
+    trust: 0,
+    fear: 5,
+    debt: 0,
+    mood: 'hostile',
+    timesMet: 0,
+    respectForHero: 0,
+  },
 };
 
 export const NPC_KING_ALARIC: Agent = {
@@ -119,7 +130,16 @@ export const NPC_KING_ALARIC: Agent = {
   weaknesses: [],
   factions: ['KINGDOM'],
   relationships: [],
-  questIds: []
+  questIds: [],
+  variables: {
+    relation: 18,
+    trust: 25,
+    fear: 0,
+    debt: 0,
+    mood: 'measured',
+    timesMet: 0,
+    royalFavor: 1,
+  },
 };
 
 const spawnCardMob = (templateId: string, instanceId: string, locationId: string, customName?: string): Agent => {
@@ -292,7 +312,17 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
       'Finest wares in the realm—care to trade?',
       'Bandits have made the Highhaven roads perilous, so steel and healing draughts are in high demand.',
       'Bring me iron ore or fresh timber and I will pay honest coin.'
-    ]
+    ],
+    variables: {
+      relation: 12,
+      trust: 22,
+      fear: 5,
+      debt: 0,
+      mood: 'eager',
+      timesMet: 0,
+      favorsOwed: 0,
+      vipAccess: false,
+    }
   },
   'npc_alchemist_elara': {
     id: 'npc_alchemist_elara',
@@ -334,7 +364,17 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
       'Potions, elixirs, and rare reagents—what do you seek?',
       'Bloodroot and spring water mend flesh, while moonbell restores arcane focus.',
       'Feel free to use my alembic if you have gathered fresh herbs.'
-    ]
+    ],
+    variables: {
+      relation: 10,
+      trust: 20,
+      fear: 5,
+      debt: 0,
+      mood: 'calm',
+      timesMet: 0,
+      notesShared: 0,
+      secretFormula: false,
+    }
   },
   'npc_guard_gorim': {
     id: 'npc_guard_gorim',
@@ -369,7 +409,17 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
       'Halt, traveler! State your business at the gates of Ironhold.',
       'Orc raiders from Frostwind Pass have been testing our outer patrols.',
       'Keep your blade sheathed inside the citadel walls and we will have no trouble.'
-    ]
+    ],
+    variables: {
+      relation: 5,
+      trust: 15,
+      fear: 0,
+      debt: 0,
+      mood: 'vigilant',
+      timesMet: 0,
+      patrolPass: false,
+      bribesTaken: 0,
+    }
   },
   'npc_trader_silas': {
     id: 'npc_trader_silas',
@@ -410,7 +460,17 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
       'Everything in Alerion has a price—from desert silk to royal secrets.',
       'Timber is scarce under the scorching sun; bring me logs from Whispering Woods for a handsome margin.',
       'Care to inspect my private caravan stock?'
-    ]
+    ],
+    variables: {
+      relation: 8,
+      trust: 15,
+      fear: 5,
+      debt: 0,
+      mood: 'measured',
+      timesMet: 0,
+      favorsOwed: 0,
+      blackMarketAccess: false,
+    }
   },
 
   // --- WORLD FACILITIES & LANDMARKS ---
@@ -443,7 +503,7 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     dialogues: [
       'Warm golden light radiates from the ancient stone altar.',
       'Wayfarers who kneel here find their wounds mended and their spirits steadied.',
-      'Faint sun-runes hum along the weathered pillars, warding off the Blight.'
+      'Faint sun-runes hum along the weathered pillars, warding the crossroads.'
     ]
   },
   'fac_deep_mine': {
@@ -615,7 +675,7 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     dialogues: [
       'Ancient grimoires and celestial charts hum with ley-line energy inside the spire.',
       'Those who study the star-scrolls here awaken deeper arcane mastery.',
-      'Beyond the northern ridge lies the Blighted Gate—prepare well before marching there.'
+      'Beyond the northern ridge lies the Obsidian Gate—prepare well before marching there.'
     ]
   },
 
@@ -632,7 +692,7 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
   'mob_lake_bandit': spawnCardMob('mob_bandit_cutthroat', 'mob_lake_bandit', 'silverlake', 'River Marauder'),
   'mob_highpass_orc': spawnCardMob('mob_orc_raider', 'mob_highpass_orc', 'highpass', 'Highpass Orc Raider'),
   'mob_highpass_wolf': spawnCardMob('mob_wolf', 'mob_highpass_wolf', 'highpass', 'Frost-Pelt Wolf'),
-  'mob_blight_crawler_1': spawnCardMob('mob_blight_crawler', 'mob_blight_crawler_1', 'blight_gate', 'Corrupted Blight Crawler'),
+  'mob_cavern_crawler_1': spawnCardMob('mob_cavern_crawler', 'mob_cavern_crawler_1', 'obsidian_gate', 'Cavern Crawler'),
   'mob_oakhaven_bandit': spawnCardMob('mob_bandit_cutthroat', 'mob_oakhaven_bandit', 'oakhaven_town', 'Alleyway Cutthroat'),
   'mob_millbrook_bandit': spawnCardMob('mob_bandit_cutthroat', 'mob_millbrook_bandit', 'millbrook_town', 'Millbrook Highwayman'),
 
@@ -775,7 +835,7 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     tradeConfig: { buys: ['RESOURCE', 'CONSUMABLE', 'LUXURY'], sells: ['CONSUMABLE', 'LUXURY', 'RESOURCE'] },
     dialogues: [
       'Pull up a stool by the hearth! Cold Dwarven Ale and fresh river trout on tap.',
-      'Travelers from Whispering Woods say the wolves have grown bold since the Blight stirred.',
+      'Travelers from Whispering Woods say the wolves have grown bold since the raiders stirred.',
       'If you have spare grain or fish, I am buying for the tavern kitchen.'
     ]
   },
@@ -810,7 +870,7 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     questIds: [],
     dialogues: [
       'Halt! The Royal Watch keeps strict order inside Highhaven Crown City.',
-      'Reports from the northern border speak of Warlord Grok massing forces at the Blighted Gate.',
+      'Reports from the northern border speak of Warlord Grok massing forces at the Obsidian Gate.',
       'Prove yourself an ally of the Crown and these gates will always stand open to you.'
     ]
   }

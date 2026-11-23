@@ -25,21 +25,21 @@ export const LootScreen: React.FC<LootScreenProps> = ({ lootData, onClose }) => 
   return (
     <div
       data-testid="combat-victory-screen"
-      className="fixed inset-0 z-[260] flex items-center justify-center bg-black/80 p-4"
+      className="fixed inset-0 z-[260] flex items-center justify-center bg-[#0b0907]/85 backdrop-blur-sm p-4"
     >
       <motion.div
         initial={{ opacity: 0, scale: 0.94, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-md rounded-2xl bg-[#111316] border border-white/12 shadow-2xl overflow-hidden"
+        className="w-full max-w-md rounded-2xl bg-[#1b1612] border border-[#e8ce9e]/18 shadow-2xl overflow-hidden"
       >
         {/* Header */}
-        <div className="px-6 py-5 border-b border-white/[0.08] flex flex-col items-center text-center">
-          <div className="w-10 h-10 rounded-xl bg-[#191d22] border border-[#d9b664]/40 flex items-center justify-center text-[#d9b664] mb-3">
+        <div className="px-6 py-5 border-b border-[#e8ce9e]/14 bg-[#241d17] flex flex-col items-center text-center">
+          <div className="w-10 h-10 rounded-xl bg-[#1b1612] border border-[#dfb563]/45 flex items-center justify-center text-[#dfb563] mb-3">
             <Trophy size={20} />
           </div>
-          <h2 className="text-2xl font-serif font-semibold text-stone-100">Victory</h2>
-          <p className="text-xs text-stone-400 mt-1">
+          <h2 className="text-2xl font-serif font-semibold text-[#f4ead5]">Victory</h2>
+          <p className="text-xs text-[#b6a68d] mt-1">
             Encounter resolved. Rewards ready to claim.
           </p>
         </div>
@@ -47,34 +47,34 @@ export const LootScreen: React.FC<LootScreenProps> = ({ lootData, onClose }) => 
         {/* Body */}
         <div className="p-5 sm:p-6 space-y-5">
           <div className="grid grid-cols-2 gap-3">
-            <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#16191e] border border-white/[0.08]">
-              <div className="flex items-center gap-2 text-stone-400">
-                <Sparkles size={14} className="text-sky-400" />
+            <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#241d17] border border-[#e8ce9e]/14">
+              <div className="flex items-center gap-2 text-[#b6a68d]">
+                <Sparkles size={14} className="text-[#6c9be8]" />
                 <span className="text-xs font-medium">XP</span>
               </div>
-              <span className="text-sm font-mono font-semibold tabular-nums text-sky-300">
+              <span className="text-sm font-mono font-semibold tabular-nums text-[#6c9be8]">
                 +{lootData.xp}
               </span>
             </div>
 
-            <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#16191e] border border-white/[0.08]">
-              <div className="flex items-center gap-2 text-stone-400">
-                <Coins size={14} className="text-[#d9b664]" />
+            <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#241d17] border border-[#e8ce9e]/14">
+              <div className="flex items-center gap-2 text-[#b6a68d]">
+                <Coins size={14} className="text-[#dfb563]" />
                 <span className="text-xs font-medium">Gold</span>
               </div>
-              <span className="text-sm font-mono font-semibold tabular-nums text-[#d9b664]">
+              <span className="text-sm font-mono font-semibold tabular-nums text-[#dfb563]">
                 +{lootData.gold}g
               </span>
             </div>
           </div>
 
           <div>
-            <div className="text-xs font-medium text-stone-400 mb-2">
+            <div className="text-xs font-medium text-[#b6a68d] mb-2">
               Items Recovered ({lootData.items.length})
             </div>
-            <div className="rounded-xl bg-[#0b0d0e] border border-white/[0.08] p-2 max-h-44 overflow-y-auto space-y-1.5">
+            <div className="rounded-xl bg-[#120f0c] border border-[#e8ce9e]/14 p-2 max-h-44 overflow-y-auto space-y-1.5">
               {lootData.items.length === 0 ? (
-                <div className="text-center text-xs text-stone-500 py-4">
+                <div className="text-center text-xs text-[#b6a68d]/70 py-4">
                   No additional items recovered.
                 </div>
               ) : (
@@ -83,7 +83,7 @@ export const LootScreen: React.FC<LootScreenProps> = ({ lootData, onClose }) => 
                   return (
                     <div
                       key={`${item.itemId}-${idx}`}
-                      className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#16191e] text-stone-100 border border-white/[0.06]"
+                      className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#241d17] text-[#f4ead5] border border-[#e8ce9e]/12"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         {def && (
@@ -97,7 +97,7 @@ export const LootScreen: React.FC<LootScreenProps> = ({ lootData, onClose }) => 
                           {def?.name || item.itemId}
                         </span>
                       </div>
-                      <span className="text-xs font-mono font-semibold text-[#d9b664] tabular-nums">
+                      <span className="text-xs font-mono font-semibold text-[#dfb563] tabular-nums">
                         x{item.quantity}
                       </span>
                     </div>
@@ -111,7 +111,7 @@ export const LootScreen: React.FC<LootScreenProps> = ({ lootData, onClose }) => 
             type="button"
             data-testid="combat-collect-rewards"
             onClick={onClose}
-            className="w-full py-3 rounded-xl bg-[#d9b664] hover:bg-[#e5c67a] text-[#0b0d0e] font-semibold text-xs tracking-wide transition-colors active:scale-[0.99] cursor-pointer"
+            className="w-full py-3 rounded-xl bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-xs tracking-wide transition-colors active:scale-[0.99] cursor-pointer"
           >
             Claim Rewards [Enter]
           </button>
