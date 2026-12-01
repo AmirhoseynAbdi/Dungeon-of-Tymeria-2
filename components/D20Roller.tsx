@@ -250,65 +250,52 @@ export const D20Roller: React.FC<D20RollerProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex flex-col items-center justify-center relative px-6 py-5 rounded-2xl bg-[#111316]/95 border border-white/15 shadow-2xl max-w-sm w-full"
+        className="flex flex-col items-center justify-center relative px-6 py-5 pixel-panel-gold bg-[#1b1612]/98 max-w-sm w-full"
       >
         {/* Header & Roll Range Info */}
         <div className="text-center mb-3 z-10 w-full">
-          <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#d9b664] mb-1">
+          <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#dfb563] mb-1">
             D20 Dice Roll · Range {effectiveRangeLabel}
           </div>
-          <h2 className="text-lg sm:text-xl font-display font-bold text-[#f3efe7] uppercase tracking-wider leading-tight">
+          <h2 className="text-base sm:text-lg font-serif font-bold text-[#f4ead5] uppercase tracking-wide leading-tight pixel-title-shadow">
             {headerTitle}
           </h2>
           {subtitle && (
-            <p className="text-xs text-stone-400 mt-0.5 font-sans">{subtitle}</p>
+            <p className="text-xs text-[#b6a68d] mt-0.5 font-sans">{subtitle}</p>
           )}
-          <div className="flex flex-wrap items-center justify-center gap-2.5 mt-2.5 text-xs font-mono tabular-nums text-stone-300 border-t border-b border-white/10 py-1.5">
+          <div className="flex flex-wrap items-center justify-center gap-2.5 mt-2.5 text-xs font-mono tabular-nums text-[#ddd0b8] border-t-2 border-b-2 border-[#e8ce9e]/16 py-1.5">
             <span>
-              Roll Numbers: <strong className="text-[#d9b664]">{effectiveRangeLabel}</strong>
+              Roll Numbers: <strong className="text-[#dfb563]">{effectiveRangeLabel}</strong>
             </span>
             {modifier !== 0 && (
               <>
-                <span className="text-stone-600">·</span>
+                <span className="text-[#70624f]">·</span>
                 <span>
                   {modifierLabel || `${attribute.toUpperCase()} Mod`}:{' '}
-                  <strong className="text-stone-100">{modSign}</strong>
+                  <strong className="text-[#f4ead5]">{modSign}</strong>
                 </span>
               </>
             )}
             {hasThreshold && (
               <>
-                <span className="text-stone-600">·</span>
+                <span className="text-[#70624f]">·</span>
                 <span>
-                  {targetLabel}: <strong className="text-amber-300">{dc}</strong>
+                  {targetLabel}: <strong className="text-[#dfb563]">{dc}</strong>
                 </span>
               </>
             )}
           </div>
         </div>
 
-        {/* True 3D-Projected Watertight Icosahedron (D20) SVG Stage */}
+        {/* Crisp Flat-Shaded 3D Pixel Icosahedron (D20) SVG Stage */}
         <div className="w-48 h-48 flex items-center justify-center relative my-1">
-          {!rolling && (
-            <div
-              className="absolute inset-6 rounded-full transition-opacity duration-500 blur-2xl opacity-45 pointer-events-none"
-              style={{
-                background:
-                  resultState === 'success'
-                    ? '#facc15'
-                    : resultState === 'fail'
-                    ? '#ef4444'
-                    : '#d9b664',
-              }}
-            />
-          )}
-
           <svg
             viewBox="0 0 200 200"
-            className="w-48 h-48 overflow-visible drop-shadow-[0_14px_24px_rgba(0,0,0,0.85)]"
+            shapeRendering="crispEdges"
+            className="w-48 h-48 overflow-visible drop-shadow-[6px_6px_0_rgba(8,6,5,0.92)]"
             style={{
               transform: `scale(${dieScale.toFixed(3)})`,
-              transition: rolling ? 'none' : 'transform 0.25s ease-out',
+              transition: rolling ? 'none' : 'transform 0.2s steps(4)',
             }}
           >
             {projectedFaces.map((face) => {
@@ -321,7 +308,7 @@ export const D20Roller: React.FC<D20RollerProps> = ({
               );
               const numberOpacity = isSettledCenter
                 ? 1
-                : Math.max(0.18, Math.min(0.82, (face.normalZ - 0.1) * 0.95));
+                : Math.max(0.22, Math.min(0.82, (face.normalZ - 0.1) * 0.95));
 
               return (
                 <g key={face.faceIndex}>
@@ -329,8 +316,8 @@ export const D20Roller: React.FC<D20RollerProps> = ({
                     points={face.pointsAttr}
                     fill={getFacetFill(face.lighting, isSettledCenter)}
                     stroke={strokeColor}
-                    strokeWidth={isSettledCenter ? 2.4 : 1.35}
-                    strokeLinejoin="round"
+                    strokeWidth={isSettledCenter ? 3 : 1.5}
+                    strokeLinejoin="miter"
                   />
                   {face.normalZ > 0.18 && (
                     <text
@@ -338,17 +325,14 @@ export const D20Roller: React.FC<D20RollerProps> = ({
                       y={face.centroidY + (isSettledCenter ? 1.5 : 1)}
                       textAnchor="middle"
                       dominantBaseline="central"
-                      fill={isSettledCenter ? '#ffffff' : '#e7e5e4'}
+                      fill={isSettledCenter ? '#ffffff' : '#f4ead5'}
                       opacity={numberOpacity}
-                      fontWeight={isSettledCenter ? '800' : '600'}
-                      fontSize={isSettledCenter ? (numVal >= 100 ? '18' : '22') : '10'}
-                      fontFamily="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
+                      fontWeight={isSettledCenter ? '700' : '600'}
+                      fontSize={isSettledCenter ? (numVal >= 100 ? '17' : '21') : '10'}
+                      fontFamily='"Silkscreen", "Pixelify Sans", monospace'
                       style={{
                         userSelect: 'none',
                         pointerEvents: 'none',
-                        textShadow: isSettledCenter
-                          ? '0 2px 6px rgba(0,0,0,0.95)'
-                          : '0 1px 2px rgba(0,0,0,0.85)',
                       }}
                     >
                       {numVal}

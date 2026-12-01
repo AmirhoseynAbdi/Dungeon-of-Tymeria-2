@@ -24,6 +24,14 @@ import {
   getFortitudeMitigation,
   getWeaponAttackAttribute,
 } from './statRules';
+import {
+  formatRemainingTurnsLabel,
+  getAbilityCooldownRemaining,
+  getAbilityCooldownTurns,
+  isAbilityOnCooldown,
+  setAbilityCooldown,
+  tickAbilityCooldowns,
+} from './abilityCooldownService';
 
 export const GUARD_BUFF_SOURCE_ID = 'tactical_guard_stance';
 
@@ -112,6 +120,15 @@ class CombatService {
             const ability = ABILITIES[abId];
             if (ability) {
                 const reqCheck = this.checkRequirement(agent, ability);
+                const cooldownTurns = getAbilityCooldownTurns(ability);
+                const cooldownRemaining = getAbilityCooldownRemaining(agent, ability.id);
+                const onCooldown = cooldownRemaining > 0;
+                const disabled = !reqCheck.allowed || onCooldown;
+                const disabledReason = !reqCheck.allowed
+                    ? reqCheck.reason
+                    : onCooldown
+                        ? formatRemainingTurnsLabel(cooldownRemaining)
+                        : undefined;
                 
                 actions.push({
                     id: ability.id,
@@ -123,8 +140,10 @@ class CombatService {
                     costs: { ...ability.costs, concentration: 1 },
                     effects: ability.effects,
                     status: ability.status,
-                    disabled: !reqCheck.allowed,
-                    disabledReason: reqCheck.reason
+                    disabled,
+                    disabledReason,
+                    cooldownTurns,
+                    cooldownRemaining
                 });
             }
         });
@@ -841,6 +860,12 @@ class CombatService {
           ...updatedAllies 
       };
 
+      if (isPlayerTurn && action.type === 'ability' && isAbilityOnCooldown(updatedActor, action.id)) {
+          const remaining = getAbilityCooldownRemaining(updatedActor, action.id);
+          logs.push(`${action.name} is on cooldown (${formatRemainingTurnsLabel(remaining)}).`);
+          return { updatedPlayer: updatedActor, updatedOpponents, updatedAllies, logs, vfx: null, combatStatus: 'CONTINUE', floatingTexts: {}, triggerShake: false };
+      }
+
       if (!this.canAfford(updatedActor, action.costs)) {
           if (isPlayerTurn) logs.push("Not enough resources!");
           return { updatedPlayer: isPlayerTurn ? updatedActor : undefined, updatedOpponents, updatedAllies, logs, vfx: null, combatStatus: 'CONTINUE', floatingTexts: {}, triggerShake: false };
@@ -850,6 +875,9 @@ class CombatService {
       if (isStunned) {
           logs.push(`${actor.name} is stunned! Turn skipped.`);
           updatedActor.stats.concentration = 0; 
+          if (isPlayerTurn) {
+              updatedActor = tickAbilityCooldowns(updatedActor);
+          }
           floatingTexts[actor.id] = [{ id: Math.random().toString(), text: 'STUNNED', color: 'text-yellow-400' }];
           return { updatedPlayer: isPlayerTurn ? updatedActor : undefined, updatedOpponents, updatedAllies, logs, vfx: null, combatStatus: 'CONTINUE', floatingTexts, triggerShake: false };
       }
@@ -988,6 +1016,17 @@ class CombatService {
               // @ts-ignore
               updatedActor.stats[k] = Math.max(0, (updatedActor.stats[k] || 0) - v);
           });
+      }
+      if (isPlayerTurn && action.type !== 'item') {
+          // Advance existing cooldowns as this turn finishes, then apply the newly used ability's cooldown
+          updatedActor = tickAbilityCooldowns(updatedActor);
+          if (action.type === 'ability') {
+              const abilityDef = ABILITIES[action.id];
+              const cooldownTurns = getAbilityCooldownTurns(abilityDef);
+              if (cooldownTurns > 0) {
+                  updatedActor = setAbilityCooldown(updatedActor, action.id, cooldownTurns);
+              }
+          }
       }
       let status: 'CONTINUE' | 'VICTORY' | 'DEFEAT' | 'CITY_FALLEN' = 'CONTINUE';
       const areOpponentsDefeated = Object.values(updatedOpponents).every(a => a.stats.hp <= 0);

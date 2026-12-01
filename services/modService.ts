@@ -2,12 +2,15 @@ import {
   Ability,
   ActionDefinition,
   Agent,
+  CustomAudioAsset,
   CustomBackgroundAsset,
   EventDefinition,
   FactionDefinition,
   ItemDefinition,
+  NarrativeScene,
   QuestDefinition,
   Spell,
+  StoryPackManifest,
   StoryTreeNode,
   WorldNode
 } from '../types';
@@ -22,8 +25,23 @@ import { ABILITIES } from '../static/abilityData';
 import { INITIAL_QUESTS } from '../static/questData';
 import { STORY_TREE_NODES } from '../static/storyTreeData';
 import { INITIAL_FACTIONS } from '../static/factionData';
+import { INITIAL_NARRATIVES } from '../static/narrativeData';
 import { assetService } from './assetService';
+import { audioService } from './audioService';
 import { pruneDeletedCustomBackgroundFromNodes } from './backgroundService';
+import { mergeNarrativeScenes } from './narrativeService';
+import {
+  CharacterCreatorConfig,
+  DEFAULT_CREATOR_CONFIG,
+  HERO_CLASSES,
+  HERO_ORIGINS,
+  HeroClassPreset,
+  HeroOriginPreset,
+  mergeHeroClasses,
+  mergeHeroOrigins,
+  normalizeCreatorConfig,
+  syncHeroCreatorRegistry,
+} from './characterCreatorService';
 
 export const MOD_STORAGE_KEY = 'dungeon_mods';
 
@@ -39,6 +57,9 @@ export interface DeletedIdsRegistry {
   quests?: string[];
   storyNodes?: string[];
   factions?: string[];
+  narratives?: string[];
+  heroClasses?: string[];
+  heroOrigins?: string[];
 }
 
 export interface ModStorageData {
@@ -54,8 +75,14 @@ export interface ModStorageData {
   quests?: QuestDefinition[];
   storyNodes?: StoryTreeNode[];
   factions?: FactionDefinition[];
+  narratives?: NarrativeScene[];
+  heroClasses?: HeroClassPreset[];
+  heroOrigins?: HeroOriginPreset[];
+  characterCreatorConfig?: CharacterCreatorConfig;
   customBackgrounds?: CustomBackgroundAsset[];
+  customAudioAssets?: CustomAudioAsset[];
   customMapImage?: string;
+  activeStoryPack?: StoryPackManifest | null;
   deletedIds?: DeletedIdsRegistry;
 }
 
@@ -88,6 +115,9 @@ const BASE_SPAWN_TABLE: Record<string, string[]> = clone(MOB_SPAWN_TABLE);
 const BASE_QUESTS: QuestDefinition[] = clone(INITIAL_QUESTS);
 const BASE_STORY_NODES: StoryTreeNode[] = clone(STORY_TREE_NODES);
 const BASE_FACTIONS: FactionDefinition[] = clone(INITIAL_FACTIONS);
+const BASE_NARRATIVES: NarrativeScene[] = clone(INITIAL_NARRATIVES);
+const BASE_HERO_CLASSES: HeroClassPreset[] = clone(HERO_CLASSES);
+const BASE_HERO_ORIGINS: HeroOriginPreset[] = clone(HERO_ORIGINS);
 
 /**
  * Pure helper to merge a base record with custom additions/overrides and a deleted ID list.
@@ -236,6 +266,25 @@ export function mergeFactionDefinitions(
 }
 
 class ModService {
+  private modsSavedListeners = new Set<(mods: ModStorageData) => void>();
+
+  public subscribeModsSaved(listener: (mods: ModStorageData) => void): () => void {
+    this.modsSavedListeners.add(listener);
+    return () => {
+      this.modsSavedListeners.delete(listener);
+    };
+  }
+
+  private notifyModsSaved(mods: ModStorageData): void {
+    this.modsSavedListeners.forEach((listener) => {
+      try {
+        listener(mods);
+      } catch (err) {
+        console.error('modsSaved listener failed:', err);
+      }
+    });
+  }
+
   public loadMods(): ModStorageData {
     try {
       if (typeof localStorage === 'undefined') return {};
@@ -248,21 +297,31 @@ class ModService {
     }
   }
 
-  public saveMods(mods: ModStorageData): void {
+  public saveMods(mods: ModStorageData, options?: { silent?: boolean }): void {
     try {
       if (typeof localStorage === 'undefined') return;
       localStorage.setItem(MOD_STORAGE_KEY, JSON.stringify(mods));
       this.syncRuntimeRegistries(mods);
+      if (!options?.silent) {
+        this.notifyModsSaved(mods);
+      }
     } catch (e) {
       console.error('Failed to save dungeon_mods:', e);
     }
   }
 
-  public resetAllMods(): void {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.removeItem(MOD_STORAGE_KEY);
+  public resetAllMods(options?: { silent?: boolean }): void {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(MOD_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore restricted storage environments
     }
     this.syncRuntimeRegistries({});
+    if (!options?.silent) {
+      this.notifyModsSaved({});
+    }
   }
 
   public getMergedItems(mods: ModStorageData = this.loadMods()): Record<string, ItemDefinition> {
@@ -299,6 +358,58 @@ class ModService {
 
   public getMergedFactions(mods: ModStorageData = this.loadMods()): FactionDefinition[] {
     return mergeFactionDefinitions(BASE_FACTIONS, mods.factions, mods.deletedIds?.factions);
+  }
+
+  public getMergedNarratives(mods: ModStorageData = this.loadMods()): NarrativeScene[] {
+    return mergeNarrativeScenes(BASE_NARRATIVES, mods.narratives, mods.deletedIds?.narratives);
+  }
+
+  public getMergedHeroClasses(mods: ModStorageData = this.loadMods()): HeroClassPreset[] {
+    return mergeHeroClasses(BASE_HERO_CLASSES, mods.heroClasses, mods.deletedIds?.heroClasses);
+  }
+
+  public getMergedHeroOrigins(mods: ModStorageData = this.loadMods()): HeroOriginPreset[] {
+    return mergeHeroOrigins(BASE_HERO_ORIGINS, mods.heroOrigins, mods.deletedIds?.heroOrigins);
+  }
+
+  public getCharacterCreatorConfig(mods: ModStorageData = this.loadMods()): CharacterCreatorConfig {
+    return normalizeCreatorConfig(mods.characterCreatorConfig || DEFAULT_CREATOR_CONFIG);
+  }
+
+  public getActiveStoryPack(mods: ModStorageData = this.loadMods()): StoryPackManifest | null {
+    return mods.activeStoryPack ? clone(mods.activeStoryPack) : null;
+  }
+
+  public setActiveStoryPack(manifest: StoryPackManifest | null): void {
+    const mods = this.loadMods();
+    mods.activeStoryPack = manifest ? clone(manifest) : null;
+    this.saveMods(mods);
+  }
+
+  public getCompleteDesignedData(mods: ModStorageData = this.loadMods()): ModStorageData {
+    const mergedAgents = Object.values(this.getMergedAgents(mods)).filter(a => a.id !== 'player');
+    return {
+      worldNodes: this.getMergedWorldNodes(mods),
+      agents: mergedAgents,
+      mobs: this.getMergedMobs(mods),
+      spawnTable: this.getMergedSpawnTable(mods),
+      quests: this.getMergedQuests(mods),
+      storyNodes: this.getMergedStoryNodes(mods),
+      factions: this.getMergedFactions(mods),
+      narratives: this.getMergedNarratives(mods),
+      events: this.getMergedEvents(mods),
+      actionTemplates: this.getMergedActions(mods),
+      items: Object.values(this.getMergedItems(mods)),
+      spells: Object.values(this.getMergedSpells(mods)),
+      abilities: Object.values(this.getMergedAbilities(mods)),
+      heroClasses: this.getMergedHeroClasses(mods),
+      heroOrigins: this.getMergedHeroOrigins(mods),
+      characterCreatorConfig: this.getCharacterCreatorConfig(mods),
+      customBackgrounds: this.getCustomBackgrounds(mods),
+      customAudioAssets: this.getCustomAudioAssets(mods),
+      ...(mods.customMapImage ? { customMapImage: mods.customMapImage } : {}),
+      ...(mods.deletedIds ? { deletedIds: clone(mods.deletedIds) } : {}),
+    };
   }
 
   public getMergedMobs(mods: ModStorageData = this.loadMods()): Record<string, Agent> {
@@ -652,6 +763,29 @@ class ModService {
     return clone(nextList);
   }
 
+  public getCustomAudioAssets(mods: ModStorageData = this.loadMods()): CustomAudioAsset[] {
+    return Array.isArray(mods.customAudioAssets) ? clone(mods.customAudioAssets) : [];
+  }
+
+  public upsertCustomAudioAsset(asset: CustomAudioAsset): CustomAudioAsset[] {
+    const mods = this.loadMods();
+    const list = mods.customAudioAssets ? [...mods.customAudioAssets] : [];
+    const idx = list.findIndex(a => a.id === asset.id);
+    if (idx >= 0) list[idx] = clone(asset);
+    else list.unshift(clone(asset));
+    mods.customAudioAssets = list;
+    this.saveMods(mods);
+    return clone(list);
+  }
+
+  public deleteCustomAudioAsset(assetId: string): CustomAudioAsset[] {
+    const mods = this.loadMods();
+    const nextList = (mods.customAudioAssets || []).filter(a => a.id !== assetId);
+    mods.customAudioAssets = nextList;
+    this.saveMods(mods);
+    return clone(nextList);
+  }
+
   public saveAllWorldNodes(nodes: Record<string, WorldNode>, deletedNodeIds?: string[], customMapImage?: string): void {
     const mods = this.loadMods();
     mods.worldNodes = clone(nodes);
@@ -715,6 +849,13 @@ class ModService {
 
     assetService.setCustomBackgrounds(mods.customBackgrounds || []);
     assetService.setCustomMapImage(mods.customMapImage || null);
+    audioService.setCustomAudioAssets(mods.customAudioAssets || []);
+
+    syncHeroCreatorRegistry(
+      this.getMergedHeroClasses(mods),
+      this.getMergedHeroOrigins(mods),
+      this.getCharacterCreatorConfig(mods)
+    );
   }
 
   // --- STORY TREE & FACTION CRUD ---
@@ -780,6 +921,110 @@ class ModService {
     this.saveMods(mods);
   }
 
+  public upsertNarrative(scene: NarrativeScene): void {
+    const mods = this.loadMods();
+    const list = mods.narratives ? [...mods.narratives] : [];
+    const idx = list.findIndex(n => n.id === scene.id);
+    if (idx >= 0) list[idx] = clone(scene);
+    else list.push(clone(scene));
+    mods.narratives = list;
+
+    if (mods.deletedIds?.narratives) {
+      mods.deletedIds.narratives = mods.deletedIds.narratives.filter(id => id !== scene.id);
+    }
+    this.saveMods(mods);
+  }
+
+  public deleteNarrative(narrativeId: string): void {
+    const mods = this.loadMods();
+    const remaining = this.getMergedNarratives(mods).filter(n => n.id !== narrativeId);
+    mods.narratives = remaining;
+    if (!mods.deletedIds) mods.deletedIds = {};
+    const del = new Set(mods.deletedIds.narratives || []);
+    del.add(narrativeId);
+    mods.deletedIds.narratives = Array.from(del);
+    this.saveMods(mods);
+  }
+
+  // --- HERO CLASSES, ORIGINS & CHARACTER CREATOR RULES CRUD ---
+
+  public upsertHeroClass(heroClass: HeroClassPreset): void {
+    const mods = this.loadMods();
+    const list = mods.heroClasses ? [...mods.heroClasses] : [];
+    const idx = list.findIndex(c => c.id === heroClass.id);
+    if (idx >= 0) list[idx] = clone(heroClass);
+    else list.push(clone(heroClass));
+    mods.heroClasses = list;
+
+    if (mods.deletedIds?.heroClasses) {
+      mods.deletedIds.heroClasses = mods.deletedIds.heroClasses.filter(id => id !== heroClass.id);
+    }
+    this.saveMods(mods);
+  }
+
+  public deleteHeroClass(classId: string): boolean {
+    const mods = this.loadMods();
+    const current = this.getMergedHeroClasses(mods);
+    if (current.length <= 1) return false;
+    mods.heroClasses = (mods.heroClasses || []).filter(c => c.id !== classId);
+    if (!mods.deletedIds) mods.deletedIds = {};
+    const del = new Set(mods.deletedIds.heroClasses || []);
+    del.add(classId);
+    mods.deletedIds.heroClasses = Array.from(del);
+    this.saveMods(mods);
+    return true;
+  }
+
+  public upsertHeroOrigin(origin: HeroOriginPreset): void {
+    const mods = this.loadMods();
+    const list = mods.heroOrigins ? [...mods.heroOrigins] : [];
+    const idx = list.findIndex(o => o.id === origin.id);
+    if (idx >= 0) list[idx] = clone(origin);
+    else list.push(clone(origin));
+    mods.heroOrigins = list;
+
+    if (mods.deletedIds?.heroOrigins) {
+      mods.deletedIds.heroOrigins = mods.deletedIds.heroOrigins.filter(id => id !== origin.id);
+    }
+    this.saveMods(mods);
+  }
+
+  public deleteHeroOrigin(originId: string): boolean {
+    const mods = this.loadMods();
+    const current = this.getMergedHeroOrigins(mods);
+    if (current.length <= 1) return false;
+    mods.heroOrigins = (mods.heroOrigins || []).filter(o => o.id !== originId);
+    if (!mods.deletedIds) mods.deletedIds = {};
+    const del = new Set(mods.deletedIds.heroOrigins || []);
+    del.add(originId);
+    mods.deletedIds.heroOrigins = Array.from(del);
+    this.saveMods(mods);
+    return true;
+  }
+
+  public saveCharacterCreatorConfig(config: Partial<CharacterCreatorConfig>): CharacterCreatorConfig {
+    const mods = this.loadMods();
+    const normalized = normalizeCreatorConfig({
+      ...this.getCharacterCreatorConfig(mods),
+      ...config,
+    });
+    mods.characterCreatorConfig = normalized;
+    this.saveMods(mods);
+    return normalized;
+  }
+
+  public resetHeroCreatorDefaults(): void {
+    const mods = this.loadMods();
+    delete mods.heroClasses;
+    delete mods.heroOrigins;
+    delete mods.characterCreatorConfig;
+    if (mods.deletedIds) {
+      delete mods.deletedIds.heroClasses;
+      delete mods.deletedIds.heroOrigins;
+    }
+    this.saveMods(mods);
+  }
+
   // --- PORTABLE JSON MOD PACK EXPORT / IMPORT ---
 
   public exportModPack(packName = 'Dungeon Agent Realm Pack'): ModPackEnvelope {
@@ -809,7 +1054,10 @@ class ModService {
         'factions' in parsed ||
         'quests' in parsed ||
         'items' in parsed ||
-        'events' in parsed
+        'events' in parsed ||
+        'heroClasses' in parsed ||
+        'heroOrigins' in parsed ||
+        'characterCreatorConfig' in parsed
       ) {
         incomingMods = parsed as ModStorageData;
       }
@@ -824,6 +1072,8 @@ class ModService {
       this.saveMods(clone(incomingMods));
 
       const counts: string[] = [];
+      if (incomingMods.heroClasses?.length) counts.push(`${incomingMods.heroClasses.length} Classes`);
+      if (incomingMods.heroOrigins?.length) counts.push(`${incomingMods.heroOrigins.length} Origins`);
       if (incomingMods.storyNodes?.length) counts.push(`${incomingMods.storyNodes.length} Story Nodes`);
       if (incomingMods.factions?.length) counts.push(`${incomingMods.factions.length} Factions`);
       if (incomingMods.quests?.length) counts.push(`${incomingMods.quests.length} Quests`);

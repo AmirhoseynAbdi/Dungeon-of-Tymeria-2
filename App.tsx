@@ -1,19 +1,4 @@
-import React, { useEffect, useState } from 'react';
-import { MapModal } from './components/MapModal';
-import { CharacterHubModal } from './components/CharacterHubModal';
-import { TradeModal } from './components/TradeModal';
-import { LevelUpModal } from './components/LevelUpModal';
-import { EventModal } from './components/EventModal';
-import { SettingsModal } from './components/SettingsModal';
-import { CombatModal } from './components/CombatModal';
-import { AlchemyModal } from './components/AlchemyModal';
-import { GameOverModal } from './components/GameOverModal';
-import { QuestTheaterModal } from './components/QuestTheaterModal';
-import { QuestJournalModal } from './components/QuestJournalModal';
-import { IntroSequenceModal } from './components/IntroSequenceModal';
-import { TutorialsModal } from './components/TutorialsModal';
-import { VFXLayer } from './components/VFXLayer';
-import { GameLogViewer } from './components/GameLogViewer';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import {
   CharacterHubTab,
   JournalHubTab,
@@ -22,32 +7,57 @@ import {
   resolveCharacterHubTab,
   resolveJournalHubTab,
 } from './services/hubNavigationService';
-import { D20Roller } from './components/D20Roller';
 import { MainMenu } from './components/MainMenu';
+import { StoryPackLibrary } from './components/StoryPackLibrary';
 import { AuthScreen } from './components/AuthScreen';
-import { CharacterCreator } from './components/CharacterCreator';
-import { LocationExplorer } from './components/LocationExplorer';
-import { EditorDashboard } from './components/editor/EditorDashboard';
-import { EntityManager } from './components/editor/EntityManager';
-import { StoryTreeEditor } from './components/editor/StoryTreeEditor';
-import { FactionEditor } from './components/editor/FactionEditor';
-import { AgentEditor } from './components/editor/AgentEditor';
-import { ItemEditor } from './components/editor/ItemEditor';
-import { SpellEditor } from './components/editor/SpellEditor';
-import { AbilityEditor } from './components/editor/AbilityEditor';
-import { WorldEditor } from './components/editor/WorldEditor';
-import { SpawnEditor } from './components/editor/SpawnEditor';
-import { ActionEditor } from './components/editor/ActionEditor';
-import { EventEditor } from './components/editor/EventEditor';
-import { QuestEditor } from './components/editor/QuestEditor';
-import { BestiaryEditor } from './components/editor/BestiaryEditor';
 import { useGame } from './context/GameContext';
 import { useAuth } from './context/AuthContext';
 import { SAVE_PROFILE_LABELS, SaveProfileId } from './services/storageService';
+import { applyFontPresetToDocument } from './services/fontService';
+import { ambientAudioManager } from './services/AmbientAudioManager';
+import { audioService } from './services/audioService';
+import { retroMenuMusicEngine } from './services/retroMenuMusicEngine';
 import { ActiveQuestProgress } from './types';
 import { X } from 'lucide-react';
 
-type ViewState = 'MENU' | 'CHARACTER_CREATOR' | 'GAME' | 'EDITOR';
+const MapModal = lazy(() => import('./components/MapModal').then((m) => ({ default: m.MapModal })));
+const CharacterHubModal = lazy(() => import('./components/CharacterHubModal').then((m) => ({ default: m.CharacterHubModal })));
+const TradeModal = lazy(() => import('./components/TradeModal').then((m) => ({ default: m.TradeModal })));
+const LevelUpModal = lazy(() => import('./components/LevelUpModal').then((m) => ({ default: m.LevelUpModal })));
+const EventModal = lazy(() => import('./components/EventModal').then((m) => ({ default: m.EventModal })));
+const SettingsModal = lazy(() => import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal })));
+const CombatModal = lazy(() => import('./components/CombatModal').then((m) => ({ default: m.CombatModal })));
+const AlchemyModal = lazy(() => import('./components/AlchemyModal').then((m) => ({ default: m.AlchemyModal })));
+const GameOverModal = lazy(() => import('./components/GameOverModal').then((m) => ({ default: m.GameOverModal })));
+const QuestTheaterModal = lazy(() => import('./components/QuestTheaterModal').then((m) => ({ default: m.QuestTheaterModal })));
+const QuestJournalModal = lazy(() => import('./components/QuestJournalModal').then((m) => ({ default: m.QuestJournalModal })));
+const NarrativeModal = lazy(() => import('./components/NarrativeModal').then((m) => ({ default: m.NarrativeModal })));
+const StoryPackModal = lazy(() => import('./components/StoryPackModal').then((m) => ({ default: m.StoryPackModal })));
+const IntroSequenceModal = lazy(() => import('./components/IntroSequenceModal').then((m) => ({ default: m.IntroSequenceModal })));
+const TutorialsModal = lazy(() => import('./components/TutorialsModal').then((m) => ({ default: m.TutorialsModal })));
+const VFXLayer = lazy(() => import('./components/VFXLayer').then((m) => ({ default: m.VFXLayer })));
+const GameLogViewer = lazy(() => import('./components/GameLogViewer').then((m) => ({ default: m.GameLogViewer })));
+const D20Roller = lazy(() => import('./components/D20Roller').then((m) => ({ default: m.D20Roller })));
+const CharacterCreator = lazy(() => import('./components/CharacterCreator').then((m) => ({ default: m.CharacterCreator })));
+const LocationExplorer = lazy(() => import('./components/LocationExplorer').then((m) => ({ default: m.LocationExplorer })));
+const EditorDashboard = lazy(() => import('./components/editor/EditorDashboard').then((m) => ({ default: m.EditorDashboard })));
+const EntityManager = lazy(() => import('./components/editor/EntityManager').then((m) => ({ default: m.EntityManager })));
+const StoryTreeEditor = lazy(() => import('./components/editor/StoryTreeEditor').then((m) => ({ default: m.StoryTreeEditor })));
+const FactionEditor = lazy(() => import('./components/editor/FactionEditor').then((m) => ({ default: m.FactionEditor })));
+const AgentEditor = lazy(() => import('./components/editor/AgentEditor').then((m) => ({ default: m.AgentEditor })));
+const ItemEditor = lazy(() => import('./components/editor/ItemEditor').then((m) => ({ default: m.ItemEditor })));
+const SpellEditor = lazy(() => import('./components/editor/SpellEditor').then((m) => ({ default: m.SpellEditor })));
+const AbilityEditor = lazy(() => import('./components/editor/AbilityEditor').then((m) => ({ default: m.AbilityEditor })));
+const WorldEditor = lazy(() => import('./components/editor/WorldEditor').then((m) => ({ default: m.WorldEditor })));
+const SpawnEditor = lazy(() => import('./components/editor/SpawnEditor').then((m) => ({ default: m.SpawnEditor })));
+const ActionEditor = lazy(() => import('./components/editor/ActionEditor').then((m) => ({ default: m.ActionEditor })));
+const EventEditor = lazy(() => import('./components/editor/EventEditor').then((m) => ({ default: m.EventEditor })));
+const QuestEditor = lazy(() => import('./components/editor/QuestEditor').then((m) => ({ default: m.QuestEditor })));
+const BestiaryEditor = lazy(() => import('./components/editor/BestiaryEditor').then((m) => ({ default: m.BestiaryEditor })));
+const NarrativeEditor = lazy(() => import('./components/editor/NarrativeEditor').then((m) => ({ default: m.NarrativeEditor })));
+const HeroCreatorEditor = lazy(() => import('./components/editor/HeroCreatorEditor').then((m) => ({ default: m.HeroCreatorEditor })));
+
+type ViewState = 'LIBRARY' | 'MENU' | 'CHARACTER_CREATOR' | 'GAME' | 'EDITOR';
 type EditorState =
   | 'DASHBOARD'
   | 'ENTITY_MANAGER'
@@ -62,7 +72,9 @@ type EditorState =
   | 'SPAWN_EDITOR'
   | 'ACTION_EDITOR'
   | 'EVENT_EDITOR'
-  | 'QUEST_EDITOR';
+  | 'QUEST_EDITOR'
+  | 'NARRATIVE_EDITOR'
+  | 'CLASS_EDITOR';
 
 const App: React.FC = () => {
   const { state, actions } = useGame();
@@ -72,7 +84,7 @@ const App: React.FC = () => {
       const params = new URLSearchParams(window.location.search);
       if (params.get('autostart') === '1') return 'GAME';
     }
-    return 'MENU';
+    return 'LIBRARY';
   });
   const [pendingNewProfileId, setPendingNewProfileId] = useState<SaveProfileId>('slot_1');
   const [showAuthOverlay, setShowAuthOverlay] = useState(false);
@@ -81,6 +93,16 @@ const App: React.FC = () => {
   const [showLog, setShowLog] = useState(false);
   const [characterHubTab, setCharacterHubTab] = useState<CharacterHubTab>('stats');
   const [journalHubTab, setJournalHubTab] = useState<JournalHubTab>('objectives');
+  const [isStoryPackOpen, setIsStoryPackOpen] = useState(false);
+  const [storyPackInitialTab, setStoryPackInitialTab] = useState<'export' | 'import'>('export');
+  const [storyPackVersionTick, setStoryPackVersionTick] = useState(0);
+
+  const openStoryPacks = (initialTab: 'export' | 'import' = 'export') => {
+    setStoryPackInitialTab(initialTab);
+    setIsStoryPackOpen(true);
+  };
+
+  const activeStoryPack = state.activeStoryPack;
 
   const {
     agents,
@@ -92,6 +114,9 @@ const App: React.FC = () => {
     factions,
     factionStandings,
     realmChronicle,
+    narratives,
+    seenNarrativeIds,
+    activeNarrative,
     focusedMapLocationId,
     logs,
     isLoading,
@@ -124,16 +149,25 @@ const App: React.FC = () => {
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    if (view === 'MENU') {
+    if (view === 'LIBRARY') {
+      document.body.dataset.state = 'library';
+      document.title = 'Story Packs Library — Dungeon Agent';
+    } else if (view === 'MENU') {
       document.body.dataset.state = 'title';
+      document.title = `${activeStoryPack?.name || 'Chronicles of Tymeria'} — Dungeon Agent`;
+    } else if (view === 'EDITOR') {
+      document.body.dataset.state = 'editor';
+      document.title = `Dungeon Agent Studio — ${activeStoryPack?.name || 'Chronicles of Tymeria'}`;
     } else if (playerAgent && playerAgent.stats.hp <= 0) {
       document.body.dataset.state = 'gameover';
+      document.title = `${activeStoryPack?.name || 'Chronicles of Tymeria'} — Dungeon Agent`;
     } else if (view === 'GAME') {
       document.body.dataset.state = 'playing';
+      document.title = `${activeStoryPack?.name || 'Chronicles of Tymeria'} — Dungeon Agent`;
     } else {
       document.body.dataset.state = view.toLowerCase();
     }
-  }, [view, playerAgent]);
+  }, [view, playerAgent, activeStoryPack?.name]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -142,6 +176,78 @@ const App: React.FC = () => {
     else if (gameSettings.fontSize === 'huge') baseSize = 16;
     root.style.fontSize = `${baseSize}px`;
   }, [gameSettings.fontSize]);
+
+  useEffect(() => {
+    applyFontPresetToDocument(gameSettings.fontFamily);
+  }, [gameSettings.fontFamily]);
+
+  const isMenuAudioActive = view !== 'GAME' || showAuthOverlay || (!account && !isGuest);
+
+  useEffect(() => {
+    retroMenuMusicEngine.syncSettings({
+      isMuted: gameSettings.isMuted,
+      isAmbientMuted: gameSettings.isAmbientMuted,
+      ambientEnvironmentsEnabled: gameSettings.ambientEnvironmentsEnabled ?? true,
+      masterVolume: gameSettings.masterVolume ?? 85,
+      ambientVolume: gameSettings.ambientVolume ?? 70,
+    });
+  }, [
+    gameSettings.isMuted,
+    gameSettings.isAmbientMuted,
+    gameSettings.ambientEnvironmentsEnabled,
+    gameSettings.masterVolume,
+    gameSettings.ambientVolume,
+  ]);
+
+  useEffect(() => {
+    if (isMenuAudioActive) {
+      ambientAudioManager.setSuppressed(true);
+      audioService.setAmbientSuppressed(true);
+      retroMenuMusicEngine.enterMenu();
+    } else {
+      retroMenuMusicEngine.leaveMenu();
+      ambientAudioManager.setSuppressed(false);
+      audioService.setAmbientSuppressed(false);
+      void audioService.unlockAudio();
+    }
+  }, [isMenuAudioActive]);
+
+  useEffect(() => {
+    void audioService.preloadManifest();
+    return () => {
+      retroMenuMusicEngine.stop();
+      ambientAudioManager.setSuppressed(false);
+      audioService.setAmbientSuppressed(false);
+    };
+  }, []);
+
+  // Defensive self-healing: never allow an invisible orphaned modal flag to lock keyboard/card input
+  useEffect(() => {
+    if (isTradeOpen && (!activeTradePartnerId || !agents[activeTradePartnerId])) {
+      actions.setUiState((prev) => ({ ...prev, isTradeOpen: false }));
+      actions.setActiveTradePartnerId(null);
+    }
+  }, [isTradeOpen, activeTradePartnerId, agents, actions]);
+
+  useEffect(() => {
+    const hasValidCombat =
+      combatState.isActive &&
+      combatState.opponentIds.length > 0 &&
+      Boolean(agents[combatState.opponentIds[0]]);
+    if (isCombatOpen && !hasValidCombat) {
+      actions.setUiState((prev) => ({ ...prev, isCombatOpen: false }));
+    }
+  }, [isCombatOpen, combatState.isActive, combatState.opponentIds, agents, actions]);
+
+  useEffect(() => {
+    if (questState.activeTheaterQuestId) {
+      const hasQuest = quests.some((q) => q.id === questState.activeTheaterQuestId);
+      const hasProgress = Boolean(questState.activeQuests[questState.activeTheaterQuestId]);
+      if (!hasQuest || !hasProgress) {
+        actions.closeQuestTheater();
+      }
+    }
+  }, [questState.activeTheaterQuestId, questState.activeQuests, quests, actions]);
 
   const openCategoryEditor = (cat: string, targetId: string | null = null) => {
     setEditorTargetId(targetId);
@@ -158,6 +264,8 @@ const App: React.FC = () => {
     else if (cat === 'mobs') setEditorState('SPAWN_EDITOR');
     else if (cat === 'actions') setEditorState('ACTION_EDITOR');
     else if (cat === 'events') setEditorState('EVENT_EDITOR');
+    else if (cat === 'narratives') setEditorState('NARRATIVE_EDITOR');
+    else if (cat === 'classes') setEditorState('CLASS_EDITOR');
   };
 
   const renderContent = () => {
@@ -177,6 +285,65 @@ const App: React.FC = () => {
         <AuthScreen
           onComplete={() => setShowAuthOverlay(false)}
           onCancel={showAuthOverlay ? () => setShowAuthOverlay(false) : undefined}
+        />
+      );
+    }
+
+    const isMenuMusicMuted =
+      Boolean(gameSettings.isMuted) ||
+      Boolean(gameSettings.isAmbientMuted) ||
+      !(gameSettings.ambientEnvironmentsEnabled ?? true);
+
+    const handleToggleMenuMusic = () => {
+      if (isMenuMusicMuted) {
+        actions.setGameSettings((prev) => ({
+          ...prev,
+          isMuted: false,
+          isAmbientMuted: false,
+          ambientEnvironmentsEnabled: true,
+        }));
+        retroMenuMusicEngine.syncSettings({
+          isMuted: false,
+          isAmbientMuted: false,
+          ambientEnvironmentsEnabled: true,
+          masterVolume: gameSettings.masterVolume ?? 85,
+          ambientVolume: gameSettings.ambientVolume ?? 70,
+        });
+        retroMenuMusicEngine.unlockFromUserGesture();
+      } else {
+        actions.setGameSettings((prev) => ({
+          ...prev,
+          isAmbientMuted: true,
+        }));
+        retroMenuMusicEngine.syncSettings({
+          isAmbientMuted: true,
+        });
+      }
+    };
+
+    if (view === 'LIBRARY') {
+      return (
+        <StoryPackLibrary
+          activePackId={activeStoryPack.id}
+          packVersion={state.packVersion + storyPackVersionTick}
+          isMusicMuted={isMenuMusicMuted}
+          onToggleMenuMusic={handleToggleMenuMusic}
+          onOpenAuth={() => setShowAuthOverlay(true)}
+          onOpenPackMenu={async (packId) => {
+            await actions.switchStoryPack(packId);
+            setStoryPackVersionTick((t) => t + 1);
+            setView('MENU');
+          }}
+          onEditPackStudio={async (packId) => {
+            await actions.switchStoryPack(packId);
+            setStoryPackVersionTick((t) => t + 1);
+            setEditorState('DASHBOARD');
+            setView('EDITOR');
+          }}
+          onLibraryMutated={() => {
+            actions.syncActiveStoryPackState();
+            setStoryPackVersionTick((t) => t + 1);
+          }}
         />
       );
     }
@@ -295,11 +462,37 @@ const App: React.FC = () => {
         );
       }
 
+      if (editorState === 'NARRATIVE_EDITOR') {
+        return (
+          <NarrativeEditor
+            initialSelectedId={editorTargetId}
+            onBack={() => setEditorState('DASHBOARD')}
+          />
+        );
+      }
+
+      if (editorState === 'CLASS_EDITOR') {
+        return (
+          <HeroCreatorEditor
+            initialSelectedId={editorTargetId}
+            onBack={() => setEditorState('DASHBOARD')}
+          />
+        );
+      }
+
       return (
         <EditorDashboard
+          packRefreshKey={storyPackVersionTick + state.packVersion}
           onSelectCategory={(cat) => openCategoryEditor(cat, null)}
+          onOpenStoryPacks={(tab) => openStoryPacks(tab || 'export')}
+          onBackToLibrary={() => {
+            actions.reloadMods();
+            setStoryPackVersionTick((t) => t + 1);
+            setView('LIBRARY');
+          }}
           onExit={() => {
             actions.reloadMods();
+            setStoryPackVersionTick((t) => t + 1);
             setView('MENU');
           }}
         />
@@ -310,7 +503,12 @@ const App: React.FC = () => {
       return (
         <MainMenu
           activeProfileId={state.activeProfileId}
-          isModalOpen={isSettingsOpen || isTutorialsOpen}
+          activeStoryPack={activeStoryPack}
+          packVersion={state.packVersion + storyPackVersionTick}
+          isModalOpen={isSettingsOpen || isTutorialsOpen || isStoryPackOpen}
+          isMusicMuted={isMenuMusicMuted}
+          onToggleMenuMusic={handleToggleMenuMusic}
+          onBackToLibrary={() => setView('LIBRARY')}
           onStartNewProfile={(profileId) => {
             setPendingNewProfileId(profileId);
             setView('CHARACTER_CREATOR');
@@ -331,6 +529,7 @@ const App: React.FC = () => {
             setEditorState('DASHBOARD');
             setView('EDITOR');
           }}
+          onStoryPacks={() => openStoryPacks('export')}
           onTutorials={() => {
             actions.setUiState((prev) => ({ ...prev, isTutorialsOpen: true }));
           }}
@@ -444,8 +643,8 @@ const App: React.FC = () => {
                 isIntroOpen ||
                 Boolean(diceRollRequest) ||
                 Boolean(activeEvent) ||
-                Boolean(questState.activeTheaterQuestId) ||
-                Boolean(state.activeEncounterOutcome)
+                Boolean(activeNarrative) ||
+                Boolean(questState.activeTheaterQuestId)
               }
               onAcceptQuest={actions.acceptQuest}
               onRefuseQuest={actions.refuseQuest}
@@ -524,60 +723,81 @@ const App: React.FC = () => {
           )}
         </main>
 
-        <QuestTheaterModal
-          quest={activeTheaterQuest}
-          progress={activeTheaterProgress}
-          isCombatOpen={isCombatOpen}
-          onSelectOption={actions.handleQuestStepOption}
-          onPauseTheater={actions.closeQuestTheater}
-        />
+        {activeTheaterQuest && activeTheaterProgress && (
+          <QuestTheaterModal
+            quest={activeTheaterQuest}
+            progress={activeTheaterProgress}
+            isCombatOpen={isCombatOpen}
+            isOverlayBlocked={Boolean(diceRollRequest) || Boolean(activeNarrative) || isCombatOpen}
+            onSelectOption={actions.handleQuestStepOption}
+            onPauseTheater={actions.closeQuestTheater}
+          />
+        )}
 
-        <QuestJournalModal
-          isOpen={journalHubIsOpen}
-          activeTab={resolvedJournalTab}
-          onTabChange={(tab) => openJournalHub(tab)}
-          onClose={closeJournalHub}
-          quests={quests}
-          questState={questState}
-          storyNodes={storyNodes}
-          storyTreeState={storyTreeState}
-          worldNodes={worldNodes}
-          playerAgent={playerAgent}
-          currentLocation={currentLocation}
-          agentsMap={agents}
-          factions={factions}
-          factionStandings={factionStandings}
-          realmChronicle={realmChronicle}
-          turnCount={state.turnCount}
-          onResumeQuest={actions.openQuestTheater}
-          onAcceptQuest={(questId) => {
-            closeJournalHub();
-            actions.acceptQuest(questId);
-          }}
-          onChooseStoryNode={actions.chooseStoryNode}
-          onOpenLocationOnMap={actions.openMapAtLocation}
-        />
+        {journalHubIsOpen && (
+          <QuestJournalModal
+            isOpen={journalHubIsOpen}
+            activeTab={resolvedJournalTab}
+            onTabChange={(tab) => openJournalHub(tab)}
+            onClose={closeJournalHub}
+            quests={quests}
+            questState={questState}
+            storyNodes={storyNodes}
+            storyTreeState={storyTreeState}
+            worldNodes={worldNodes}
+            playerAgent={playerAgent}
+            currentLocation={currentLocation}
+            agentsMap={agents}
+            factions={factions}
+            factionStandings={factionStandings}
+            realmChronicle={realmChronicle}
+            narratives={narratives}
+            seenNarrativeIds={seenNarrativeIds}
+            turnCount={state.turnCount}
+            onResumeQuest={actions.openQuestTheater}
+            onAcceptQuest={(questId) => {
+              closeJournalHub();
+              actions.acceptQuest(questId);
+            }}
+            onChooseStoryNode={actions.chooseStoryNode}
+            onOpenLocationOnMap={actions.openMapAtLocation}
+            onOpenNarrative={(scene) => {
+              closeJournalHub();
+              actions.openNarrative(scene);
+            }}
+          />
+        )}
 
-        <MapModal
-          isOpen={isMapOpen}
-          onClose={() => {
-            actions.clearFocusedMapLocation();
-            actions.setUiState((prev) => ({ ...prev, isMapOpen: false }));
-          }}
-          nodes={worldNodes}
-          playerAgent={playerAgent}
-          storyNodes={storyNodes}
-          storyTreeState={storyTreeState}
-          initialFocusedLocationId={focusedMapLocationId}
-          onTravel={(nodeId) => {
-            actions.handleTravel(nodeId);
-            actions.clearFocusedMapLocation();
-            actions.setUiState((prev) => ({ ...prev, isMapOpen: false }));
-          }}
-          onChooseStoryNode={actions.chooseStoryNode}
-        />
+        {activeNarrative && (
+          <NarrativeModal
+            scene={activeNarrative}
+            allNarratives={narratives}
+            onClose={actions.closeNarrative}
+          />
+        )}
 
-        {playerAgent && (
+        {isMapOpen && (
+          <MapModal
+            isOpen={isMapOpen}
+            onClose={() => {
+              actions.clearFocusedMapLocation();
+              actions.setUiState((prev) => ({ ...prev, isMapOpen: false }));
+            }}
+            nodes={worldNodes}
+            playerAgent={playerAgent}
+            storyNodes={storyNodes}
+            storyTreeState={storyTreeState}
+            initialFocusedLocationId={focusedMapLocationId}
+            onTravel={(nodeId) => {
+              actions.handleTravel(nodeId);
+              actions.clearFocusedMapLocation();
+              actions.setUiState((prev) => ({ ...prev, isMapOpen: false }));
+            }}
+            onChooseStoryNode={actions.chooseStoryNode}
+          />
+        )}
+
+        {playerAgent && characterHubIsOpen && (
           <CharacterHubModal
             isOpen={characterHubIsOpen}
             activeTab={resolvedCharacterTab}
@@ -593,7 +813,7 @@ const App: React.FC = () => {
           />
         )}
 
-        {playerAgent && (
+        {playerAgent && isLevelUpOpen && (
           <LevelUpModal
             isOpen={isLevelUpOpen}
             agent={playerAgent}
@@ -602,17 +822,25 @@ const App: React.FC = () => {
           />
         )}
 
-        <EventModal
-          event={activeEvent}
-          agents={agents}
-          nodes={worldNodes}
-          playerAgent={playerAgent}
-          onAction={actions.handleEventAction}
-          mode={gameSettings.controlMode}
-        />
+        {activeEvent && (
+          <EventModal
+            event={activeEvent}
+            agents={agents}
+            nodes={worldNodes}
+            playerAgent={playerAgent}
+            onAction={actions.handleEventAction}
+            onInvalidClose={actions.dismissActiveEvent}
+            isOverlayBlocked={Boolean(diceRollRequest) || isSettingsOpen || isCombatOpen || isTradeOpen}
+            mode={gameSettings.controlMode}
+          />
+        )}
 
         {diceRollRequest && (
           <D20Roller
+            key={
+              diceRollRequest.id ||
+              `${diceRollRequest.title}_${diceRollRequest.dc ?? 'nodc'}_${diceRollRequest.predeterminedRoll ?? 'rand'}`
+            }
             title={diceRollRequest.title}
             subtitle={diceRollRequest.subtitle}
             attribute={diceRollRequest.attribute}
@@ -631,7 +859,7 @@ const App: React.FC = () => {
           />
         )}
 
-        {playerAgent && (
+        {playerAgent && isAlchemyOpen && (
           <AlchemyModal
             isOpen={isAlchemyOpen}
             onClose={() => actions.setUiState((prev) => ({ ...prev, isAlchemyOpen: false }))}
@@ -641,7 +869,7 @@ const App: React.FC = () => {
           />
         )}
 
-        {playerAgent && activeTradePartnerId && agents[activeTradePartnerId] && (
+        {playerAgent && isTradeOpen && activeTradePartnerId && agents[activeTradePartnerId] && (
           <TradeModal
             isOpen={isTradeOpen}
             onClose={() => {
@@ -659,6 +887,7 @@ const App: React.FC = () => {
         )}
 
         {playerAgent &&
+          isCombatOpen &&
           combatState.isActive &&
           combatState.opponentIds.length > 0 &&
           agents[combatState.opponentIds[0]] && (
@@ -684,11 +913,13 @@ const App: React.FC = () => {
           />
         )}
 
-        <IntroSequenceModal
-          isOpen={isIntroOpen}
-          onComplete={actions.completeIntro}
-          onSkip={actions.completeIntro}
-        />
+        {isIntroOpen && (
+          <IntroSequenceModal
+            isOpen={isIntroOpen}
+            onComplete={actions.completeIntro}
+            onSkip={actions.completeIntro}
+          />
+        )}
       </div>
     );
   };
@@ -702,29 +933,58 @@ const App: React.FC = () => {
     actions.setUiState((prev) => ({ ...prev, isTutorialsOpen: false, isIntroOpen: true }));
   };
 
+  const lazyFallback = (
+    <div className="h-full w-full bg-[#120f0c] flex items-center justify-center flex-col gap-3">
+      <div className="w-7 h-7 border-2 border-[#dfb563] border-t-transparent rounded-full animate-spin" />
+      <p className="text-[#b6a68d] text-xs font-medium tracking-wide">Loading...</p>
+    </div>
+  );
+
   return (
     <div className="w-screen h-screen bg-[#0c0a08] flex items-center justify-center overflow-hidden select-none">
       <div className="w-full h-full max-w-[1920px] bg-[#120f0c] shadow-2xl overflow-hidden flex flex-col relative">
-        {renderContent()}
-        <SettingsModal
-          isOpen={isSettingsOpen}
-          onClose={() => actions.setUiState((prev) => ({ ...prev, isSettingsOpen: false }))}
-          settings={gameSettings}
-          activeProfileLabel={SAVE_PROFILE_LABELS[state.activeProfileId]}
-          activeAmbientLabel={state.activeAmbientLabel}
-          activeAmbientTheme={state.activeAmbientTheme}
-          onUpdateSettings={(newSettings) =>
-            actions.setGameSettings((prev) => ({ ...prev, ...newSettings }))
-          }
-          onExitToMenu={() => {
-            setView('MENU');
-          }}
-        />
-        <TutorialsModal
-          isOpen={isTutorialsOpen}
-          onClose={() => actions.setUiState((prev) => ({ ...prev, isTutorialsOpen: false }))}
-          onReplayIntro={handleReplayIntroFromTutorials}
-        />
+        <Suspense fallback={lazyFallback}>
+          {renderContent()}
+        </Suspense>
+        <Suspense fallback={null}>
+          {isSettingsOpen && (
+            <SettingsModal
+              isOpen={isSettingsOpen}
+              onClose={() => actions.setUiState((prev) => ({ ...prev, isSettingsOpen: false }))}
+              settings={gameSettings}
+              activeProfileLabel={SAVE_PROFILE_LABELS[state.activeProfileId]}
+              activeAmbientLabel={state.activeAmbientLabel}
+              activeAmbientTheme={state.activeAmbientTheme}
+              activeAmbientState={state.activeAmbientState}
+              activeAmbientLoopLabel={state.activeAmbientLoopLabel}
+              isMenuMusicActive={isMenuAudioActive}
+              onUpdateSettings={(newSettings) =>
+                actions.setGameSettings((prev) => ({ ...prev, ...newSettings }))
+              }
+              onExitToMenu={() => {
+                setView('MENU');
+              }}
+            />
+          )}
+          {isTutorialsOpen && (
+            <TutorialsModal
+              isOpen={isTutorialsOpen}
+              onClose={() => actions.setUiState((prev) => ({ ...prev, isTutorialsOpen: false }))}
+              onReplayIntro={handleReplayIntroFromTutorials}
+            />
+          )}
+          {isStoryPackOpen && (
+            <StoryPackModal
+              isOpen={isStoryPackOpen}
+              initialTab={storyPackInitialTab}
+              onClose={() => setIsStoryPackOpen(false)}
+              onPackChanged={() => {
+                actions.syncActiveStoryPackState();
+                setStoryPackVersionTick((t) => t + 1);
+              }}
+            />
+          )}
+        </Suspense>
       </div>
     </div>
   );

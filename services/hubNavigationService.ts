@@ -1,12 +1,19 @@
-import { EventOption } from '../types';
+import { EventOption, QuestStepOption } from '../types';
 
 export type CharacterHubTab = 'stats' | 'inventory' | 'magic';
-export type JournalHubTab = 'objectives' | 'story' | 'chronicle';
+export type JournalHubTab = 'objectives' | 'story' | 'chronicle' | 'narratives';
 export type CardActionDirection = 'LEFT' | 'RIGHT' | 'UP' | 'DOWN';
 export type CardActionTone = 'quest' | 'story' | 'combat' | 'leave' | 'default';
 
 export interface CardActionBarItem {
   option: EventOption;
+  direction: CardActionDirection;
+  arrow: string;
+  tone: CardActionTone;
+}
+
+export interface QuestActionBarItem {
+  option: QuestStepOption;
   direction: CardActionDirection;
   arrow: string;
   tone: CardActionTone;
@@ -82,6 +89,23 @@ export function classifyCardOptionTone(option: EventOption): CardActionTone {
   return 'default';
 }
 
+export function classifyQuestStepOptionTone(option: QuestStepOption): CardActionTone {
+  const label = (option.label || '').toLowerCase();
+  if (option.combatEnemyId || label.includes('attack') || label.includes('ambush') || label.includes('fight')) {
+    return 'combat';
+  }
+  if (option.branchTag || option.pathLabel) {
+    return 'quest';
+  }
+  if (option.isCheck) {
+    return 'story';
+  }
+  if (label.includes('leave') || label.includes('retreat') || label.includes('walk away')) {
+    return 'leave';
+  }
+  return 'default';
+}
+
 const DIRECTION_MAP: Array<{ direction: CardActionDirection; arrow: string }> = [
   { direction: 'LEFT', arrow: '←' },
   { direction: 'RIGHT', arrow: '→' },
@@ -97,6 +121,18 @@ export function buildVisibleCardActionItems(options: EventOption[]): CardActionB
       direction: slot.direction,
       arrow: slot.arrow,
       tone: classifyCardOptionTone(option),
+    };
+  });
+}
+
+export function buildVisibleQuestActionItems(options: QuestStepOption[]): QuestActionBarItem[] {
+  return (options || []).slice(0, 4).map((option, idx) => {
+    const slot = DIRECTION_MAP[idx] || DIRECTION_MAP[0];
+    return {
+      option,
+      direction: slot.direction,
+      arrow: slot.arrow,
+      tone: classifyQuestStepOptionTone(option),
     };
   });
 }

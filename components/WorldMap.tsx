@@ -157,22 +157,46 @@ export const WorldMap: React.FC<WorldMapProps> = ({
   return (
     <div className="relative w-full aspect-square bg-[#0e1013] rounded-xl overflow-hidden border border-white/12 shadow-xl select-none">
       {/* Background Map Image */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(circle at 50% 45%, #231b13 0%, #14100c 60%, #0b0907 100%)',
+        }}
+      />
       <img
         src={assetService.getWorldMapUrl()}
         alt="World Map"
-        className="absolute inset-0 w-full h-full object-cover opacity-35 grayscale"
+        onError={(e) => {
+          (e.currentTarget as HTMLImageElement).style.display = 'none';
+        }}
+        className="absolute inset-0 w-full h-full object-cover opacity-65"
       />
 
-      {/* Subtle Cartographic Vignette */}
+      {/* Subtle Pixel Scanline & Cartographic Vignette */}
+      <div className="absolute inset-0 pixel-scanlines opacity-20 pointer-events-none" />
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
           background:
-            'radial-gradient(circle at 50% 50%, rgba(14,16,19,0.08) 35%, rgba(8,10,12,0.72) 100%)',
+            'radial-gradient(circle at 50% 50%, rgba(14,12,10,0.12) 35%, rgba(8,7,6,0.78) 100%)',
         }}
       />
 
-      {/* SVG Layer for Swirly Small Road-Like Connections */}
+      {/* Compact Cartographic Legend */}
+      <div className="absolute top-2 left-2 z-30 flex items-center gap-2 px-2 py-1 bg-[#120f0c]/90 border border-[#e8ce9e]/20 text-[9px] font-mono text-[#e5d7be] pointer-events-none">
+        <span className="inline-flex items-center gap-1">
+          <span className="w-2 h-2 bg-[#dfb563] border border-[#fff3d1]" />
+          You
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="w-2 h-2 bg-[#17211a] border border-[#55c67a]" />
+          1 Turn
+        </span>
+        <span className="inline-flex items-center gap-1 text-[#ecc981]">★ Story</span>
+      </div>
+
+      {/* SVG Layer for Pixel Road Connections */}
       <svg
         viewBox="0 0 100 100"
         preserveAspectRatio="none"
@@ -191,31 +215,31 @@ export const WorldMap: React.FC<WorldMapProps> = ({
               <path
                 d={d}
                 fill="none"
-                stroke="rgba(11, 13, 14, 0.78)"
-                strokeWidth={isPathActive ? 1.55 : isFromCurrent ? 1.15 : 0.95}
-                strokeLinecap="round"
+                stroke="rgba(11, 9, 7, 0.88)"
+                strokeWidth={isPathActive ? 1.65 : isFromCurrent ? 1.2 : 1.0}
+                strokeLinecap="square"
               />
-              {/* Swirly inner trail line */}
+              {/* Dotted pixel trail line */}
               <path
                 d={d}
                 fill="none"
                 stroke={
                   isPathActive
-                    ? '#d9b664'
+                    ? '#ecc981'
                     : isFromCurrent
-                      ? 'rgba(52, 211, 153, 0.72)'
-                      : 'rgba(182, 168, 142, 0.45)'
+                      ? '#55c67a'
+                      : 'rgba(216, 198, 162, 0.58)'
                 }
-                strokeWidth={isPathActive ? 0.68 : 0.42}
-                strokeDasharray={isPathActive ? 'none' : '1.4 1.15'}
-                strokeLinecap="round"
+                strokeWidth={isPathActive ? 0.72 : 0.48}
+                strokeDasharray={isPathActive ? 'none' : '1.4 1.2'}
+                strokeLinecap="square"
               />
             </g>
           );
         })}
       </svg>
 
-      {/* Map Nodes Layer with Icons, Small Names & Simple Player Location Highlight */}
+      {/* Map Nodes Layer with Square 16-Bit Pixel Pins */}
       {nodeList.map(node => {
         const factionKey = (node.controllingFaction || 'neutral').toLowerCase();
         const factionColor = FACTION_ACCENTS[factionKey] || '#9ca3af';
@@ -246,74 +270,68 @@ export const WorldMap: React.FC<WorldMapProps> = ({
               isActiveLocation
                 ? 'z-30 scale-110'
                 : isSelected
-                  ? 'z-25 scale-105'
-                  : 'z-10 hover:scale-105'
+                  ? 'z-20 scale-105'
+                  : 'z-10 hover:z-20 hover:scale-105'
             }`}
             style={{ left: `${node.x}%`, top: `${node.y}%` }}
           >
-            {/* Node Medallion + Simple Player Highlight Effect */}
+            {/* Square 16-Bit Pixel Node Pin */}
             <div className="relative flex items-center justify-center">
               {isActiveLocation && (
-                <>
-                  <span
-                    aria-hidden="true"
-                    className="absolute -inset-2 rounded-full bg-[#d9b664]/20 blur-[2px] pointer-events-none"
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="absolute -inset-1 rounded-full border border-[#d9b664]/80 pointer-events-none"
-                  />
-                </>
+                <span
+                  aria-hidden="true"
+                  className="absolute -inset-1.5 border-2 border-[#ecc981] bg-[#dfb563]/15 pointer-events-none"
+                />
               )}
 
               <div
-                className={`w-6 h-6 sm:w-7 sm:h-7 rounded-full border flex items-center justify-center shadow-md transition-colors ${
+                className={`w-7 h-7 sm:w-8 sm:h-8 border-2 flex items-center justify-center shadow-[3px_3px_0_#0b0907] transition-colors ${
                   isActiveLocation
-                    ? 'bg-[#d9b664] border-[#fff3d1] shadow-[0_0_16px_rgba(217,182,100,0.85)]'
+                    ? 'bg-[#dfb563] border-[#fff3d1]'
                     : isSelected
-                      ? 'bg-[#1c2026] border-[#d9b664] shadow-[0_0_10px_rgba(217,182,100,0.45)]'
+                      ? 'bg-[#231d16] border-[#dfb563]'
                       : isReachable
-                        ? 'bg-[#151a1d] border-emerald-400/80 shadow-[0_0_8px_rgba(52,211,153,0.28)]'
-                        : 'bg-[#121519]/95 border-white/20 group-hover:border-white/50'
+                        ? 'bg-[#17211a] border-[#55c67a]'
+                        : 'bg-[#16120e]/95 border-[#a89a82]/55 group-hover:border-[#f4ead5]'
                 }`}
               >
                 {renderNodeIcon(node, isActiveLocation, isSelected)}
               </div>
 
-              {/* Story Focus Marker Pin (Top-Right of Node Medallion) */}
+              {/* Story Focus Marker Pin (Top-Right of Node) */}
               {(hasActiveStory || hasAvailableStory) && (
                 <span
                   aria-label={hasActiveStory ? 'Active Story Focus' : 'Available Story Focus'}
-                  className={`absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full border border-[#0b0d0e] flex items-center justify-center text-[8px] font-bold leading-none shadow ${
+                  className={`absolute -top-2 -right-2 w-4 h-4 border-2 border-[#0b0907] flex items-center justify-center text-[9px] font-bold leading-none shadow-[2px_2px_0_#0b0907] ${
                     hasActiveStory
-                      ? 'bg-[#d9b664] text-[#0b0d0e]'
-                      : 'bg-[#1a1f26] text-[#d9b664] border-[#d9b664]/80'
+                      ? 'bg-[#dfb563] text-[#0b0907]'
+                      : 'bg-[#1f1913] text-[#ecc981] border-[#dfb563]'
                   }`}
                 >
                   ★
                 </span>
               )}
 
-              {/* Tiny Faction Rim Dot (only non-player nodes for subtle territory cue without clutter) */}
+              {/* Tiny Square Faction Corner Pip */}
               {!isActiveLocation && (
                 <span
                   aria-hidden="true"
-                  className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full border border-[#0b0d0e]"
+                  className="absolute -bottom-1 -right-1 w-2.5 h-2.5 border border-[#0b0907]"
                   style={{ backgroundColor: factionColor }}
                 />
               )}
             </div>
 
-            {/* Compact Node Name Directly Below Icon (No big player stamp) */}
+            {/* Compact Pixel Label Banner Directly Below Pin */}
             <span
-              className={`mt-1 px-1.5 py-0.5 rounded text-[9px] sm:text-[10px] leading-none whitespace-nowrap tracking-tight pointer-events-none ${
+              className={`mt-1.5 px-1.5 py-0.5 border text-[10px] leading-none whitespace-nowrap tracking-tight shadow-[2px_2px_0_#0b0907] pointer-events-none ${
                 isActiveLocation
-                  ? 'bg-[#0b0d0e]/90 text-[#f8e3a3] font-semibold'
+                  ? 'bg-[#14100d] border-[#dfb563] text-[#f8e3a3] font-bold'
                   : isSelected
-                    ? 'bg-[#0b0d0e]/90 text-[#f3efe7] font-semibold'
+                    ? 'bg-[#14100d] border-[#dfb563]/70 text-[#f4ead5] font-semibold'
                     : isReachable
-                      ? 'bg-[#0b0d0e]/80 text-emerald-200 font-medium'
-                      : 'bg-[#0b0d0e]/75 text-stone-300 font-medium'
+                      ? 'bg-[#121814]/95 border-[#55c67a]/70 text-emerald-200 font-semibold'
+                      : 'bg-[#120f0c]/90 border-[#5c5040]/70 text-[#e5d7be] font-medium'
               }`}
             >
               {label}

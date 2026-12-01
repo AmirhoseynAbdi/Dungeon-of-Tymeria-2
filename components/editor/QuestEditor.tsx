@@ -1,19 +1,28 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
+  ActionDefinition,
+  ActionEffect,
+  ActionOutcome,
   Agent,
   Attribute,
+  CustomAudioAsset,
   FactionDefinition,
+  ItemDefinition,
+  NarrativeScene,
   QuestCondition,
   QuestConditionType,
   QuestDefinition,
   QuestStepCard,
   QuestStepOption,
+  StoryTreeNode,
   StoryWorldChange,
   WorldNode,
 } from '../../types';
 import { modService } from '../../services/modService';
 import { assetService, BACKGROUND_TEMPLATE_LIST } from '../../services/assetService';
 import { useGame } from '../../context/GameContext';
+import { EffectListEditor } from './shared/VariableRuleBuilder';
+import { CombatOutcomesSection } from './shared/UniversalEffectEditors';
 import {
   ArrowLeft,
   Plus,
@@ -130,7 +139,16 @@ export const QuestEditor: React.FC<QuestEditorProps> = ({ initialSelectedId, onB
   const allAgentsMap = useMemo(() => modService.getAllAgentsAndMobs(), [quests]);
   const worldNodesMap = useMemo(() => modService.getMergedWorldNodes(), [quests]);
   const factionsList = useMemo<FactionDefinition[]>(() => modService.getMergedFactions(), [quests]);
+  const itemsMap = useMemo<Record<string, ItemDefinition>>(() => modService.getMergedItems(), [quests]);
+  const storyNodesList = useMemo<StoryTreeNode[]>(() => modService.getMergedStoryNodes(), [quests]);
+  const actionsMap = useMemo<Record<string, ActionDefinition>>(() => modService.getMergedActions(), [quests]);
+  const narrativesList = useMemo<NarrativeScene[]>(() => modService.getMergedNarratives(), [quests]);
+  const customAudioAssets = useMemo<CustomAudioAsset[]>(() => modService.getCustomAudioAssets(), [quests]);
   const customBackgrounds = useMemo(() => modService.getCustomBackgrounds(), [quests]);
+  const npcList = useMemo(
+    () => (Object.values(allAgentsMap) as Agent[]).filter((a) => a.id !== 'player'),
+    [allAgentsMap]
+  );
   const monsterList = useMemo(
     () => (Object.values(allAgentsMap) as Agent[]).filter((a) => a.type === 'MONSTER'),
     [allAgentsMap]
@@ -762,7 +780,33 @@ export const QuestEditor: React.FC<QuestEditorProps> = ({ initialSelectedId, onB
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-stone-400 mb-1">
+                  Linked Giver NPC (for TARGET effects)
+                </label>
+                <select
+                  value={formData.starterCard.targetAgentId || ''}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      starterCard: {
+                        ...prev.starterCard,
+                        targetAgentId: e.target.value || undefined,
+                      },
+                    }))
+                  }
+                  className="w-full bg-stone-950 border border-stone-800 rounded-lg px-2.5 py-1.5 text-xs text-stone-200"
+                >
+                  <option value="">Auto-match by NPC Name</option>
+                  {npcList.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name} ({a.role || a.type})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <div>
                 <label className="block text-[10px] font-bold uppercase text-emerald-400 mb-1">
                   Accept Option Label (Swipe Right)
@@ -794,6 +838,68 @@ export const QuestEditor: React.FC<QuestEditorProps> = ({ initialSelectedId, onB
                     }))
                   }
                   className="w-full bg-stone-950 border border-rose-800/60 rounded-lg px-2.5 py-1.5 text-xs font-bold text-rose-300"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-2 border-t border-stone-800/80">
+              <div className="p-2.5 rounded-xl bg-emerald-950/15 border border-emerald-900/40 space-y-2">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                  On Accept: Universal World &amp; Narrative Changes
+                </div>
+                <EffectListEditor
+                  effects={formData.starterCard.acceptEffects || []}
+                  onChange={(nextEffects: ActionEffect[]) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      starterCard: {
+                        ...prev.starterCard,
+                        acceptEffects: nextEffects.length > 0 ? nextEffects : undefined,
+                      },
+                    }))
+                  }
+                  agents={allAgentsMap}
+                  worldNodes={worldNodesMap}
+                  factions={factionsList}
+                  items={itemsMap}
+                  storyNodes={storyNodesList}
+                  actionsMap={actionsMap}
+                  narratives={narrativesList}
+                  quests={quests}
+                  customAudioAssets={customAudioAssets}
+                  addButtonLabel="Add Accept Change"
+                  emptyText="Optional: change NPCs/PNGs/attached options, locations, music, or play a cinematic when accepting."
+                  testIdPrefix="quest-starter-accept-effects"
+                />
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-rose-950/15 border border-rose-900/40 space-y-2">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-rose-300">
+                  On Refuse: Universal World &amp; Narrative Changes
+                </div>
+                <EffectListEditor
+                  effects={formData.starterCard.refuseEffects || []}
+                  onChange={(nextEffects: ActionEffect[]) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      starterCard: {
+                        ...prev.starterCard,
+                        refuseEffects: nextEffects.length > 0 ? nextEffects : undefined,
+                      },
+                    }))
+                  }
+                  agents={allAgentsMap}
+                  worldNodes={worldNodesMap}
+                  factions={factionsList}
+                  items={itemsMap}
+                  storyNodes={storyNodesList}
+                  actionsMap={actionsMap}
+                  narratives={narrativesList}
+                  quests={quests}
+                  customAudioAssets={customAudioAssets}
+                  addButtonLabel="Add Refuse Change"
+                  emptyText="Optional: trigger consequences, reputation shifts, music, or cinematics when refusing."
+                  testIdPrefix="quest-starter-refuse-effects"
                 />
               </div>
             </div>
@@ -961,7 +1067,7 @@ export const QuestEditor: React.FC<QuestEditorProps> = ({ initialSelectedId, onB
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                           <div>
                             <label className="block text-[10px] font-bold uppercase text-stone-400 mb-1">
                               Target NPC or Location Name
@@ -974,6 +1080,28 @@ export const QuestEditor: React.FC<QuestEditorProps> = ({ initialSelectedId, onB
                               }
                               className="w-full bg-stone-900 border border-stone-800 rounded-lg px-2.5 py-1.5 text-xs text-white"
                             />
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] font-bold uppercase text-stone-400 mb-1">
+                              Linked NPC (for TARGET effects)
+                            </label>
+                            <select
+                              value={step.targetAgentId || ''}
+                              onChange={(e) =>
+                                handleUpdateStep(stepIdx, {
+                                  targetAgentId: e.target.value || undefined,
+                                })
+                              }
+                              className="w-full bg-stone-900 border border-stone-800 rounded-lg px-2.5 py-1.5 text-xs text-stone-200"
+                            >
+                              <option value="">Auto-match by Target Name</option>
+                              {npcList.map((a) => (
+                                <option key={a.id} value={a.id}>
+                                  {a.name} ({a.role || a.type})
+                                </option>
+                              ))}
+                            </select>
                           </div>
 
                           <div className="sm:col-span-2">
@@ -1151,69 +1279,118 @@ export const QuestEditor: React.FC<QuestEditorProps> = ({ initialSelectedId, onB
 
                                 {/* Optional Skill Check Row */}
                                 {opt.isCheck && (
-                                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 p-2 rounded-lg bg-purple-950/20 border border-purple-800/40">
-                                    <div>
-                                      <label className="block text-[9px] font-bold uppercase text-purple-300 mb-0.5">
-                                        Check Attribute
-                                      </label>
-                                      <select
-                                        value={opt.checkAttribute || 'wis'}
-                                        onChange={(e) =>
-                                          handleUpdateStepOption(stepIdx, optIdx, {
-                                            checkAttribute: e.target.value as Attribute,
-                                          })
-                                        }
-                                        className="w-full bg-stone-950 border border-purple-800/50 rounded px-2 py-1 text-xs uppercase text-purple-200"
-                                      >
-                                        {ATTRIBUTE_LIST.map((attr) => (
-                                          <option key={attr} value={attr}>
-                                            {attr.toUpperCase()}
-                                          </option>
-                                        ))}
-                                      </select>
+                                  <div className="p-2.5 rounded-lg bg-purple-950/20 border border-purple-800/40 space-y-2">
+                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                      <div>
+                                        <label className="block text-[9px] font-bold uppercase text-purple-300 mb-0.5">
+                                          Check Attribute
+                                        </label>
+                                        <select
+                                          value={opt.checkAttribute || 'wis'}
+                                          onChange={(e) =>
+                                            handleUpdateStepOption(stepIdx, optIdx, {
+                                              checkAttribute: e.target.value as Attribute,
+                                            })
+                                          }
+                                          className="w-full bg-stone-950 border border-purple-800/50 rounded px-2 py-1 text-xs uppercase text-purple-200"
+                                        >
+                                          {ATTRIBUTE_LIST.map((attr) => (
+                                            <option key={attr} value={attr}>
+                                              {attr.toUpperCase()}
+                                            </option>
+                                          ))}
+                                        </select>
+                                      </div>
+
+                                      <div>
+                                        <label className="block text-[9px] font-bold uppercase text-purple-300 mb-0.5">
+                                          Difficulty Class (DC)
+                                        </label>
+                                        <input
+                                          type="number"
+                                          value={opt.difficultyClass || 10}
+                                          onChange={(e) =>
+                                            handleUpdateStepOption(stepIdx, optIdx, {
+                                              difficultyClass: Number(e.target.value) || 10,
+                                            })
+                                          }
+                                          className="w-full bg-stone-950 border border-purple-800/50 rounded px-2 py-1 text-xs text-white"
+                                        />
+                                      </div>
+
+                                      <div>
+                                        <label className="block text-[9px] font-bold uppercase text-purple-300 mb-0.5">
+                                          Failure HP Loss
+                                        </label>
+                                        <input
+                                          type="number"
+                                          value={opt.failureHpLoss || 0}
+                                          onChange={(e) =>
+                                            handleUpdateStepOption(stepIdx, optIdx, {
+                                              failureHpLoss: Number(e.target.value) || 0,
+                                            })
+                                          }
+                                          className="w-full bg-stone-950 border border-purple-800/50 rounded px-2 py-1 text-xs text-red-300"
+                                        />
+                                      </div>
+
+                                      <div>
+                                        <label className="block text-[9px] font-bold uppercase text-purple-300 mb-0.5">
+                                          On Failure Progression
+                                        </label>
+                                        <select
+                                          value={String(opt.failureNextStepIndex ?? 'SAME')}
+                                          onChange={(e) => {
+                                            const val = e.target.value;
+                                            const parsed =
+                                              val === 'SAME' || val === 'NEXT' || val === 'COMPLETE'
+                                                ? val
+                                                : Number(val);
+                                            handleUpdateStepOption(stepIdx, optIdx, {
+                                              failureNextStepIndex: parsed,
+                                            });
+                                          }}
+                                          className="w-full bg-stone-950 border border-purple-800/50 rounded px-2 py-1 text-xs font-mono text-rose-300"
+                                        >
+                                          <option value="SAME">Stay on Same Step</option>
+                                          <option value="NEXT">Advance to Next Step</option>
+                                          <option value="COMPLETE">Complete Quest Anyway</option>
+                                          {formData.steps.map((s, idx) => (
+                                            <option key={s.id || idx} value={idx}>
+                                              Jump to Step {idx + 1}: {s.title}
+                                            </option>
+                                          ))}
+                                        </select>
+                                      </div>
                                     </div>
 
                                     <div>
-                                      <label className="block text-[9px] font-bold uppercase text-purple-300 mb-0.5">
-                                        Difficulty Class (DC)
+                                      <label className="block text-[9px] font-bold uppercase text-rose-300/90 mb-0.5">
+                                        Failure Chronicle Log
                                       </label>
                                       <input
-                                        type="number"
-                                        value={opt.difficultyClass || 10}
+                                        type="text"
+                                        value={opt.failureLog || ''}
                                         onChange={(e) =>
                                           handleUpdateStepOption(stepIdx, optIdx, {
-                                            difficultyClass: Number(e.target.value) || 10,
+                                            failureLog: e.target.value,
                                           })
                                         }
-                                        className="w-full bg-stone-950 border border-purple-800/50 rounded px-2 py-1 text-xs text-white"
-                                      />
-                                    </div>
-
-                                    <div className="col-span-2 sm:col-span-1">
-                                      <label className="block text-[9px] font-bold uppercase text-purple-300 mb-0.5">
-                                        Failure HP Loss
-                                      </label>
-                                      <input
-                                        type="number"
-                                        value={opt.failureHpLoss || 0}
-                                        onChange={(e) =>
-                                          handleUpdateStepOption(stepIdx, optIdx, {
-                                            failureHpLoss: Number(e.target.value) || 0,
-                                          })
-                                        }
-                                        className="w-full bg-stone-950 border border-purple-800/50 rounded px-2 py-1 text-xs text-red-300"
+                                        placeholder="Narrative outcome logged when the skill check fails..."
+                                        className="w-full bg-stone-950 border border-rose-900/50 rounded px-2.5 py-1 text-xs text-rose-200"
                                       />
                                     </div>
                                   </div>
                                 )}
 
                                 {/* Combat & Rewards Row */}
-                                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                                  <div className="sm:col-span-2">
+                                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                                  <div className={opt.isCheck && opt.combatEnemyId ? 'sm:col-span-4' : 'sm:col-span-6'}>
                                     <label className="block text-[9px] font-bold uppercase text-stone-500 mb-0.5 flex items-center gap-1">
                                       <Swords size={10} className="text-red-400" /> Combat Trigger (Optional)
                                     </label>
                                     <select
+                                      data-testid={`quest-step-${stepIdx}-opt-${optIdx}-combat`}
                                       value={opt.combatEnemyId || ''}
                                       onChange={(e) =>
                                         handleUpdateStepOption(stepIdx, optIdx, {
@@ -1228,10 +1405,38 @@ export const QuestEditor: React.FC<QuestEditorProps> = ({ initialSelectedId, onB
                                           {m.name} ({m.id})
                                         </option>
                                       ))}
+                                      {npcList
+                                        .filter((a) => a.type !== 'MONSTER')
+                                        .map((npc) => (
+                                          <option key={npc.id} value={npc.id}>
+                                            NPC: {npc.name} ({npc.id})
+                                          </option>
+                                        ))}
                                     </select>
                                   </div>
 
-                                  <div>
+                                  {opt.isCheck && opt.combatEnemyId && (
+                                    <div className="sm:col-span-4">
+                                      <label className="block text-[9px] font-bold uppercase text-red-400/90 mb-0.5">
+                                        Trigger Combat On
+                                      </label>
+                                      <select
+                                        value={opt.combatTriggerOn || 'ALWAYS'}
+                                        onChange={(e) =>
+                                          handleUpdateStepOption(stepIdx, optIdx, {
+                                            combatTriggerOn: e.target.value as 'ALWAYS' | 'SUCCESS' | 'FAILURE',
+                                          })
+                                        }
+                                        className="w-full bg-stone-950 border border-red-900/50 rounded px-2 py-1 text-xs text-red-200"
+                                      >
+                                        <option value="ALWAYS">Always (Pass or Fail)</option>
+                                        <option value="FAILURE">Only on Check Failure</option>
+                                        <option value="SUCCESS">Only on Check Success</option>
+                                      </select>
+                                    </div>
+                                  )}
+
+                                  <div className={opt.isCheck && opt.combatEnemyId ? 'sm:col-span-2' : 'sm:col-span-3'}>
                                     <label className="block text-[9px] font-bold uppercase text-stone-500 mb-0.5">
                                       Gold Bonus
                                     </label>
@@ -1247,7 +1452,7 @@ export const QuestEditor: React.FC<QuestEditorProps> = ({ initialSelectedId, onB
                                     />
                                   </div>
 
-                                  <div>
+                                  <div className={opt.isCheck && opt.combatEnemyId ? 'sm:col-span-2' : 'sm:col-span-3'}>
                                     <label className="block text-[9px] font-bold uppercase text-stone-500 mb-0.5">
                                       XP Bonus
                                     </label>
@@ -1266,7 +1471,7 @@ export const QuestEditor: React.FC<QuestEditorProps> = ({ initialSelectedId, onB
 
                                 <div>
                                   <label className="block text-[9px] font-bold uppercase text-stone-500 mb-0.5">
-                                    Outcome Chronicle Log
+                                    Outcome Chronicle Log {opt.isCheck ? '(On Success)' : ''}
                                   </label>
                                   <input
                                     type="text"
@@ -1280,6 +1485,97 @@ export const QuestEditor: React.FC<QuestEditorProps> = ({ initialSelectedId, onB
                                     className="w-full bg-stone-950 border border-stone-800 rounded px-2.5 py-1 text-xs text-stone-300"
                                   />
                                 </div>
+
+                                {/* Universal World & Narrative Changes (On Success / Direct) */}
+                                <div className="p-2.5 rounded-lg bg-stone-950/75 border border-emerald-900/40 space-y-2">
+                                  <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                                    {opt.isCheck
+                                      ? 'On Skill Check Success: Universal World & Narrative Changes'
+                                      : 'Universal World & Narrative Changes'}
+                                  </div>
+                                  <EffectListEditor
+                                    effects={opt.effects || []}
+                                    onChange={(nextEffects: ActionEffect[]) =>
+                                      handleUpdateStepOption(stepIdx, optIdx, {
+                                        effects: nextEffects.length > 0 ? nextEffects : undefined,
+                                      })
+                                    }
+                                    agents={allAgentsMap}
+                                    worldNodes={worldNodesMap}
+                                    factions={factionsList}
+                                    items={itemsMap}
+                                    storyNodes={storyNodesList}
+                                    actionsMap={actionsMap}
+                                    narratives={narrativesList}
+                                    quests={quests}
+                                    customAudioAssets={customAudioAssets}
+                                    testIdPrefix={`quest-step-${stepIdx}-opt-${optIdx}-effects`}
+                                  />
+                                </div>
+
+                                {/* Universal World & Narrative Changes (On Skill Check Failure) */}
+                                {opt.isCheck && (
+                                  <div className="p-2.5 rounded-lg bg-stone-950/75 border border-rose-900/40 space-y-2">
+                                    <div className="text-[10px] font-bold uppercase tracking-wider text-rose-300">
+                                      On Skill Check Failure: Universal World &amp; Narrative Changes
+                                    </div>
+                                    <EffectListEditor
+                                      effects={opt.failureEffects || []}
+                                      onChange={(nextEffects: ActionEffect[]) =>
+                                        handleUpdateStepOption(stepIdx, optIdx, {
+                                          failureEffects: nextEffects.length > 0 ? nextEffects : undefined,
+                                        })
+                                      }
+                                      agents={allAgentsMap}
+                                      worldNodes={worldNodesMap}
+                                      factions={factionsList}
+                                      items={itemsMap}
+                                      storyNodes={storyNodesList}
+                                      actionsMap={actionsMap}
+                                      narratives={narrativesList}
+                                      quests={quests}
+                                      customAudioAssets={customAudioAssets}
+                                      addButtonLabel="Add Failure World / Narrative Change"
+                                      testIdPrefix={`quest-step-${stepIdx}-opt-${optIdx}-failure-effects`}
+                                    />
+                                  </div>
+                                )}
+
+                                {/* Combat Resolution Outcomes (Victory / Defeat / Flee) */}
+                                {opt.combatEnemyId && (
+                                  <CombatOutcomesSection
+                                    outcome={{
+                                      trigger: 'COMBAT',
+                                      combatVictoryOutcome: opt.combatVictoryOutcome,
+                                      combatDefeatOutcome: opt.combatDefeatOutcome,
+                                      combatFleeOutcome: opt.combatFleeOutcome,
+                                    }}
+                                    onChange={(nextOutcome: ActionOutcome) =>
+                                      handleUpdateStepOption(stepIdx, optIdx, {
+                                        combatVictoryOutcome: nextOutcome.combatVictoryOutcome,
+                                        combatDefeatOutcome: nextOutcome.combatDefeatOutcome,
+                                        combatFleeOutcome: nextOutcome.combatFleeOutcome,
+                                      })
+                                    }
+                                    testIdPrefix={`quest-step-${stepIdx}-opt-${optIdx}-combat-outcomes`}
+                                    renderEffectList={(branchEffects, onBranchChange, branchTestId) => (
+                                      <EffectListEditor
+                                        effects={branchEffects}
+                                        onChange={onBranchChange}
+                                        agents={allAgentsMap}
+                                        worldNodes={worldNodesMap}
+                                        factions={factionsList}
+                                        items={itemsMap}
+                                        storyNodes={storyNodesList}
+                                        actionsMap={actionsMap}
+                                        narratives={narrativesList}
+                                        quests={quests}
+                                        customAudioAssets={customAudioAssets}
+                                        testIdPrefix={branchTestId}
+                                      />
+                                    )}
+                                  />
+                                )}
                               </div>
                             ))}
                           </div>

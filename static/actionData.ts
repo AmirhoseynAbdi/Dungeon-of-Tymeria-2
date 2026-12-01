@@ -76,8 +76,13 @@ export const ACT_MINE: ActionDefinition = {
   isCheck: true,
   checkAttribute: 'str',
   difficultyClass: 12,
+  successAltMode: 'BY_MARGIN',
+  successAltMargin: 4,
+  failureAltMode: 'RANDOM_CHANCE',
+  failureAltChance: 50,
   success: {
-      log: "You extracted valuable ore! (+1 Iron Ingot, +1 Obsidian)",
+      title: 'Solid Vein',
+      log: "Your pickaxe cracks open a rich seam! (+1 Iron Ingot, +1 Obsidian, -5 Stamina)",
       effects: [
           { target: 'PLAYER', field: 'inventory', op: 'ADD', value: { itemId: 'iron_ingot', quantity: 1 } },
           { target: 'PLAYER', field: 'inventory', op: 'ADD', value: { itemId: 'obsidian_shard', quantity: 1 } },
@@ -85,10 +90,40 @@ export const ACT_MINE: ActionDefinition = {
       ],
       trigger: 'CLOSE'
   },
-  failure: {
-      log: "Hard labor yields nothing but exhaustion. (-5 Stamina)",
+  successAlt: {
+      title: 'Motherlode Strike!',
+      log: "Your strike shatters a gleaming crystal pocket! (+2 Iron Ingots, +2 Obsidian, +25 Gold, +30 XP)",
       effects: [
-          { target: 'PLAYER', field: 'stats.stamina', op: 'SUB', value: 5 }
+          { target: 'PLAYER', field: 'inventory', op: 'ADD', value: { itemId: 'iron_ingot', quantity: 2 } },
+          { target: 'PLAYER', field: 'inventory', op: 'ADD', value: { itemId: 'obsidian_shard', quantity: 2 } },
+          { target: 'PLAYER', field: 'gold', op: 'ADD', value: 25 },
+          { target: 'PLAYER', field: 'stats.xp', op: 'ADD', value: 30 },
+          { target: 'PLAYER', field: 'stats.stamina', op: 'SUB', value: 4 }
+      ],
+      trigger: 'CLOSE'
+  },
+  failure: {
+      title: 'Rockfall Bruise',
+      log: "A fractured beam gives way, showering you in slate! (-6 HP, -5 Stamina, -3 Stability)",
+      effects: [
+          { target: 'PLAYER', field: 'stats.hp', op: 'SUB', value: 6 },
+          { target: 'PLAYER', field: 'stats.stamina', op: 'SUB', value: 5 },
+          { target: 'WORLD', field: 'stability', op: 'SUB', value: 3 }
+      ],
+      trigger: 'CLOSE'
+  },
+  failureAlt: {
+      title: 'Collapsed Pocket & Sprain',
+      log: "Your pick jams deep in cursed stone and snaps your wrist back! (-9 HP, -6 Stamina, -2 STR)",
+      effects: [
+          { target: 'PLAYER', field: 'stats.hp', op: 'SUB', value: 9 },
+          { target: 'PLAYER', field: 'stats.stamina', op: 'SUB', value: 6 },
+          {
+              target: 'PLAYER',
+              field: 'activeBuffs',
+              op: 'PUSH',
+              value: { attribute: 'str', amount: -2, duration: 5, name: 'Sprained Wrist' }
+          }
       ],
       trigger: 'CLOSE'
   }
@@ -236,10 +271,16 @@ export const ACT_INTIMIDATE_BANDIT: ActionDefinition = {
   id: 'act_intimidate_bandit',
   isCheck: true,
   checkAttribute: 'str',
-  difficultyClass: 14,
+  difficultyClass: 13,
+  successAltMode: 'BY_MARGIN',
+  successAltMargin: 4,
+  failureAltMode: 'BY_MARGIN',
+  failureAltMargin: 4,
   success: {
-     log: "{{target.name}} pales and backs off, gripped by fear.",
+     title: 'Shaken Foe',
+     log: "{{target.name}} pales and backs off, gripped by fear. (+15 XP, +30 Fear)",
      effects: [
+         { target: 'PLAYER', field: 'stats.xp', op: 'ADD', value: 15 },
          { target: 'TARGET', field: 'variables.fear', op: 'ADD', value: 30 },
          { target: 'TARGET', field: 'variables.relation', op: 'SUB', value: 10 },
          { target: 'TARGET', field: 'variables.mood', op: 'SET', value: 'shaken' }
@@ -250,11 +291,39 @@ export const ACT_INTIMIDATE_BANDIT: ActionDefinition = {
      ],
      trigger: 'CLOSE'
   },
-  failure: {
-     log: "{{target.name}} laughs at your attempt and lunges!",
+  successAlt: {
+     title: 'Drops Loot & Flees',
+     log: "Terrified by your raw menace, {{target.name}} drops their stash and scrambles back! (+35 Gold, +25 XP)",
      effects: [
+         { target: 'PLAYER', field: 'gold', op: 'ADD', value: 35 },
+         { target: 'PLAYER', field: 'stats.xp', op: 'ADD', value: 25 },
+         { target: 'TARGET', field: 'variables.fear', op: 'ADD', value: 45 },
+         { target: 'TARGET', field: 'variables.mood', op: 'SET', value: 'terrified' }
+     ],
+     nextDialogues: [
+         "Don't draw that blade! Take what you want and spare me!",
+         "I swear I'm done with highway work—please let me go!"
+     ],
+     trigger: 'CLOSE'
+  },
+  failure: {
+     title: 'Mocked & Ambushed',
+     log: "{{target.name}} laughs at your bluff and scores a cheap slash before combat! (-5 HP)",
+     effects: [
+         { target: 'PLAYER', field: 'stats.hp', op: 'SUB', value: 5 },
          { target: 'TARGET', field: 'variables.relation', op: 'SUB', value: 15 },
          { target: 'TARGET', field: 'variables.fear', op: 'SUB', value: 5 }
+     ],
+     trigger: 'COMBAT'
+  },
+  failureAlt: {
+     title: 'Slashed Coin Purse',
+     log: "Your bluff collapses! {{target.name}} kicks you back, cuts your purse, and charges! (-15 Gold, -8 HP)",
+     effects: [
+         { target: 'PLAYER', field: 'gold', op: 'SUB', value: 15 },
+         { target: 'PLAYER', field: 'stats.hp', op: 'SUB', value: 8 },
+         { target: 'TARGET', field: 'variables.relation', op: 'SUB', value: 25 },
+         { target: 'TARGET', field: 'variables.mood', op: 'SET', value: 'hostile' }
      ],
      trigger: 'COMBAT'
   }
@@ -284,9 +353,14 @@ export const ACT_PERSUADE_GUARD: ActionDefinition = {
     id: 'act_persuade_guard',
     isCheck: true,
     checkAttribute: 'cha',
-    difficultyClass: 10,
+    difficultyClass: 11,
+    successAltMode: 'BY_MARGIN',
+    successAltMargin: 4,
+    failureAltMode: 'BY_MARGIN',
+    failureAltMargin: 4,
     success: {
-        log: "{{target.name}} salutes crisply. 'Move along, friend of the watch.'",
+        title: 'Trusted Ally',
+        log: "{{target.name}} salutes crisply. 'Move along, friend of the watch.' (+15 Relation, +3 Kingdom Standing)",
         effects: [
             { target: 'TARGET', field: 'variables.relation', op: 'ADD', value: 15 },
             { target: 'TARGET', field: 'variables.trust', op: 'ADD', value: 10 },
@@ -300,18 +374,51 @@ export const ACT_PERSUADE_GUARD: ActionDefinition = {
         ],
         trigger: 'CLOSE'
     },
-    failure: {
-        log: "{{target.name}} narrows their eyes. 'Watch yourself, traveler.'",
+    successAlt: {
+        title: 'Watch Commendation',
+        log: "Impressed by your silver tongue, {{target.name}} slips you a patrol ration and coin! (+15 Gold, +1 Healing Potion, +20 XP)",
         effects: [
-            { target: 'TARGET', field: 'variables.relation', op: 'SUB', value: 12 },
-            { target: 'TARGET', field: 'variables.trust', op: 'SUB', value: 8 },
-            { target: 'TARGET', field: 'variables.mood', op: 'SET', value: 'suspicious' }
+            { target: 'PLAYER', field: 'gold', op: 'ADD', value: 15 },
+            { target: 'PLAYER', field: 'inventory', op: 'ADD', value: { itemId: 'potion_heal', quantity: 1 } },
+            { target: 'PLAYER', field: 'stats.xp', op: 'ADD', value: 20 },
+            { target: 'TARGET', field: 'variables.relation', op: 'ADD', value: 25 },
+            { target: 'TARGET', field: 'variables.trust', op: 'ADD', value: 18 },
+            { target: 'TARGET', field: 'variables.mood', op: 'SET', value: 'devoted' },
+            { target: 'FACTION', targetId: 'kingdom', field: 'standing', op: 'ADD', value: 6 }
+        ],
+        nextDialogues: [
+            "Honor to see you, champion! The whole garrison speaks well of you.",
+            "Take whatever shelter you need behind our walls."
+        ],
+        trigger: 'CLOSE'
+    },
+    failure: {
+        title: 'Road Inspection Fine',
+        log: "{{target.name}} narrows their eyes and levies a suspicious 'road tariff'! (-10 Gold, -15 Relation)",
+        effects: [
+            { target: 'PLAYER', field: 'gold', op: 'SUB', value: 10 },
+            { target: 'TARGET', field: 'variables.relation', op: 'SUB', value: 15 },
+            { target: 'TARGET', field: 'variables.trust', op: 'SUB', value: 10 },
+            { target: 'TARGET', field: 'variables.mood', op: 'SET', value: 'suspicious' },
+            { target: 'FACTION', targetId: 'kingdom', field: 'standing', op: 'SUB', value: 2 }
         ],
         nextDialogues: [
             "Back again? Keep your hands where I can see them.",
             "Smooth talk won't get you past the watch twice—move along."
         ],
         trigger: 'CLOSE'
+    },
+    failureAlt: {
+        title: 'Warrant Alert!',
+        log: "You say the wrong name! {{target.name}} shoves you with a halberd shaft and declares an arrest! (-5 HP, -5 Kingdom Standing)",
+        effects: [
+            { target: 'PLAYER', field: 'stats.hp', op: 'SUB', value: 5 },
+            { target: 'TARGET', field: 'variables.relation', op: 'SUB', value: 25 },
+            { target: 'TARGET', field: 'variables.trust', op: 'SUB', value: 20 },
+            { target: 'TARGET', field: 'variables.mood', op: 'SET', value: 'hostile' },
+            { target: 'FACTION', targetId: 'kingdom', field: 'standing', op: 'SUB', value: 5 }
+        ],
+        trigger: 'COMBAT'
     }
 };
 
@@ -359,8 +466,13 @@ export const ACT_GUARD_DEFUSE: ActionDefinition = {
   isCheck: true,
   checkAttribute: 'cha',
   difficultyClass: 12,
+  successAltMode: 'BY_MARGIN',
+  successAltMargin: 4,
+  failureAltMode: 'RANDOM_CHANCE',
+  failureAltChance: 50,
   success: {
-      log: "You lower your posture and soothe {{target.name}}'s suspicions.",
+      title: 'Tensions Eased',
+      log: "You lower your posture and soothe {{target.name}}'s suspicions. (+22 Relation, +10 Trust)",
       effects: [
           { target: 'TARGET', field: 'variables.relation', op: 'ADD', value: 22 },
           { target: 'TARGET', field: 'variables.trust', op: 'ADD', value: 10 },
@@ -372,10 +484,35 @@ export const ACT_GUARD_DEFUSE: ActionDefinition = {
       ],
       trigger: 'CLOSE'
   },
-  failure: {
-      log: "{{target.name}} slams their halberd down. 'Enough excuses—draw steel!'",
+  successAlt: {
+      title: 'Full Pardon & Favor',
+      log: "Your candor wins {{target.name}} over completely—they clear your slate with the watch! (+35 Relation, +5 Kingdom Standing, +20 XP)",
       effects: [
-          { target: 'TARGET', field: 'variables.relation', op: 'SUB', value: 15 }
+          { target: 'PLAYER', field: 'stats.xp', op: 'ADD', value: 20 },
+          { target: 'TARGET', field: 'variables.relation', op: 'ADD', value: 35 },
+          { target: 'TARGET', field: 'variables.trust', op: 'ADD', value: 20 },
+          { target: 'TARGET', field: 'variables.mood', op: 'SET', value: 'friendly' },
+          { target: 'FACTION', targetId: 'kingdom', field: 'standing', op: 'ADD', value: 5 }
+      ],
+      trigger: 'CLOSE'
+  },
+  failure: {
+      title: 'Heavy Bail Fine',
+      log: "{{target.name}} demands immediate bail before letting you walk. (-20 Gold, -10 Relation)",
+      effects: [
+          { target: 'PLAYER', field: 'gold', op: 'SUB', value: 20 },
+          { target: 'TARGET', field: 'variables.relation', op: 'SUB', value: 10 },
+          { target: 'TARGET', field: 'variables.mood', op: 'SET', value: 'suspicious' }
+      ],
+      trigger: 'CLOSE'
+  },
+  failureAlt: {
+      title: 'Halberds Drawn!',
+      log: "{{target.name}} slams their halberd down. 'Enough excuses—draw steel!' (-4 HP, -15 Relation)",
+      effects: [
+          { target: 'PLAYER', field: 'stats.hp', op: 'SUB', value: 4 },
+          { target: 'TARGET', field: 'variables.relation', op: 'SUB', value: 15 },
+          { target: 'FACTION', targetId: 'kingdom', field: 'standing', op: 'SUB', value: 4 }
       ],
       trigger: 'COMBAT'
   }
@@ -405,23 +542,66 @@ export const ACT_PURIFY_SANCTUM: ActionDefinition = {
   isCheck: true,
   checkAttribute: 'wis',
   difficultyClass: 14,
+  successAltMode: 'BY_MARGIN',
+  successAltMargin: 4,
+  failureAltMode: 'BY_MARGIN',
+  failureAltMargin: 4,
   success: {
-    log: "Your blessing steadies the region! (+1 Power, +5 Stability)",
+    title: 'Steady Blessing',
+    log: "Your blessing steadies the region! (+1 Power, +5 Stability, +20 XP)",
     effects: [
         { target: 'PLAYER', field: 'power', op: 'ADD', value: 1 },
+        { target: 'PLAYER', field: 'stats.xp', op: 'ADD', value: 20 },
         { target: 'WORLD', field: 'stability', op: 'ADD', value: 5 },
         { target: 'GAME', field: 'sanctumsBlessed', op: 'ADD', value: 1 }
     ],
     trigger: 'CLOSE'
   },
+  successAlt: {
+    title: 'Radiant Miracle',
+    log: "Golden fire sweeps the altar, mending body and spirit! (+2 Power, +10 Stability, +15 HP/MP, +2 WIS, +40 XP)",
+    effects: [
+        { target: 'PLAYER', field: 'power', op: 'ADD', value: 2 },
+        { target: 'PLAYER', field: 'stats.hp', op: 'ADD', value: 15 },
+        { target: 'PLAYER', field: 'stats.mana', op: 'ADD', value: 15 },
+        { target: 'PLAYER', field: 'stats.xp', op: 'ADD', value: 40 },
+        {
+            target: 'PLAYER',
+            field: 'activeBuffs',
+            op: 'PUSH',
+            value: { attribute: 'wis', amount: 2, duration: 10, name: 'Radiant Clarity' }
+        },
+        { target: 'WORLD', field: 'stability', op: 'ADD', value: 10 },
+        { target: 'GAME', field: 'sanctumsBlessed', op: 'ADD', value: 1 }
+    ],
+    trigger: 'CLOSE'
+  },
   failure: {
-     log: "The ritual falters, leaving you drained. (-2 CON)",
+     title: 'Backlash Drain',
+     log: "The ritual falters, siphoning your focus and vigor. (-6 Mana, -2 CON)",
      effects: [
+         { target: 'PLAYER', field: 'stats.mana', op: 'SUB', value: 6 },
          {
              target: 'PLAYER',
              field: 'activeBuffs',
              op: 'PUSH',
              value: { attribute: 'con', amount: -2, duration: 5, name: 'Ritual Fatigue' }
+         }
+     ],
+     trigger: 'CLOSE'
+  },
+  failureAlt: {
+     title: 'Corrupted Pulse',
+     log: "A dark tremor shatters the ward, scorching you and unsettling the shrine! (-8 HP, -10 Mana, -5 Stability, -2 WIS)",
+     effects: [
+         { target: 'PLAYER', field: 'stats.hp', op: 'SUB', value: 8 },
+         { target: 'PLAYER', field: 'stats.mana', op: 'SUB', value: 10 },
+         { target: 'WORLD', field: 'stability', op: 'SUB', value: 5 },
+         {
+             target: 'PLAYER',
+             field: 'activeBuffs',
+             op: 'PUSH',
+             value: { attribute: 'wis', amount: -2, duration: 6, name: 'Warded Shock' }
          }
      ],
      trigger: 'CLOSE'
@@ -452,7 +632,12 @@ export const ACT_STEALTH_AMBUSH: ActionDefinition = {
   isCheck: true,
   checkAttribute: 'dex',
   difficultyClass: 12,
+  successAltMode: 'BY_MARGIN',
+  successAltMargin: 4,
+  failureAltMode: 'BY_MARGIN',
+  failureAltMargin: 4,
   success: {
+    title: 'Clean Ambush',
     log: 'You strike from the shadows before they can react! (+25 XP, +15 Gold)',
     effects: [
       { target: 'PLAYER', field: 'stats.xp', op: 'ADD', value: 25 },
@@ -461,8 +646,38 @@ export const ACT_STEALTH_AMBUSH: ActionDefinition = {
     ],
     trigger: 'CLOSE',
   },
+  successAlt: {
+    title: 'Shadow Takedown',
+    log: 'A flawless strike from cover leaves them reeling as you seize their spoils! (+40 XP, +30 Gold, +1 Healing Potion)',
+    effects: [
+      { target: 'PLAYER', field: 'stats.xp', op: 'ADD', value: 40 },
+      { target: 'PLAYER', field: 'gold', op: 'ADD', value: 30 },
+      { target: 'PLAYER', field: 'inventory', op: 'ADD', value: { itemId: 'potion_heal', quantity: 1 } },
+      { target: 'TARGET', field: 'variables.fear', op: 'ADD', value: 30 }
+    ],
+    trigger: 'CLOSE',
+  },
   failure: {
-    log: 'A snapping twig betrays your position—prepare to fight!',
+    title: 'Spotted & Clipped',
+    log: 'A snapping twig betrays your position—their reflex blow clips you before combat! (-6 HP)',
+    effects: [
+      { target: 'PLAYER', field: 'stats.hp', op: 'SUB', value: 6 }
+    ],
+    trigger: 'COMBAT',
+  },
+  failureAlt: {
+    title: 'Counter-Ambush!',
+    log: 'They were expecting a flank! You stumble into their snare before blades clash! (-10 HP, -5 Stamina, -2 DEX)',
+    effects: [
+      { target: 'PLAYER', field: 'stats.hp', op: 'SUB', value: 10 },
+      { target: 'PLAYER', field: 'stats.stamina', op: 'SUB', value: 5 },
+      {
+        target: 'PLAYER',
+        field: 'activeBuffs',
+        op: 'PUSH',
+        value: { attribute: 'dex', amount: -2, duration: 4, name: 'Off-Balance' }
+      }
+    ],
     trigger: 'COMBAT',
   },
 };
@@ -472,7 +687,12 @@ export const ACT_SCOUT_WEAKNESS: ActionDefinition = {
   isCheck: true,
   checkAttribute: 'wis',
   difficultyClass: 11,
+  successAltMode: 'BY_MARGIN',
+  successAltMargin: 4,
+  failureAltMode: 'RANDOM_CHANCE',
+  failureAltChance: 50,
   success: {
+    title: 'Spotted Opening',
     log: 'You study their movements and spot an opening. (+20 XP, +5 Mana)',
     effects: [
       { target: 'PLAYER', field: 'stats.xp', op: 'ADD', value: 20 },
@@ -480,9 +700,42 @@ export const ACT_SCOUT_WEAKNESS: ActionDefinition = {
     ],
     trigger: 'CLOSE',
   },
+  successAlt: {
+    title: 'Complete Tactical Read',
+    log: 'You map every flaw in their guard and steel your nerve! (+35 XP, +10 Mana, +2 DEX)',
+    effects: [
+      { target: 'PLAYER', field: 'stats.xp', op: 'ADD', value: 35 },
+      { target: 'PLAYER', field: 'stats.mana', op: 'ADD', value: 10 },
+      {
+        target: 'PLAYER',
+        field: 'activeBuffs',
+        op: 'PUSH',
+        value: { attribute: 'dex', amount: 2, duration: 6, name: 'Tactical Insight' }
+      }
+    ],
+    trigger: 'CLOSE',
+  },
   failure: {
-    log: 'You misread their stance and lose your footing. (-3 Stamina)',
-    effects: [{ target: 'PLAYER', field: 'stats.stamina', op: 'SUB', value: 3 }],
+    title: 'Feinted Off-Guard',
+    log: 'You misread their stance and lose your footing! (-5 HP, -4 Stamina)',
+    effects: [
+      { target: 'PLAYER', field: 'stats.hp', op: 'SUB', value: 5 },
+      { target: 'PLAYER', field: 'stats.stamina', op: 'SUB', value: 4 }
+    ],
+    trigger: 'CLOSE',
+  },
+  failureAlt: {
+    title: 'Caught Watching',
+    log: 'They catch you sizing them up and hurl a jagged stone! (-7 HP, -2 WIS)',
+    effects: [
+      { target: 'PLAYER', field: 'stats.hp', op: 'SUB', value: 7 },
+      {
+        target: 'PLAYER',
+        field: 'activeBuffs',
+        op: 'PUSH',
+        value: { attribute: 'wis', amount: -2, duration: 4, name: 'Rattled Focus' }
+      }
+    ],
     trigger: 'CLOSE',
   },
 };
@@ -492,12 +745,17 @@ export const ACT_PICKPOCKET: ActionDefinition = {
   isCheck: true,
   checkAttribute: 'dex',
   difficultyClass: 13,
+  successAltMode: 'BY_MARGIN',
+  successAltMargin: 4,
+  failureAltMode: 'RANDOM_CHANCE',
+  failureAltChance: 50,
   success: {
+    title: 'Light Fingers',
     log: 'Nimble fingers lift a heavy coin pouch from {{target.name}}! (+25 Gold, +15 XP)',
     effects: [
       { target: 'PLAYER', field: 'gold', op: 'ADD', value: 25 },
       { target: 'PLAYER', field: 'stats.xp', op: 'ADD', value: 15 },
-      { target: 'TARGET', field: 'variables.trust', op: 'SUB', value: 20 },
+      { target: 'TARGET', field: 'variables.trust', op: 'SUB', value: 15 },
       { target: 'TARGET', field: 'variables.timesRobbed', op: 'ADD', value: 1 }
     ],
     nextDialogues: [
@@ -506,12 +764,46 @@ export const ACT_PICKPOCKET: ActionDefinition = {
     ],
     trigger: 'CLOSE',
   },
-  failure: {
-    log: '"Thief!" {{target.name}} catches your hand on their purse strings!',
+  successAlt: {
+    title: 'Master Heist',
+    log: 'Without a whisper, you lift {{target.name}}\'s velvet reserve and a tonic! (+45 Gold, +1 Healing Potion, +30 XP)',
     effects: [
-      { target: 'TARGET', field: 'variables.relation', op: 'SUB', value: 35 },
+      { target: 'PLAYER', field: 'gold', op: 'ADD', value: 45 },
+      { target: 'PLAYER', field: 'inventory', op: 'ADD', value: { itemId: 'potion_heal', quantity: 1 } },
+      { target: 'PLAYER', field: 'stats.xp', op: 'ADD', value: 30 },
+      { target: 'TARGET', field: 'variables.timesRobbed', op: 'ADD', value: 1 }
+    ],
+    nextDialogues: [
+      "Must have left my spare purse back at the inn... odd.",
+      "Stay sharp—the road feels strangely busy today."
+    ],
+    trigger: 'CLOSE',
+  },
+  failure: {
+    title: 'Caught & Fined',
+    log: '{{target.name}} grabs your wrist and forces restitution to avoid the watch! (-20 Gold, -30 Relation, -6 Merchants Standing)',
+    effects: [
+      { target: 'PLAYER', field: 'gold', op: 'SUB', value: 20 },
+      { target: 'TARGET', field: 'variables.relation', op: 'SUB', value: 30 },
       { target: 'TARGET', field: 'variables.trust', op: 'SUB', value: 25 },
-      { target: 'TARGET', field: 'variables.mood', op: 'SET', value: 'furious' }
+      { target: 'TARGET', field: 'variables.mood', op: 'SET', value: 'furious' },
+      { target: 'FACTION', targetId: 'merchants', field: 'standing', op: 'SUB', value: 6 }
+    ],
+    nextDialogues: [
+      "Keep your grubby hands off my stall, thief—you've already paid once.",
+      "One more trick and I'll call every guard in the square."
+    ],
+    trigger: 'CLOSE',
+  },
+  failureAlt: {
+    title: 'Alarm Raised!',
+    log: '"THIEF!" {{target.name}} catches your hand, strikes your forearm, and lunges! (-4 HP, -35 Relation, -8 Merchants Standing)',
+    effects: [
+      { target: 'PLAYER', field: 'stats.hp', op: 'SUB', value: 4 },
+      { target: 'TARGET', field: 'variables.relation', op: 'SUB', value: 35 },
+      { target: 'TARGET', field: 'variables.trust', op: 'SUB', value: 30 },
+      { target: 'TARGET', field: 'variables.mood', op: 'SET', value: 'furious' },
+      { target: 'FACTION', targetId: 'merchants', field: 'standing', op: 'SUB', value: 8 }
     ],
     trigger: 'COMBAT',
   },
@@ -522,17 +814,53 @@ export const ACT_FORAGE_SUPPLIES: ActionDefinition = {
   isCheck: true,
   checkAttribute: 'wis',
   difficultyClass: 10,
+  successAltMode: 'RANDOM_CHANCE',
+  successAltChance: 40,
+  failureAltMode: 'RANDOM_CHANCE',
+  failureAltChance: 50,
   success: {
-    log: 'You uncover rare wild herbs and a traveler’s cache! (+1 Red Herb, +20 XP)',
+    title: 'Fresh Herbs',
+    log: 'You uncover wild medicinal roots beneath the moss! (+1 Red Herb, +20 XP)',
     effects: [
       { target: 'PLAYER', field: 'inventory', op: 'ADD', value: { itemId: 'red_herb', quantity: 1 } },
       { target: 'PLAYER', field: 'stats.xp', op: 'ADD', value: 20 },
     ],
     trigger: 'CLOSE',
   },
+  successAlt: {
+    title: 'Hidden Ranger Cache',
+    log: 'Beneath a hollow stump lies a dry ranger satchel! (+2 Red Herbs, +1 Blue Herb, +20 Gold, +30 XP)',
+    effects: [
+      { target: 'PLAYER', field: 'inventory', op: 'ADD', value: { itemId: 'red_herb', quantity: 2 } },
+      { target: 'PLAYER', field: 'inventory', op: 'ADD', value: { itemId: 'blue_herb', quantity: 1 } },
+      { target: 'PLAYER', field: 'gold', op: 'ADD', value: 20 },
+      { target: 'PLAYER', field: 'stats.xp', op: 'ADD', value: 30 },
+    ],
+    trigger: 'CLOSE',
+  },
   failure: {
-    log: 'Only thorny brambles and damp moss here. (-2 Stamina)',
-    effects: [{ target: 'PLAYER', field: 'stats.stamina', op: 'SUB', value: 2 }],
+    title: 'Venomous Thorns',
+    log: 'A hidden briar lashes your hand with stinging sap! (-5 HP, -3 Stamina, -1 DEX)',
+    effects: [
+      { target: 'PLAYER', field: 'stats.hp', op: 'SUB', value: 5 },
+      { target: 'PLAYER', field: 'stats.stamina', op: 'SUB', value: 3 },
+      {
+        target: 'PLAYER',
+        field: 'activeBuffs',
+        op: 'PUSH',
+        value: { attribute: 'dex', amount: -1, duration: 4, name: 'Briar Sting' }
+      }
+    ],
+    trigger: 'CLOSE',
+  },
+  failureAlt: {
+    title: 'Poacher Snare Trap!',
+    log: 'Iron jaws snap shut around your boot and scatter coins in the brush! (-8 HP, -10 Gold, -4 Stamina)',
+    effects: [
+      { target: 'PLAYER', field: 'stats.hp', op: 'SUB', value: 8 },
+      { target: 'PLAYER', field: 'gold', op: 'SUB', value: 10 },
+      { target: 'PLAYER', field: 'stats.stamina', op: 'SUB', value: 4 },
+    ],
     trigger: 'CLOSE',
   },
 };

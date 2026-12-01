@@ -1,4 +1,4 @@
-import { Agent, ItemDefinition } from '../types';
+import { Agent, ItemDefinition, SkillCheckOutcomeTier } from '../types';
 import { ITEM_DEFINITIONS } from '../static/itemData';
 import { getCustomNpcVariables, normalizeAgentVariables } from './variableEngine';
 
@@ -31,6 +31,8 @@ export interface EncounterOutcomeReport {
   headline: string;
   narrativeMessages: string[];
   rollSummary?: string;
+  outcomeTitle?: string;
+  outcomeTier?: SkillCheckOutcomeTier;
   gains: EncounterGainEntry[];
   success: boolean;
 }
@@ -285,6 +287,8 @@ export function buildEncounterOutcomeReport(params: {
   actionLabel: string;
   logs: string[];
   rollSummary?: string;
+  outcomeTitle?: string;
+  outcomeTier?: SkillCheckOutcomeTier;
   success?: boolean;
   itemsCatalog?: Record<string, ItemDefinition>;
 }): EncounterOutcomeReport {
@@ -298,6 +302,8 @@ export function buildEncounterOutcomeReport(params: {
     actionLabel,
     logs,
     rollSummary,
+    outcomeTitle,
+    outcomeTier,
     success = true,
     itemsCatalog = ITEM_DEFINITIONS,
   } = params;
@@ -337,6 +343,8 @@ export function buildEncounterOutcomeReport(params: {
     headline,
     narrativeMessages: cleanedLogs.length > 0 ? cleanedLogs : [headline],
     rollSummary,
+    outcomeTitle,
+    outcomeTier,
     gains,
     success,
   };

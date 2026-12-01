@@ -2,12 +2,18 @@ import {
   ActionDefinition,
   ActionEffect,
   Agent,
+  AudioEffectDirective,
   CardSwipeSlot,
+  CinematicEffectDirective,
   ComparisonOp,
   Condition,
+  CreateLocationEffectPayload,
   EventOption,
+  InlineCinematicPayload,
   InventoryItem,
+  NpcAttachedOptionPayload,
   NpcVariables,
+  QuestEffectDirective,
   StoryTreeState,
   VariableValue,
   WorldNode,
@@ -73,6 +79,10 @@ export interface UniversalMutationResult {
   location?: WorldNode;
   updatedOtherAgents: Record<string, Agent>;
   updatedOtherLocations: Record<string, WorldNode>;
+  createdLocations: Record<string, WorldNode>;
+  spawnedAgents: Record<string, Agent>;
+  despawnedAgentIds: string[];
+  playerTeleportLocationId?: string;
   factionChanges: Record<string, { op: 'ADD' | 'SUB' | 'SET'; value: number }>;
   worldVariables: Record<string, VariableValue>;
   worldVariablesChanged: boolean;
@@ -82,6 +92,9 @@ export interface UniversalMutationResult {
   activateStoryNodeId?: string;
   turnDelta: number;
   turnSet?: number;
+  audioDirectives: AudioEffectDirective[];
+  cinematicDirectives: CinematicEffectDirective[];
+  questDirectives: QuestEffectDirective[];
   effectNotes: string[];
 }
 
@@ -365,7 +378,8 @@ export const evaluateCondition = (
 
     case 'LOCATION_VAR': {
       const key = (cond.key || 'stability').trim();
-      const actual = readVariableByPath(location, key);
+      const directVal = readVariableByPath(location, key);
+      const actual = directVal !== undefined ? directVal : location.variables?.[key];
       const defaultOp: ComparisonOp =
         typeof coerceVariableValue(cond.value) === 'number' ? '>=' : '==';
       return evaluateComparison(actual, cond.op || defaultOp, cond.value);
@@ -449,31 +463,27 @@ export const resolveDynamicOption = (
     }
   }
 
+  const mergeActionOutcome = (
+    base?: ActionDefinition['success'],
+    override?: ActionDefinition['success']
+  ) => {
+    if (!override) return base;
+    return {
+      ...(base || {}),
+      ...override,
+      effects: override.effects !== undefined ? override.effects : base?.effects,
+    };
+  };
+
   const template = resolvedAction?.id && actionsMap ? actionsMap[resolvedAction.id] : undefined;
   const mergedAction: ActionDefinition = template
     ? {
         ...template,
         ...resolvedAction,
-        success: resolvedAction.success
-          ? {
-              ...(template.success || {}),
-              ...resolvedAction.success,
-              effects:
-                resolvedAction.success.effects !== undefined
-                  ? resolvedAction.success.effects
-                  : template.success?.effects,
-            }
-          : template.success,
-        failure: resolvedAction.failure
-          ? {
-              ...(template.failure || {}),
-              ...resolvedAction.failure,
-              effects:
-                resolvedAction.failure.effects !== undefined
-                  ? resolvedAction.failure.effects
-                  : template.failure?.effects,
-            }
-          : template.failure,
+        success: mergeActionOutcome(template.success, resolvedAction.success),
+        successAlt: mergeActionOutcome(template.successAlt, resolvedAction.successAlt),
+        failure: mergeActionOutcome(template.failure, resolvedAction.failure),
+        failureAlt: mergeActionOutcome(template.failureAlt, resolvedAction.failureAlt),
       }
     : resolvedAction;
 
@@ -575,7 +585,13 @@ const applyMutationToEntity = (entity: any, effect: ActionEffect): { entity: any
   // Auto-init array fields
   if (
     current[lastKey] === undefined &&
-    (effect.op === 'PUSH' || effect.op === 'REMOVE' || (effect.op === 'SET' && lastKey === 'dialogues'))
+    (effect.op === 'PUSH' ||
+      effect.op === 'ADD' ||
+      effect.op === 'REMOVE' ||
+      (effect.op === 'SET' &&
+        (lastKey === 'dialogues' ||
+          lastKey === 'attachedOptions' ||
+          lastKey === 'removedOptionIds')))
   ) {
     if (
       [
@@ -588,6 +604,11 @@ const applyMutationToEntity = (entity: any, effect: ActionEffect): { entity: any
         'weaknesses',
         'knownAbilities',
         'knownSpells',
+        'attachedOptions',
+        'removedOptionIds',
+        'neighbors',
+        'presentAgentIds',
+        'resources',
       ].includes(lastKey)
     ) {
       current[lastKey] = [];
@@ -595,6 +616,71 @@ const applyMutationToEntity = (entity: any, effect: ActionEffect): { entity: any
   }
 
   const currentVal = current[lastKey];
+
+  // 0. NPC ATTACHED CARD OPTIONS (adds/replaces/removes card options on an NPC without touching global EventDefinitions)
+  if (lastKey === 'attachedOptions') {
+    const existing: EventOption[] = Array.isArray(currentVal) ? [...currentVal] : [];
+    const toEventOption = (raw: any): EventOption | null => {
+      if (!raw || typeof raw !== 'object') return null;
+      if (raw.action && typeof raw.action === 'object' && raw.label) {
+        return {
+          ...raw,
+          id: raw.id || `opt_npc_${raw.action.id || Date.now()}`,
+        } as EventOption;
+      }
+      const payload = raw as NpcAttachedOptionPayload;
+      const actionId = String(payload.actionId || payload.action?.id || '').trim();
+      const label = String(payload.label || '').trim();
+      if (!actionId || !label) return null;
+      return {
+        id: payload.id?.trim() || `opt_npc_${actionId}`,
+        label,
+        slot: payload.slot,
+        priority: payload.priority ?? 10,
+        action: payload.action || { id: actionId },
+      };
+    };
+
+    if (effect.op === 'SET') {
+      const incoming = Array.isArray(effect.value)
+        ? effect.value.map(toEventOption).filter((o): o is EventOption => Boolean(o))
+        : effect.value
+          ? [toEventOption(effect.value)].filter((o): o is EventOption => Boolean(o))
+          : [];
+      current[lastKey] = incoming;
+      return { entity: target, note: `card options updated (${incoming.length})` };
+    }
+
+    if (effect.op === 'PUSH' || effect.op === 'ADD') {
+      const opt = toEventOption(effect.value);
+      if (opt) {
+        const dupIdx = existing.findIndex((o) => o.id === opt.id);
+        if (dupIdx >= 0) existing[dupIdx] = opt;
+        else existing.push(opt);
+        current[lastKey] = existing;
+        // If this option had been previously hidden on this NPC, un-hide it
+        if (Array.isArray(target.removedOptionIds)) {
+          target.removedOptionIds = target.removedOptionIds.filter((rid: string) => rid !== opt.id);
+        }
+        return { entity: target, note: `gained option "${opt.label}"` };
+      }
+      return { entity: target };
+    }
+
+    if (effect.op === 'REMOVE') {
+      const removeKey =
+        typeof effect.value === 'string'
+          ? effect.value.trim()
+          : String(effect.value?.id || effect.value?.actionId || '').trim();
+      if (removeKey) {
+        current[lastKey] = existing.filter(
+          (o) => o.id !== removeKey && o.action?.id !== removeKey
+        );
+        return { entity: target, note: `removed option "${removeKey}"` };
+      }
+      return { entity: target };
+    }
+  }
 
   // 1. DIALOGUES
   if (lastKey === 'dialogues') {
@@ -784,12 +870,38 @@ const applyMutationToEntity = (entity: any, effect: ActionEffect): { entity: any
     };
   }
 
-  // 7. STRING / GENERAL SET (e.g. variables.mood, controllingFaction, role, custom text vars)
+  // 7. STRING / GENERAL SET (e.g. variables.mood, icon PNG, controllingFaction, role, backgroundImage, name, description)
   if (effect.op === 'SET') {
-    current[lastKey] = coercedVal;
+    const rawStrFields = new Set([
+      'icon',
+      'backgroundImage',
+      'name',
+      'description',
+      'locationId',
+      'controllingFaction',
+      'environmentTheme',
+      'type',
+      'role',
+      'cueId',
+      'cadence',
+    ]);
+    const finalVal =
+      rawStrFields.has(lastKey) && typeof effect.value === 'string'
+        ? effect.value.trim()
+        : coercedVal;
+    current[lastKey] = finalVal;
+    const note = isVariablesScope
+      ? `${lastKey} = ${String(finalVal)}`
+      : lastKey === 'icon'
+        ? 'appearance changed'
+        : lastKey === 'backgroundImage' || lastKey === 'environmentTheme'
+          ? `scenery updated`
+          : lastKey === 'name'
+            ? `renamed to "${String(finalVal)}"`
+            : undefined;
     return {
       entity: target,
-      note: isVariablesScope ? `${lastKey} = ${String(coercedVal)}` : undefined,
+      note,
     };
   }
 
@@ -808,6 +920,10 @@ export const applyUniversalEffects = (
 
   const updatedOtherAgents: Record<string, Agent> = {};
   const updatedOtherLocations: Record<string, WorldNode> = {};
+  const createdLocations: Record<string, WorldNode> = {};
+  const spawnedAgents: Record<string, Agent> = {};
+  const despawnedAgentIds: string[] = [];
+  let playerTeleportLocationId: string | undefined;
   const factionChanges: Record<string, { op: 'ADD' | 'SUB' | 'SET'; value: number }> = {};
   const worldVariables: Record<string, VariableValue> = { ...(input.worldVariables || {}) };
   let worldVariablesChanged = false;
@@ -817,49 +933,383 @@ export const applyUniversalEffects = (
   let activateStoryNodeId: string | undefined;
   let turnDelta = 0;
   let turnSet: number | undefined;
+  const audioDirectives: AudioEffectDirective[] = [];
+  const cinematicDirectives: CinematicEffectDirective[] = [];
+  const questDirectives: QuestEffectDirective[] = [];
   const effectNotes: string[] = [];
+
+  const getMutableLocation = (locId: string): WorldNode | undefined => {
+    if (!locId) return undefined;
+    if (location && location.id === locId) return location;
+    if (updatedOtherLocations[locId]) return updatedOtherLocations[locId];
+    if (createdLocations[locId]) return createdLocations[locId];
+    if (input.worldNodes?.[locId]) {
+      updatedOtherLocations[locId] = JSON.parse(JSON.stringify(input.worldNodes[locId])) as WorldNode;
+      return updatedOtherLocations[locId];
+    }
+    return undefined;
+  };
+
+  const commitLocation = (node: WorldNode) => {
+    if (location && node.id === location.id) {
+      location = node;
+    } else {
+      updatedOtherLocations[node.id] = node;
+      if (createdLocations[node.id]) {
+        createdLocations[node.id] = node;
+      }
+    }
+  };
+
+  const syncAgentMoveBetweenLocations = (agentId: string, oldLocId?: string, newLocId?: string) => {
+    if (!agentId || !newLocId || oldLocId === newLocId) return;
+    if (oldLocId) {
+      const oldNode = getMutableLocation(oldLocId);
+      if (oldNode) {
+        oldNode.presentAgentIds = (oldNode.presentAgentIds || []).filter((id) => id !== agentId);
+        commitLocation(oldNode);
+      }
+    }
+    const newNode = getMutableLocation(newLocId);
+    if (newNode) {
+      if (!Array.isArray(newNode.presentAgentIds)) newNode.presentAgentIds = [];
+      if (!newNode.presentAgentIds.includes(agentId)) {
+        newNode.presentAgentIds.push(agentId);
+      }
+      commitLocation(newNode);
+    }
+  };
+
+  const linkNeighborsBidirectional = (locAId: string, locBId: string, connect: boolean) => {
+    if (!locAId || !locBId || locAId === locBId) return;
+    const nodeA = getMutableLocation(locAId);
+    const nodeB = getMutableLocation(locBId);
+    if (nodeA) {
+      const list = Array.isArray(nodeA.neighbors) ? [...nodeA.neighbors] : [];
+      if (connect) {
+        if (!list.includes(locBId)) list.push(locBId);
+      } else {
+        const idx = list.indexOf(locBId);
+        if (idx >= 0) list.splice(idx, 1);
+      }
+      nodeA.neighbors = list;
+      commitLocation(nodeA);
+    }
+    if (nodeB) {
+      const list = Array.isArray(nodeB.neighbors) ? [...nodeB.neighbors] : [];
+      if (connect) {
+        if (!list.includes(locAId)) list.push(locAId);
+      } else {
+        const idx = list.indexOf(locAId);
+        if (idx >= 0) list.splice(idx, 1);
+      }
+      nodeB.neighbors = list;
+      commitLocation(nodeB);
+    }
+  };
+
+  const stripAgentFromAllKnownLocations = (agentId: string) => {
+    if (location && location.presentAgentIds?.includes(agentId)) {
+      location.presentAgentIds = location.presentAgentIds.filter((id) => id !== agentId);
+    }
+    const allIds = new Set<string>([
+      ...Object.keys(input.worldNodes || {}),
+      ...Object.keys(updatedOtherLocations),
+      ...Object.keys(createdLocations),
+    ]);
+    allIds.forEach((locId) => {
+      if (location && locId === location.id) return;
+      const existing = updatedOtherLocations[locId] || createdLocations[locId] || input.worldNodes?.[locId];
+      if (existing && existing.presentAgentIds?.includes(agentId)) {
+        const cloned = getMutableLocation(locId);
+        if (cloned) {
+          cloned.presentAgentIds = cloned.presentAgentIds.filter((id) => id !== agentId);
+          commitLocation(cloned);
+        }
+      }
+    });
+  };
 
   for (const eff of effects) {
     if (!eff || !eff.target || !eff.field) continue;
 
     if (eff.target === 'PLAYER') {
+      const prevLoc = player.locationId;
       const res = applyMutationToEntity(player, eff);
       player = res.entity;
-      if (res.note) effectNotes.push(`Hero ${res.note}`);
+      if (eff.field === 'locationId' && player.locationId && player.locationId !== prevLoc) {
+        syncAgentMoveBetweenLocations(player.id, prevLoc, player.locationId);
+        playerTeleportLocationId = player.locationId;
+        const destName = getMutableLocation(player.locationId)?.name || player.locationId;
+        effectNotes.push(`Moved to ${destName}`);
+      } else if (res.note) {
+        effectNotes.push(`Hero ${res.note}`);
+      }
     } else if (eff.target === 'TARGET') {
-      const res = applyMutationToEntity(target, eff);
-      target = res.entity;
-      if (res.note) effectNotes.push(`${target.name} ${res.note}`);
-    } else if (eff.target === 'AGENT') {
-      const specificId = eff.targetId?.trim();
-      if (!specificId || specificId === target.id) {
+      if (eff.field === 'despawn' && Boolean(coerceVariableValue(eff.value))) {
+        target.stats.hp = 0;
+        despawnedAgentIds.push(target.id);
+        stripAgentFromAllKnownLocations(target.id);
+        effectNotes.push(`${target.name} departed`);
+      } else {
+        const prevLoc = target.locationId;
         const res = applyMutationToEntity(target, eff);
         target = res.entity;
-        if (res.note) effectNotes.push(`${target.name} ${res.note}`);
+        if (eff.field === 'locationId' && target.locationId && target.locationId !== prevLoc) {
+          syncAgentMoveBetweenLocations(target.id, prevLoc, target.locationId);
+          const destName = getMutableLocation(target.locationId)?.name || target.locationId;
+          effectNotes.push(`${target.name} relocated to ${destName}`);
+        } else if (res.note) {
+          effectNotes.push(`${target.name} ${res.note}`);
+        }
+      }
+    } else if (eff.target === 'AGENT') {
+      const specificId = eff.targetId?.trim();
+      if (eff.field === 'spawnAtLocation') {
+        const template =
+          (specificId && (updatedOtherAgents[specificId] || input.agents?.[specificId])) ||
+          (eff.value && typeof eff.value === 'object' && eff.value.templateAgentId
+            ? input.agents?.[String(eff.value.templateAgentId)]
+            : undefined);
+        const destLocId =
+          typeof eff.value === 'string'
+            ? eff.value.trim() || location?.id
+            : String(eff.value?.locationId || location?.id || '').trim();
+        if (template && destLocId) {
+          const customNewId =
+            typeof eff.value === 'object' && eff.value?.newId
+              ? String(eff.value.newId).trim()
+              : `${template.id}_spawn_${Object.keys(spawnedAgents).length + 1}`;
+          const cloned: Agent = JSON.parse(JSON.stringify(template));
+          cloned.id = customNewId;
+          cloned.locationId = destLocId;
+          if (typeof eff.value === 'object' && eff.value?.name) {
+            cloned.name = String(eff.value.name).trim();
+          }
+          if (typeof eff.value === 'object' && eff.value?.icon) {
+            cloned.icon = String(eff.value.icon).trim();
+          }
+          if (cloned.stats.hp <= 0) {
+            cloned.stats.hp = cloned.stats.maxHp || 30;
+          }
+          spawnedAgents[cloned.id] = cloned;
+          updatedOtherAgents[cloned.id] = cloned;
+          const destNode = getMutableLocation(destLocId);
+          if (destNode) {
+            if (!Array.isArray(destNode.presentAgentIds)) destNode.presentAgentIds = [];
+            if (!destNode.presentAgentIds.includes(cloned.id)) {
+              destNode.presentAgentIds.push(cloned.id);
+            }
+            commitLocation(destNode);
+          }
+          effectNotes.push(`${cloned.name} arrived at ${destNode?.name || destLocId}`);
+        }
+      } else if (!specificId || specificId === target.id) {
+        if (eff.field === 'despawn' && Boolean(coerceVariableValue(eff.value))) {
+          target.stats.hp = 0;
+          despawnedAgentIds.push(target.id);
+          stripAgentFromAllKnownLocations(target.id);
+          effectNotes.push(`${target.name} departed`);
+        } else {
+          const prevLoc = target.locationId;
+          const res = applyMutationToEntity(target, eff);
+          target = res.entity;
+          if (eff.field === 'locationId' && target.locationId && target.locationId !== prevLoc) {
+            syncAgentMoveBetweenLocations(target.id, prevLoc, target.locationId);
+            const destName = getMutableLocation(target.locationId)?.name || target.locationId;
+            effectNotes.push(`${target.name} relocated to ${destName}`);
+          } else if (res.note) {
+            effectNotes.push(`${target.name} ${res.note}`);
+          }
+        }
       } else if (specificId === player.id) {
+        const prevLoc = player.locationId;
         const res = applyMutationToEntity(player, eff);
         player = res.entity;
-        if (res.note) effectNotes.push(`Hero ${res.note}`);
+        if (eff.field === 'locationId' && player.locationId && player.locationId !== prevLoc) {
+          syncAgentMoveBetweenLocations(player.id, prevLoc, player.locationId);
+          playerTeleportLocationId = player.locationId;
+        } else if (res.note) {
+          effectNotes.push(`Hero ${res.note}`);
+        }
       } else {
         const source = updatedOtherAgents[specificId] || input.agents?.[specificId];
         if (source) {
-          const res = applyMutationToEntity(source, eff);
-          updatedOtherAgents[specificId] = res.entity;
-          if (res.note) effectNotes.push(`${source.name} ${res.note}`);
+          if (eff.field === 'despawn' && Boolean(coerceVariableValue(eff.value))) {
+            const despawned = JSON.parse(JSON.stringify(source)) as Agent;
+            despawned.stats.hp = 0;
+            updatedOtherAgents[specificId] = despawned;
+            despawnedAgentIds.push(specificId);
+            stripAgentFromAllKnownLocations(specificId);
+            effectNotes.push(`${source.name} departed`);
+          } else {
+            const prevLoc = source.locationId;
+            const res = applyMutationToEntity(source, eff);
+            updatedOtherAgents[specificId] = res.entity;
+            if (eff.field === 'locationId' && res.entity.locationId && res.entity.locationId !== prevLoc) {
+              syncAgentMoveBetweenLocations(specificId, prevLoc, res.entity.locationId);
+              const destName = getMutableLocation(res.entity.locationId)?.name || res.entity.locationId;
+              effectNotes.push(`${source.name} relocated to ${destName}`);
+            } else if (res.note) {
+              effectNotes.push(`${source.name} ${res.note}`);
+            }
+          }
         }
       }
     } else if (eff.target === 'WORLD') {
-      const specificLocId = eff.targetId?.trim();
-      if (!specificLocId || (location && specificLocId === location.id)) {
+      const specificLocId = eff.targetId?.trim() || location?.id || '';
+      if (eff.field === 'neighbors' && (eff.op === 'PUSH' || eff.op === 'ADD' || eff.op === 'REMOVE')) {
+        const neighborId = String(eff.value || '').trim();
+        if (specificLocId && neighborId) {
+          const connect = eff.op !== 'REMOVE';
+          linkNeighborsBidirectional(specificLocId, neighborId, connect);
+          effectNotes.push(connect ? `Road opened to ${neighborId}` : `Road closed to ${neighborId}`);
+        }
+      } else if (!specificLocId || (location && specificLocId === location.id)) {
         if (location) {
           const res = applyMutationToEntity(location, eff);
           location = res.entity;
+          if (res.note) effectNotes.push(`${location.name} ${res.note}`);
         }
       } else {
-        const locSource = updatedOtherLocations[specificLocId] || input.worldNodes?.[specificLocId];
+        const locSource = getMutableLocation(specificLocId);
         if (locSource) {
           const res = applyMutationToEntity(locSource, eff);
-          updatedOtherLocations[specificLocId] = res.entity;
+          commitLocation(res.entity);
+          if (res.note) effectNotes.push(`${res.entity.name} ${res.note}`);
+        }
+      }
+    } else if (eff.target === 'LOCATION_CREATE') {
+      const payload: Partial<CreateLocationEffectPayload> =
+        eff.value && typeof eff.value === 'object' ? eff.value : {};
+      const rawId = String(payload.id || eff.targetId || '').trim();
+      const locName = String(payload.name || rawId || 'New Location').trim();
+      const locId =
+        rawId ||
+        `loc_${locName
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '_')
+          .replace(/^_|_$/g, '')}_${Object.keys(createdLocations).length + 1}`;
+      const neighborIds = Array.isArray(payload.neighbors)
+        ? payload.neighbors.map((n) => String(n).trim()).filter(Boolean)
+        : location?.id
+          ? [location.id]
+          : [];
+      const newNode: WorldNode = {
+        id: locId,
+        name: locName,
+        type: payload.type || 'LANDMARK',
+        description:
+          payload.description?.trim() || `A newly charted region known as ${locName}.`,
+        x: typeof payload.x === 'number' && !isNaN(payload.x) ? clamp(payload.x, 5, 95) : 52,
+        y: typeof payload.y === 'number' && !isNaN(payload.y) ? clamp(payload.y, 5, 95) : 52,
+        neighbors: Array.from(new Set(neighborIds)),
+        environmentTheme: payload.environmentTheme || 'forest',
+        backgroundImage: payload.backgroundImage || '',
+        ambientConfig: payload.ambientConfig,
+        presentAgentIds: Array.isArray(payload.presentAgentIds)
+          ? [...payload.presentAgentIds]
+          : [],
+        stability:
+          typeof payload.stability === 'number' && !isNaN(payload.stability)
+            ? clamp(payload.stability, 0, 100)
+            : 70,
+        controllingFaction: payload.controllingFaction || 'NEUTRAL',
+        resources: Array.isArray(payload.resources) ? [...payload.resources] : [],
+        isUnderSiege: Boolean(payload.isUnderSiege),
+        variables: payload.variables ? { ...payload.variables } : {},
+      };
+      createdLocations[locId] = newNode;
+      updatedOtherLocations[locId] = newNode;
+      newNode.neighbors.forEach((neighborId) => {
+        linkNeighborsBidirectional(locId, neighborId, true);
+      });
+      if (payload.teleportPlayer) {
+        const prevLoc = player.locationId;
+        player.locationId = locId;
+        syncAgentMoveBetweenLocations(player.id, prevLoc, locId);
+        playerTeleportLocationId = locId;
+      }
+      effectNotes.push(`Discovered location: ${newNode.name}`);
+    } else if (eff.target === 'AUDIO') {
+      const f = eff.field;
+      if (f === 'playSfx') {
+        const sfxKey = String(eff.value || '').trim();
+        if (sfxKey) audioDirectives.push({ kind: 'PLAY_SFX', value: sfxKey });
+      } else if (f === 'playCustomAudio') {
+        const audioId = String(eff.value || '').trim();
+        if (audioId) audioDirectives.push({ kind: 'PLAY_CUSTOM_AUDIO', value: audioId });
+      } else if (f === 'ambientState') {
+        const stateVal = String(eff.value || '').trim();
+        if (stateVal) {
+          audioDirectives.push({ kind: 'SET_AMBIENT_STATE', value: stateVal });
+          effectNotes.push(`Music shifted to ${stateVal}`);
+        }
+      } else if (f === 'ambientCue') {
+        if (typeof eff.value === 'object' && eff.value) {
+          audioDirectives.push({
+            kind: 'SET_AMBIENT_CUE',
+            value: String(eff.value.cueId || 'auto'),
+            cadence: eff.value.cadence,
+            volume: typeof eff.value.volume === 'number' ? eff.value.volume : undefined,
+          });
+        } else {
+          audioDirectives.push({
+            kind: 'SET_AMBIENT_CUE',
+            value: String(eff.value || 'auto'),
+          });
+        }
+      } else if (f === 'stopAmbient') {
+        audioDirectives.push({ kind: 'STOP_AMBIENT' });
+      }
+    } else if (eff.target === 'CINEMATIC') {
+      if (eff.field === 'sceneId') {
+        const sceneId = String(eff.value || '').trim();
+        if (sceneId) {
+          cinematicDirectives.push({ kind: 'PLAY_SCENE_ID', sceneId });
+        }
+      } else if (eff.field === 'inline' && eff.value && typeof eff.value === 'object') {
+        const inline = eff.value as InlineCinematicPayload;
+        if (inline.title || inline.text) {
+          cinematicDirectives.push({
+            kind: 'PLAY_INLINE',
+            inline: {
+              ...inline,
+              title: inline.title || 'Story Moment',
+              text: inline.text || '',
+            },
+          });
+        }
+      }
+    } else if (eff.target === 'QUEST') {
+      const questId = String(eff.targetId || (typeof eff.value === 'string' ? eff.value : eff.value?.questId) || '').trim();
+      if (questId) {
+        if (eff.field === 'start') {
+          questDirectives.push({ kind: 'START_QUEST', questId });
+          effectNotes.push(`Quest started`);
+        } else if (eff.field === 'complete') {
+          questDirectives.push({
+            kind: 'COMPLETE_QUEST',
+            questId,
+            summary: typeof eff.value === 'object' ? eff.value?.summary : undefined,
+          });
+          effectNotes.push(`Quest completed`);
+        } else if (eff.field === 'fail') {
+          questDirectives.push({
+            kind: 'FAIL_QUEST',
+            questId,
+            summary: typeof eff.value === 'object' ? eff.value?.summary : undefined,
+          });
+          effectNotes.push(`Quest failed`);
+        } else if (eff.field === 'flag') {
+          const flag = String(typeof eff.value === 'object' ? eff.value?.flag : eff.value || '').trim();
+          if (flag) {
+            questDirectives.push({
+              kind: eff.op === 'REMOVE' ? 'REMOVE_QUEST_FLAG' : 'ADD_QUEST_FLAG',
+              questId,
+              flag,
+            });
+          }
         }
       }
     } else if (eff.target === 'FACTION') {
@@ -916,6 +1366,10 @@ export const applyUniversalEffects = (
     location,
     updatedOtherAgents,
     updatedOtherLocations,
+    createdLocations,
+    spawnedAgents,
+    despawnedAgentIds,
+    playerTeleportLocationId,
     factionChanges,
     worldVariables,
     worldVariablesChanged,
@@ -925,6 +1379,9 @@ export const applyUniversalEffects = (
     activateStoryNodeId,
     turnDelta,
     turnSet,
+    audioDirectives,
+    cinematicDirectives,
+    questDirectives,
     effectNotes,
   };
 };

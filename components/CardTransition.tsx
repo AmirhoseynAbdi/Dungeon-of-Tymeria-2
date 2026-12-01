@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { motion, useMotionValue, useTransform, animate } from 'framer-motion';
+import { motion, useMotionValue, useTransform, animate, AnimationPlaybackControls } from 'framer-motion';
 import { Agent, EventOption, GameEvent, WorldNode } from '../types';
 import { assetService, BiomeType } from '../services/assetService';
 import { isResourceNpc, normalizeResourceConfig, canGatherFromResourceNpc } from '../services/resourceService';
@@ -165,6 +165,19 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
   const pointerDownRef = useRef<{ x: number; y: number } | null>(null);
   const didDragRef = useRef(false);
   const prevCommitReadyRef = useRef(false);
+  const exitTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const animXRef = useRef<AnimationPlaybackControls | null>(null);
+  const animYRef = useRef<AnimationPlaybackControls | null>(null);
+  const animRevealRef = useRef<AnimationPlaybackControls | null>(null);
+
+  const stopAllAnimations = useCallback(() => {
+    animXRef.current?.stop();
+    animYRef.current?.stop();
+    animRevealRef.current?.stop();
+    animXRef.current = null;
+    animYRef.current = null;
+    animRevealRef.current = null;
+  }, []);
 
   const optLeft = event.options[0];
   const optRight = event.options[1] || event.options[0];
@@ -202,6 +215,11 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
   const dialogueLine = dialogueLines[dialogueIndex % dialogueLines.length] || dialogueLines[0] || '';
 
   useEffect(() => {
+    if (exitTimeoutRef.current !== null) {
+      clearTimeout(exitTimeoutRef.current);
+      exitTimeoutRef.current = null;
+    }
+    stopAllAnimations();
     x.set(0);
     y.set(0);
     revealOpacityMV.set(0);
@@ -214,7 +232,34 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
     setSelectedLabel(null);
     setDialogueIndex(0);
     prevCommitReadyRef.current = false;
-  }, [event.id, agent.id, x, y, revealOpacityMV]);
+
+    return () => {
+      if (exitTimeoutRef.current !== null) {
+        clearTimeout(exitTimeoutRef.current);
+        exitTimeoutRef.current = null;
+      }
+      stopAllAnimations();
+    };
+  }, [event.id, agent.id, x, y, revealOpacityMV, stopAllAnimations]);
+
+  // Self-heal card position whenever an overlay opens or closes so no card is ever stranded mid-drag or off-screen
+  useEffect(() => {
+    if (isOverlayBlocked) {
+      stopAllAnimations();
+      x.set(0);
+      y.set(0);
+      revealOpacityMV.set(0);
+      setIsDragging(false);
+      setActiveDragDir(null);
+      setIsCommitReady(false);
+      setRevealOpacity(0);
+      prevCommitReadyRef.current = false;
+    } else if (!isExiting) {
+      stopAllAnimations();
+      x.set(0);
+      y.set(0);
+    }
+  }, [isOverlayBlocked, isExiting, x, y, revealOpacityMV, stopAllAnimations]);
 
   const handleNextDialogue = useCallback(
     (e?: React.MouseEvent) => {
@@ -296,19 +341,20 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
   };
 
   const springBackToCenter = useCallback(() => {
+    stopAllAnimations();
     setIsDragging(false);
     setActiveDragDir(null);
     setIsCommitReady(false);
     setRevealOpacity(0);
     prevCommitReadyRef.current = false;
-    animate(revealOpacityMV, 0, { duration: 0.16, ease: 'easeOut' });
-    animate(x, 0, { type: 'spring', stiffness: 360, damping: 28 });
-    animate(y, 0, { type: 'spring', stiffness: 360, damping: 28 });
-  }, [x, y, revealOpacityMV]);
+    animRevealRef.current = animate(revealOpacityMV, 0, { duration: 0.16, ease: 'easeOut' });
+    animXRef.current = animate(x, 0, { type: 'spring', stiffness: 360, damping: 28 });
+    animYRef.current = animate(y, 0, { type: 'spring', stiffness: 360, damping: 28 });
+  }, [x, y, revealOpacityMV, stopAllAnimations]);
 
   const triggerChoice = useCallback(
     (option: EventOption | undefined, dir: SwipeDirection) => {
-      if (!option || isExiting) return;
+      if (!option || isExiting || isOverlayBlocked) return;
       const availability = getOptionAvailability(option);
       if (availability.disabled) {
         if (isResourceNpc(agent) && optRight && option.id === optLeft?.id && optRight.id !== optLeft?.id) {
@@ -321,6 +367,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
         return;
       }
 
+      stopAllAnimations();
       setIsDragging(false);
       setActiveDragDir(null);
       setIsCommitReady(false);
@@ -334,18 +381,37 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
 
       const targetX = dir === 'LEFT' ? -460 : dir === 'RIGHT' ? 460 : 0;
       const targetY = dir === 'UP' ? -360 : dir === 'DOWN' ? 360 : 0;
-      animate(x, targetX, { duration: 0.24, ease: [0.22, 1, 0.36, 1] });
-      animate(y, targetY, { duration: 0.24, ease: [0.22, 1, 0.36, 1] });
+      // Animation finishes strictly BEFORE the commit timeout fires, AND controls are stopped prior to resetting coordinates
+      animXRef.current = animate(x, targetX, { duration: 0.18, ease: [0.22, 1, 0.36, 1] });
+      animYRef.current = animate(y, targetY, { duration: 0.18, ease: [0.22, 1, 0.36, 1] });
 
-      setTimeout(() => {
-        onAction(option);
-        setIsExiting(false);
-        setSelectedLabel(null);
+      if (exitTimeoutRef.current !== null) {
+        clearTimeout(exitTimeoutRef.current);
+      }
+      exitTimeoutRef.current = setTimeout(() => {
+        exitTimeoutRef.current = null;
+        stopAllAnimations();
         x.set(0);
         y.set(0);
-      }, 250);
+        setIsExiting(false);
+        setSelectedLabel(null);
+        onAction(option);
+      }, 205);
     },
-    [isExiting, getOptionAvailability, agent, optRight, optLeft, springBackToCenter, onAction, x, y, revealOpacityMV]
+    [
+      isExiting,
+      isOverlayBlocked,
+      getOptionAvailability,
+      agent,
+      optRight,
+      optLeft,
+      springBackToCenter,
+      onAction,
+      x,
+      y,
+      revealOpacityMV,
+      stopAllAnimations,
+    ]
   );
 
   // Keyboard shortcuts (Arrow keys / WASD + F to flip card)
@@ -378,17 +444,19 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
   }, [isExiting, isOverlayBlocked, optLeft, optRight, optUp, optDown, triggerChoice]);
 
   const handleCardPointerDown = (e: React.PointerEvent) => {
+    if (isExiting || isOverlayBlocked) return;
     pointerDownRef.current = { x: e.clientX, y: e.clientY };
     didDragRef.current = false;
   };
 
   const handleDragStart = () => {
-    if (isExiting) return;
+    if (isExiting || isOverlayBlocked) return;
+    stopAllAnimations();
     setIsDragging(true);
   };
 
   const handleDrag = (_: any, info: { offset: { x: number; y: number } }) => {
-    if (isExiting) return;
+    if (isExiting || isOverlayBlocked) return;
     const evaluation = evaluateCardSwipe(info.offset.x, info.offset.y, availableDirs, true);
     if (!evaluation.isTap) {
       didDragRef.current = true;
@@ -404,7 +472,10 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
   };
 
   const handleDragEnd = (_: any, info: { offset: { x: number; y: number } }) => {
-    if (isExiting) return;
+    if (isExiting || isOverlayBlocked) {
+      springBackToCenter();
+      return;
+    }
     const evaluation = evaluateCardSwipe(info.offset.x, info.offset.y, availableDirs, true);
     if (evaluation.commitDir) {
       const chosenOption = getOptionByDir(evaluation.commitDir);
@@ -417,7 +488,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
   };
 
   const handleCardClick = (e: React.MouseEvent) => {
-    if (isExiting) return;
+    if (isExiting || isOverlayBlocked) return;
     const start = pointerDownRef.current;
     const moved = start ? Math.hypot(e.clientX - start.x, e.clientY - start.y) : 0;
     pointerDownRef.current = null;
@@ -604,7 +675,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
           {/* DRAGGABLE TOP CARD */}
           <MotionDiv
             data-testid="npc-card"
-            drag={mode !== 'button' && !isExiting}
+            drag={mode !== 'button' && !isExiting && !isOverlayBlocked}
             dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
             dragElastic={0.82}
             onPointerDown={handleCardPointerDown}
@@ -614,7 +685,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
             onClick={handleCardClick}
             initial={{ opacity: 0, scale: 0.92, y: 18 }}
             animate={isExiting ? { opacity: 0 } : { opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: isExiting ? 0.22 : 0.26, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: isExiting ? 0.18 : 0.24, ease: [0.16, 1, 0.3, 1] }}
             style={{
               x,
               y,
@@ -638,8 +709,14 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
               <div
                 data-testid="npc-card-front"
                 style={{ backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }}
-                className={`absolute inset-0 rounded-2xl overflow-hidden bg-[#1e1813] border ${cardBorderAccent} flex flex-col`}
+                className={`absolute inset-0 overflow-hidden bg-[#1e1813] border-2 ${cardBorderAccent} shadow-[inset_0_0_0_2px_rgba(244,234,213,0.08),6px_6px_0_0_#0b0907] flex flex-col`}
               >
+                {/* 16-Bit Pixel Gold Corner Rivets */}
+                <span aria-hidden="true" className="absolute top-1 left-1 z-30 w-1.5 h-1.5 bg-[#dfb563] shadow-[1px_1px_0_#0b0907] pointer-events-none" />
+                <span aria-hidden="true" className="absolute top-1 right-1 z-30 w-1.5 h-1.5 bg-[#dfb563] shadow-[1px_1px_0_#0b0907] pointer-events-none" />
+                <span aria-hidden="true" className="absolute bottom-1 left-1 z-30 w-1.5 h-1.5 bg-[#dfb563] shadow-[1px_1px_0_#0b0907] pointer-events-none" />
+                <span aria-hidden="true" className="absolute bottom-1 right-1 z-30 w-1.5 h-1.5 bg-[#dfb563] shadow-[1px_1px_0_#0b0907] pointer-events-none" />
+
                 {/* UPPER HALF: ILLUSTRATED CHARACTER PORTRAIT */}
                 <div className="relative h-[51%] w-full shrink-0 overflow-hidden bg-[#14100d]">
                   <img
@@ -651,17 +728,17 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
                   />
 
                   {/* Crisp Top & Bottom Seam Gradients */}
-                  <div className="absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-[#0c0a08]/85 via-[#120f0c]/35 to-transparent pointer-events-none" />
-                  <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#1e1813] via-[#1e1813]/75 to-transparent pointer-events-none" />
+                  <div className="absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-[#0c0a08]/90 via-[#120f0c]/45 to-transparent pointer-events-none" />
+                  <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#1e1813] via-[#1e1813]/80 to-transparent pointer-events-none" />
 
                   {/* Top Unboxed Metadata Bar */}
                   <div
-                    className={`relative z-10 px-3.5 pt-2.5 flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums transition-opacity duration-150 ${
+                    className={`relative z-10 px-4 pt-2.5 flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums transition-opacity duration-150 ${
                       isDragging && activeDragDir && revealOpacity > 0.2 ? 'opacity-0' : 'opacity-100'
                     }`}
                   >
                     <span
-                      className={`font-medium truncate ${
+                      className={`font-semibold truncate ${
                         event.storyNodeTitle || isQuestStarter
                           ? 'text-[#ecc981]'
                           : isHostile
@@ -686,12 +763,12 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
                       data-direction={activeDragDir}
                       data-reveal-opacity={revealOpacity.toFixed(2)}
                       style={{ opacity: revealOpacityMV, y: overlaySlideY }}
-                      className={`absolute inset-x-0 top-0 z-20 px-4 pt-4 pb-5 border-b transition-colors duration-200 pointer-events-none ${
+                      className={`absolute inset-x-0 top-0 z-20 px-4 pt-4 pb-5 border-b-2 transition-colors duration-200 pointer-events-none ${
                         activeSwipeAvail.disabled
-                          ? 'bg-[#261515]/95 border-[#cf564e]/55'
+                          ? 'bg-[#261515]/95 border-[#cf564e]/75'
                           : isCommitReady
-                            ? 'bg-[#231b11]/96 border-[#dfb563]/85'
-                            : 'bg-[#1b1612]/94 border-[#e8ce9e]/22'
+                            ? 'bg-[#231b11]/96 border-[#dfb563]'
+                            : 'bg-[#1b1612]/94 border-[#e8ce9e]/35'
                       }`}
                     >
                       <div className="flex items-center justify-center gap-1.5 text-center">
@@ -707,7 +784,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
                           {renderDirectionArrow(activeDragDir)}
                         </span>
                         <span
-                          className={`font-serif font-semibold text-base sm:text-lg tracking-tight ${
+                          className={`font-serif font-bold text-sm sm:text-base tracking-tight ${
                             activeSwipeAvail.disabled
                               ? 'text-[#f4c0bc]'
                               : isCommitReady
@@ -745,25 +822,25 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
                   {/* Character Title Anchored on the Portrait Seam */}
                   <div className="absolute inset-x-0 bottom-1.5 z-10 px-3.5">
                     {event.storyNodeTitle && (
-                      <div className="text-[10px] font-mono text-[#ecc981] truncate">
+                      <div className="text-[11px] font-mono text-[#ecc981] truncate">
                         {event.storyNodeTitle}
                       </div>
                     )}
-                    <h2 className="font-serif font-semibold text-lg sm:text-xl text-[#f4ead5] leading-tight truncate drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
+                    <h2 className="font-serif font-bold text-base sm:text-lg text-[#f4ead5] leading-tight truncate pixel-title-shadow">
                       {agent.name}
                     </h2>
                   </div>
                 </div>
 
                 {/* LOWER HALF: WARM CANDLELIGHT NARRATIVE PANEL */}
-                <div className="relative z-10 flex-1 min-h-0 px-3.5 pt-2 pb-2.5 bg-[#1e1813] border-t border-[#dfb563]/20 flex flex-col justify-between gap-1.5">
+                <div className="relative z-10 flex-1 min-h-0 px-3.5 pt-2 pb-2.5 bg-[#1e1813] border-t-2 border-[#dfb563]/35 flex flex-col justify-between gap-1.5">
                   <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-0.5">
                     {/* Spoken Line (Warm Candlelight Gold) */}
                     {dialogueLine && (
                       <div
                         onPointerDown={(e) => e.stopPropagation()}
                         onClick={handleNextDialogue}
-                        className={`text-xs text-[#ecc981] font-serif italic leading-snug ${
+                        className={`text-[13px] text-[#ecc981] font-sans font-medium leading-snug ${
                           dialogueLines.length > 1 ? 'cursor-pointer hover:text-[#f6dfb0]' : ''
                         }`}
                       >
@@ -771,7 +848,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
                           &ldquo;{dialogueLine}&rdquo;
                         </p>
                         {dialogueLines.length > 1 && (
-                          <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] not-italic font-mono text-[#dfb563]">
+                          <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-mono text-[#dfb563]">
                             <MessageSquare size={9} />
                             {dialogueIndex + 1}/{dialogueLines.length} · Next ▸
                           </span>
@@ -1143,9 +1220,12 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
                   type="button"
                   data-testid={isQuestShift ? 'quest-shift-card-option' : `card-action-${dir.toLowerCase()}`}
                   data-action-tone={tone}
-                  disabled={avail.disabled}
+                  disabled={avail.disabled || isExiting || isOverlayBlocked}
                   title={avail.reason || cleanArrowLabel(opt)}
-                  onClick={() => triggerChoice(opt, dir)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    triggerChoice(opt, dir);
+                  }}
                   className={`min-h-[42px] px-2.5 py-2 rounded-xl border text-xs font-medium flex items-center justify-between gap-1.5 backdrop-blur-md shadow-lg transition-colors ${
                     visibleActionItems.length === 3 && idx === 2 ? 'col-span-2' : ''
                   } ${toneClass}`}

@@ -8,12 +8,23 @@ import {
   ShieldAlert,
   Play,
   Dices,
+  Type,
   LogOut,
   X,
 } from 'lucide-react';
 import { audioService } from '../services/audioService';
+import {
+  AmbientGameState,
+  ambientAudioManager,
+  getSoundscapeForState,
+} from '../services/AmbientAudioManager';
+import {
+  RETRO_MENU_TRACKS,
+  retroMenuMusicEngine,
+} from '../services/retroMenuMusicEngine';
 import { hapticService } from '../services/hapticService';
-import { AmbientCadence, EnvironmentThemeId, GameSettings } from '../types';
+import { FONT_PRESETS, resolveFontPreset } from '../services/fontService';
+import { AmbientCadence, EnvironmentThemeId, FontPresetId, GameSettings } from '../types';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -24,6 +35,9 @@ interface SettingsModalProps {
   activeProfileLabel?: string;
   activeAmbientLabel?: string;
   activeAmbientTheme?: EnvironmentThemeId;
+  activeAmbientState?: AmbientGameState;
+  activeAmbientLoopLabel?: string;
+  isMenuMusicActive?: boolean;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -35,6 +49,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   activeProfileLabel,
   activeAmbientLabel,
   activeAmbientTheme = 'forest' as EnvironmentThemeId,
+  activeAmbientState,
+  activeAmbientLoopLabel,
+  isMenuMusicActive = false,
 }) => {
   useEffect(() => {
     if (!isOpen) return;
@@ -56,13 +73,37 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const ambientVolume = settings.ambientVolume ?? 70;
   const isSfxMuted = Boolean(settings.isSfxMuted);
   const isAmbientMuted = Boolean(settings.isAmbientMuted);
+  const ambientEnvironmentsEnabled = settings.ambientEnvironmentsEnabled ?? true;
   const ambientCadence = settings.ambientCadence ?? 'auto';
   const combatDucking = settings.combatDucking ?? true;
   const diceSpeed = settings.diceSpeed ?? 'normal';
+  const resolvedAmbientState: AmbientGameState = activeAmbientState || activeAmbientTheme || 'forest';
+  const resolvedLoop = getSoundscapeForState(resolvedAmbientState);
+  const displayedLoopLabel = activeAmbientLoopLabel || resolvedLoop.label;
 
   const applyAndPersist = (patch: Partial<GameSettings>) => {
     const merged = { ...settings, ...patch };
-    audioService.applySoundSettings(merged);
+    const nextEnvironmentsEnabled = merged.ambientEnvironmentsEnabled ?? true;
+    void audioService.unlockAudio();
+    audioService.applySoundSettings({
+      ...merged,
+      isAmbientMuted: Boolean(merged.isAmbientMuted) || !nextEnvironmentsEnabled,
+    });
+    ambientAudioManager.syncAudioSettings({
+      ambientEnvironmentsEnabled: nextEnvironmentsEnabled,
+      isMuted: merged.isMuted,
+      isAmbientMuted: merged.isAmbientMuted,
+      masterVolume: merged.masterVolume,
+      ambientVolume: merged.ambientVolume,
+      combatDucking: merged.combatDucking,
+    });
+    retroMenuMusicEngine.syncSettings({
+      ambientEnvironmentsEnabled: nextEnvironmentsEnabled,
+      isMuted: merged.isMuted,
+      isAmbientMuted: merged.isAmbientMuted,
+      masterVolume: merged.masterVolume,
+      ambientVolume: merged.ambientVolume,
+    });
     onUpdateSettings(patch);
   };
 
@@ -70,6 +111,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const nextMuted = !settings.isMuted;
     applyAndPersist({ isMuted: nextMuted });
     if (!nextMuted) {
+      retroMenuMusicEngine.unlockFromUserGesture();
       audioService.playUiSound('click');
     }
   };
@@ -80,6 +122,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       masterVolume: clamped,
       isMuted: clamped === 0 ? true : false,
     });
+    if (clamped > 0) {
+      retroMenuMusicEngine.unlockFromUserGesture();
+    }
   };
 
   const handleToggleSfxMute = () => {
@@ -101,6 +146,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const handleToggleAmbientMute = () => {
     const nextMuted = !isAmbientMuted;
     applyAndPersist({ isAmbientMuted: nextMuted });
+    if (!nextMuted && !settings.isMuted) {
+      retroMenuMusicEngine.unlockFromUserGesture();
+    }
+    audioService.playUiSound('click');
+  };
+
+  const handleToggleAmbientEnvironments = () => {
+    const nextEnabled = !ambientEnvironmentsEnabled;
+    applyAndPersist({ ambientEnvironmentsEnabled: nextEnabled });
+    if (nextEnabled && !settings.isMuted) {
+      retroMenuMusicEngine.unlockFromUserGesture();
+    }
     audioService.playUiSound('click');
   };
 
@@ -110,6 +167,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       ambientVolume: clamped,
       isAmbientMuted: clamped === 0,
     });
+    if (clamped > 0 && !settings.isMuted) {
+      retroMenuMusicEngine.unlockFromUserGesture();
+    }
   };
 
   const handleAmbientCadenceChange = (cadence: 'auto' | AmbientCadence) => {
@@ -125,13 +185,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const handleTestSfx = () => {
     if (settings.isMuted || isSfxMuted) {
       applyAndPersist({ isMuted: false, isSfxMuted: false });
+    } else {
+      void audioService.unlockAudio();
     }
     audioService.playUiSound('success');
   };
 
   const handleTestAmbient = () => {
-    if (settings.isMuted || isAmbientMuted) {
-      applyAndPersist({ isMuted: false, isAmbientMuted: false });
+    if (settings.isMuted || isAmbientMuted || !ambientEnvironmentsEnabled) {
+      applyAndPersist({
+        isMuted: false,
+        isAmbientMuted: false,
+        ambientEnvironmentsEnabled: true,
+      });
+    } else {
+      void audioService.unlockAudio();
     }
     audioService.previewAmbientCue('auto', activeAmbientTheme, (ambientVolume || 70) / 100);
   };
@@ -164,6 +232,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     onUpdateSettings({ fontSize: size });
     audioService.playUiSound('click');
   };
+
+  const handleFontFamilyChange = (fontFamily: FontPresetId) => {
+    onUpdateSettings({ fontFamily });
+    audioService.playUiSound('click');
+  };
+
+  const activeFontPreset = resolveFontPreset(settings.fontFamily);
 
   const handleExitToMenu = () => {
     audioService.playUiSound('click');
@@ -294,8 +369,54 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               />
             </div>
 
+            {/* Audio Environments Loop Toggle */}
+            <div className="pt-2 border-t border-white/[0.06]">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={ambientEnvironmentsEnabled}
+                aria-label="Toggle Audio Environments"
+                data-testid="toggle-ambient-environments-btn"
+                onClick={handleToggleAmbientEnvironments}
+                className={`w-full px-3 py-2.5 rounded-xl border text-left transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                  ambientEnvironmentsEnabled
+                    ? 'bg-[#16191e] border-[#d9b664]/40 text-stone-100'
+                    : 'bg-[#0b0d0e] border-white/10 text-stone-400'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-medium flex items-center gap-1.5 text-stone-100">
+                    <Trees
+                      size={13}
+                      className={ambientEnvironmentsEnabled ? 'text-[#d9b664]' : 'text-stone-500'}
+                    />
+                    <span>Audio Environments</span>
+                  </div>
+                  <div
+                    data-testid="active-ambient-loop-label"
+                    className="text-[10px] font-mono text-stone-400 truncate mt-0.5"
+                  >
+                    {ambientEnvironmentsEnabled
+                      ? isMenuMusicActive
+                        ? `Menu · ${RETRO_MENU_TRACKS.sneaky_tavern.label}`
+                        : `${resolvedLoop.shortLabel} · ${displayedLoopLabel}`
+                      : 'Soundscape loops disabled'}
+                  </div>
+                </div>
+                <span
+                  className={`px-2.5 py-1 rounded-md border text-[10px] font-mono uppercase shrink-0 ${
+                    ambientEnvironmentsEnabled
+                      ? 'bg-[#d9b664]/15 border-[#d9b664]/50 text-[#d9b664] font-semibold'
+                      : 'bg-rose-950/30 border-rose-500/30 text-rose-300'
+                  }`}
+                >
+                  {ambientEnvironmentsEnabled ? 'Enabled' : 'Disabled'}
+                </span>
+              </button>
+            </div>
+
             {/* Ambient Soundscape Channel */}
-            <div className="space-y-1.5 pt-2 border-t border-white/[0.06]">
+            <div className={`space-y-1.5 pt-2 border-t border-white/[0.06] ${!ambientEnvironmentsEnabled ? 'opacity-55' : ''}`}>
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <button
@@ -303,12 +424,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     data-testid="toggle-ambient-mute-btn"
                     onClick={handleToggleAmbientMute}
                     className={`px-2 py-0.5 rounded-md border text-[10px] font-mono uppercase transition-colors cursor-pointer ${
-                      isAmbientMuted || settings.isMuted
+                      !ambientEnvironmentsEnabled || isAmbientMuted || settings.isMuted
                         ? 'bg-rose-950/30 border-rose-500/30 text-rose-300'
                         : 'bg-[#16191e] border-white/10 text-emerald-300'
                     }`}
                   >
-                    {isAmbientMuted || settings.isMuted ? 'Off' : 'On'}
+                    {!ambientEnvironmentsEnabled || isAmbientMuted || settings.isMuted ? 'Off' : 'On'}
                   </button>
                   <span className="text-xs text-stone-200 font-medium flex items-center gap-1">
                     <Trees size={12} className="text-[#d9b664]" />
@@ -317,7 +438,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-[11px] text-stone-300 tabular-nums">
-                    {isAmbientMuted || settings.isMuted ? '0%' : `${ambientVolume}%`}
+                    {!ambientEnvironmentsEnabled || isAmbientMuted || settings.isMuted ? '0%' : `${ambientVolume}%`}
                   </span>
                   <button
                     type="button"
@@ -337,7 +458,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 min={0}
                 max={100}
                 step={5}
-                value={isAmbientMuted || settings.isMuted ? 0 : ambientVolume}
+                value={!ambientEnvironmentsEnabled || isAmbientMuted || settings.isMuted ? 0 : ambientVolume}
                 onChange={(e) => handleAmbientVolumeChange(Number(e.target.value))}
                 className="w-full h-1.5 rounded-lg appearance-none bg-[#1c2026] accent-[#d9b664] cursor-pointer"
               />
@@ -488,26 +609,85 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </div>
 
-          {/* Font Size Settings */}
-          <div className="space-y-2">
-            <h3 className="text-[10px] font-semibold text-stone-500 uppercase tracking-widest">
-              Font Size
-            </h3>
-            <div className="flex gap-1.5">
-              {(['normal', 'large', 'huge'] as const).map((size) => (
-                <button
-                  key={size}
-                  type="button"
-                  onClick={() => handleFontSizeChange(size)}
-                  className={`flex-1 py-2 rounded-xl border text-xs font-medium capitalize transition-colors cursor-pointer ${
-                    settings.fontSize === size
-                      ? 'bg-[#d9b664] text-[#0b0d0e] border-[#d9b664]'
-                      : 'bg-[#111316] text-stone-400 border-white/8 hover:text-stone-200'
-                  }`}
-                >
-                  {size}
-                </button>
-              ))}
+          {/* Font Family & Size Settings */}
+          <div className="space-y-3 rounded-xl bg-[#111316] border border-white/10 p-3.5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[11px] font-semibold text-[#d9b664] uppercase tracking-widest flex items-center gap-1.5">
+                <Type size={13} />
+                <span>Typography</span>
+              </h3>
+              <span className="font-mono text-[10px] text-stone-400">
+                {activeFontPreset.name}
+              </span>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-[10px] font-semibold text-stone-500 uppercase tracking-widest">
+                Font Style
+              </div>
+              <div className="grid grid-cols-1 gap-1.5">
+                {FONT_PRESETS.map((preset) => {
+                  const isSelected = activeFontPreset.id === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      data-testid={`font-preset-${preset.id}`}
+                      onClick={() => handleFontFamilyChange(preset.id)}
+                      className={`w-full px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                        isSelected
+                          ? 'bg-[#241d17] border-[#d9b664] text-[#f4ead5]'
+                          : 'bg-[#0b0d0e] border-white/8 text-stone-300 hover:border-white/20 hover:text-white'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div
+                          className="text-xs font-semibold leading-tight truncate"
+                          style={{ fontFamily: preset.serifStack }}
+                        >
+                          {preset.name}
+                        </div>
+                        <div
+                          className="text-[11px] text-stone-400 truncate mt-0.5"
+                          style={{ fontFamily: preset.sansStack }}
+                        >
+                          {preset.description}
+                        </div>
+                      </div>
+                      <span
+                        className={`text-[10px] font-mono uppercase shrink-0 ${
+                          isSelected ? 'text-[#d9b664] font-bold' : 'text-stone-500'
+                        }`}
+                      >
+                        {isSelected ? 'Active' : 'Select'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-1.5 pt-2 border-t border-white/[0.06]">
+              <div className="text-[10px] font-semibold text-stone-500 uppercase tracking-widest">
+                Font Size
+              </div>
+              <div className="flex gap-1.5">
+                {(['normal', 'large', 'huge'] as const).map((size) => (
+                  <button
+                    key={size}
+                    type="button"
+                    data-testid={`font-size-${size}`}
+                    onClick={() => handleFontSizeChange(size)}
+                    className={`flex-1 py-2 rounded-xl border text-xs font-medium capitalize transition-colors cursor-pointer ${
+                      settings.fontSize === size
+                        ? 'bg-[#d9b664] text-[#0b0d0e] border-[#d9b664]'
+                        : 'bg-[#0b0d0e] text-stone-400 border-white/8 hover:text-stone-200'
+                    }`}
+                  >
+                    {size}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 

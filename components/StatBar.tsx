@@ -21,9 +21,9 @@ export const StatBar: React.FC<StatBarProps> = ({ current, max, color, label, ba
           <span className="text-white">{current}/{max}</span>
         </div>
       )}
-      <div className={`${compact ? 'h-1.5' : 'h-2.5'} w-full bg-gray-800 rounded-full overflow-hidden border border-gray-800 relative`}>
+      <div className={`${compact ? 'h-2' : 'h-3'} w-full pixel-bar-track overflow-hidden`}>
         <div
-          className={`h-full transition-all duration-500 ease-out ${color}`}
+          className={`h-full pixel-bar-fill transition-all duration-300 ease-out ${color}`}
           style={{ width: `${percentage}%` }}
         />
       </div>

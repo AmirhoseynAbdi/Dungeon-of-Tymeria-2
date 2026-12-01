@@ -4,8 +4,8 @@ import { SPELLS } from '../static/spellData';
 import { statService } from './statService';
 import { normalizeAgentVariables } from './variableEngine';
 
-export type HeroClassId = 'spellblade' | 'vanguard' | 'stalker' | 'scholar' | 'warden';
-export type HeroOriginId = 'wayfarer' | 'citadel' | 'arcane' | 'outlaw';
+export type HeroClassId = string;
+export type HeroOriginId = string;
 
 export interface HeroPortraitOption {
   id: string;
@@ -46,6 +46,13 @@ export interface HeroOriginPreset {
   originTag: string;
 }
 
+export interface CharacterCreatorConfig {
+  bonusAttributePoints: number;
+  minAttribute: number;
+  maxAttribute: number;
+  defaultName: string;
+}
+
 export interface CharacterDraft {
   name: string;
   classId: HeroClassId;
@@ -58,6 +65,13 @@ export const BONUS_ATTRIBUTE_POINTS = 8;
 export const MIN_ATTRIBUTE = 8;
 export const MAX_ATTRIBUTE = 18;
 export const ATTRIBUTE_LIST: Attribute[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+
+export const DEFAULT_CREATOR_CONFIG: CharacterCreatorConfig = {
+  bonusAttributePoints: BONUS_ATTRIBUTE_POINTS,
+  minAttribute: MIN_ATTRIBUTE,
+  maxAttribute: MAX_ATTRIBUTE,
+  defaultName: 'Valerius',
+};
 
 export const ATTRIBUTE_META: Record<Attribute, { label: string; short: string; role: string }> = {
   str: { label: 'Strength', short: 'STR', role: 'Heavy melee damage & Max Stamina' },
@@ -241,7 +255,7 @@ export const HERO_ORIGINS: HeroOriginPreset[] = [
   },
 ];
 
-const RANDOM_NAMES: Record<HeroClassId, string[]> = {
+const RANDOM_NAMES: Record<string, string[]> = {
   spellblade: ['Valerius', 'Caelum', 'Seraphina', 'Alaric', 'Kaelen'],
   vanguard: ['Garrick', 'Brynja', 'Torvald', 'Roland', 'Maren'],
   stalker: ['Vesper', 'Corvus', 'Lyra', 'Kestrel', 'Nyx'],
@@ -249,11 +263,126 @@ const RANDOM_NAMES: Record<HeroClassId, string[]> = {
   warden: ['Rowan', 'Elowen', 'Alder', 'Freya', 'Bram'],
 };
 
-export const getClassPreset = (classId: HeroClassId): HeroClassPreset =>
-  HERO_CLASSES.find((c) => c.id === classId) || HERO_CLASSES[0];
+const clone = <T>(val: T): T => JSON.parse(JSON.stringify(val));
 
-export const getOriginPreset = (originId: HeroOriginId): HeroOriginPreset =>
-  HERO_ORIGINS.find((o) => o.id === originId) || HERO_ORIGINS[0];
+// Live runtime registries synced by modService so Editor edits immediately drive Character Creator
+let activeHeroClasses: HeroClassPreset[] = clone(HERO_CLASSES);
+let activeHeroOrigins: HeroOriginPreset[] = clone(HERO_ORIGINS);
+let activeCreatorConfig: CharacterCreatorConfig = { ...DEFAULT_CREATOR_CONFIG };
+
+export const normalizeCreatorConfig = (
+  raw?: Partial<CharacterCreatorConfig> | null
+): CharacterCreatorConfig => {
+  const minAttribute = Math.max(
+    3,
+    Math.min(14, Math.round(Number(raw?.minAttribute ?? DEFAULT_CREATOR_CONFIG.minAttribute) || DEFAULT_CREATOR_CONFIG.minAttribute))
+  );
+  const maxAttribute = Math.max(
+    minAttribute + 2,
+    Math.min(30, Math.round(Number(raw?.maxAttribute ?? DEFAULT_CREATOR_CONFIG.maxAttribute) || DEFAULT_CREATOR_CONFIG.maxAttribute))
+  );
+  const rawBudget = raw?.bonusAttributePoints;
+  const bonusAttributePoints =
+    typeof rawBudget === 'number' && Number.isFinite(rawBudget)
+      ? Math.max(0, Math.min(30, Math.round(rawBudget)))
+      : DEFAULT_CREATOR_CONFIG.bonusAttributePoints;
+  const defaultName =
+    typeof raw?.defaultName === 'string' && raw.defaultName.trim().length >= 2
+      ? raw.defaultName.trim().slice(0, 28)
+      : DEFAULT_CREATOR_CONFIG.defaultName;
+
+  return {
+    bonusAttributePoints,
+    minAttribute,
+    maxAttribute,
+    defaultName,
+  };
+};
+
+export const mergeHeroClasses = (
+  baseClasses: HeroClassPreset[],
+  customClasses?: HeroClassPreset[],
+  deletedIds: string[] = []
+): HeroClassPreset[] => {
+  const deletedSet = new Set(deletedIds);
+  const map = new Map<string, HeroClassPreset>();
+  baseClasses.forEach((cls) => {
+    if (!deletedSet.has(cls.id)) {
+      map.set(cls.id, clone(cls));
+    }
+  });
+  if (Array.isArray(customClasses)) {
+    customClasses.forEach((cls) => {
+      if (cls && cls.id && !deletedSet.has(cls.id)) {
+        map.set(cls.id, clone(cls));
+      }
+    });
+  }
+  const merged = Array.from(map.values());
+  return merged.length > 0 ? merged : clone(baseClasses);
+};
+
+export const mergeHeroOrigins = (
+  baseOrigins: HeroOriginPreset[],
+  customOrigins?: HeroOriginPreset[],
+  deletedIds: string[] = []
+): HeroOriginPreset[] => {
+  const deletedSet = new Set(deletedIds);
+  const map = new Map<string, HeroOriginPreset>();
+  baseOrigins.forEach((origin) => {
+    if (!deletedSet.has(origin.id)) {
+      map.set(origin.id, clone(origin));
+    }
+  });
+  if (Array.isArray(customOrigins)) {
+    customOrigins.forEach((origin) => {
+      if (origin && origin.id && !deletedSet.has(origin.id)) {
+        map.set(origin.id, clone(origin));
+      }
+    });
+  }
+  const merged = Array.from(map.values());
+  return merged.length > 0 ? merged : clone(baseOrigins);
+};
+
+export const syncHeroCreatorRegistry = (
+  classes?: HeroClassPreset[],
+  origins?: HeroOriginPreset[],
+  config?: Partial<CharacterCreatorConfig> | null
+): void => {
+  activeHeroClasses =
+    Array.isArray(classes) && classes.length > 0 ? clone(classes) : clone(HERO_CLASSES);
+  activeHeroOrigins =
+    Array.isArray(origins) && origins.length > 0 ? clone(origins) : clone(HERO_ORIGINS);
+  activeCreatorConfig = normalizeCreatorConfig(config);
+};
+
+export const resetHeroCreatorRegistry = (): void => {
+  activeHeroClasses = clone(HERO_CLASSES);
+  activeHeroOrigins = clone(HERO_ORIGINS);
+  activeCreatorConfig = { ...DEFAULT_CREATOR_CONFIG };
+};
+
+export const getHeroClasses = (): HeroClassPreset[] => activeHeroClasses;
+export const getHeroOrigins = (): HeroOriginPreset[] => activeHeroOrigins;
+export const getCreatorConfig = (): CharacterCreatorConfig => activeCreatorConfig;
+
+export const getClassPreset = (
+  classId: HeroClassId,
+  classes: HeroClassPreset[] = activeHeroClasses
+): HeroClassPreset => classes.find((c) => c.id === classId) || classes[0] || HERO_CLASSES[0];
+
+export const getOriginPreset = (
+  originId: HeroOriginId,
+  origins: HeroOriginPreset[] = activeHeroOrigins
+): HeroOriginPreset => origins.find((o) => o.id === originId) || origins[0] || HERO_ORIGINS[0];
+
+export const getClassPrimaryAttributes = (cls: HeroClassPreset): Attribute[] => {
+  const sorted = [...ATTRIBUTE_LIST].sort(
+    (a, b) => (cls.baseAttributes[b] || 10) - (cls.baseAttributes[a] || 10)
+  );
+  return sorted.slice(0, 2);
+};
 
 export const createEmptyAllocation = (): Record<Attribute, number> => ({
   str: 0,
@@ -264,12 +393,18 @@ export const createEmptyAllocation = (): Record<Attribute, number> => ({
   cha: 0,
 });
 
-export const createDefaultCharacterDraft = (classId: HeroClassId = 'spellblade'): CharacterDraft => {
-  const cls = getClassPreset(classId);
+export const createDefaultCharacterDraft = (
+  classId?: HeroClassId,
+  classes: HeroClassPreset[] = activeHeroClasses,
+  origins: HeroOriginPreset[] = activeHeroOrigins,
+  config: CharacterCreatorConfig = activeCreatorConfig
+): CharacterDraft => {
+  const cls = getClassPreset(classId || classes[0]?.id || 'spellblade', classes);
+  const origin = origins[0] || HERO_ORIGINS[0];
   return {
-    name: 'Valerius',
+    name: config.defaultName || 'Valerius',
     classId: cls.id,
-    originId: 'wayfarer',
+    originId: origin.id,
     portraitId: cls.defaultPortrait,
     bonusAllocation: createEmptyAllocation(),
   };
@@ -285,18 +420,45 @@ export const generateRandomHeroName = (classId: HeroClassId, currentName?: strin
 export const getSpentAttributePoints = (draft: CharacterDraft): number =>
   ATTRIBUTE_LIST.reduce((sum, attr) => sum + Math.max(0, draft.bonusAllocation[attr] || 0), 0);
 
-export const getRemainingAttributePoints = (draft: CharacterDraft): number =>
-  Math.max(0, BONUS_ATTRIBUTE_POINTS - getSpentAttributePoints(draft));
+export const getRemainingAttributePoints = (
+  draft: CharacterDraft,
+  config: CharacterCreatorConfig = activeCreatorConfig
+): number => Math.max(0, config.bonusAttributePoints - getSpentAttributePoints(draft));
 
-export const getTotalAttributes = (draft: CharacterDraft): Record<Attribute, number> => {
-  const cls = getClassPreset(draft.classId);
-  const origin = getOriginPreset(draft.originId);
+export const getClassBaseWithOrigin = (
+  draft: CharacterDraft,
+  classes: HeroClassPreset[] = activeHeroClasses,
+  origins: HeroOriginPreset[] = activeHeroOrigins,
+  config: CharacterCreatorConfig = activeCreatorConfig
+): Record<Attribute, number> => {
+  const cls = getClassPreset(draft.classId, classes);
+  const origin = getOriginPreset(draft.originId, origins);
+  const baseTotals = {} as Record<Attribute, number>;
+  for (const attr of ATTRIBUTE_LIST) {
+    const base = cls.baseAttributes[attr] ?? 10;
+    const originBonus = origin.attributeBonuses[attr] || 0;
+    baseTotals[attr] = Math.max(config.minAttribute, Math.min(config.maxAttribute, base + originBonus));
+  }
+  return baseTotals;
+};
+
+export const getTotalAttributes = (
+  draft: CharacterDraft,
+  classes: HeroClassPreset[] = activeHeroClasses,
+  origins: HeroOriginPreset[] = activeHeroOrigins,
+  config: CharacterCreatorConfig = activeCreatorConfig
+): Record<Attribute, number> => {
+  const cls = getClassPreset(draft.classId, classes);
+  const origin = getOriginPreset(draft.originId, origins);
   const totals = {} as Record<Attribute, number>;
   for (const attr of ATTRIBUTE_LIST) {
-    const base = cls.baseAttributes[attr] || 10;
+    const base = cls.baseAttributes[attr] ?? 10;
     const originBonus = origin.attributeBonuses[attr] || 0;
     const allocated = Math.max(0, draft.bonusAllocation[attr] || 0);
-    totals[attr] = Math.max(MIN_ATTRIBUTE, Math.min(MAX_ATTRIBUTE, base + originBonus + allocated));
+    totals[attr] = Math.max(
+      config.minAttribute,
+      Math.min(config.maxAttribute, base + originBonus + allocated)
+    );
   }
   return totals;
 };
@@ -304,7 +466,10 @@ export const getTotalAttributes = (draft: CharacterDraft): Record<Attribute, num
 export const adjustAttributeAllocation = (
   draft: CharacterDraft,
   attr: Attribute,
-  delta: 1 | -1
+  delta: 1 | -1,
+  classes: HeroClassPreset[] = activeHeroClasses,
+  origins: HeroOriginPreset[] = activeHeroOrigins,
+  config: CharacterCreatorConfig = activeCreatorConfig
 ): CharacterDraft => {
   const currentAlloc = Math.max(0, draft.bonusAllocation[attr] || 0);
   if (delta < 0) {
@@ -317,9 +482,9 @@ export const adjustAttributeAllocation = (
       },
     };
   }
-  const remaining = getRemainingAttributePoints(draft);
-  const currentTotal = getTotalAttributes(draft)[attr];
-  if (remaining <= 0 || currentTotal >= MAX_ATTRIBUTE) return draft;
+  const remaining = getRemainingAttributePoints(draft, config);
+  const currentTotal = getTotalAttributes(draft, classes, origins, config)[attr];
+  if (remaining <= 0 || currentTotal >= config.maxAttribute) return draft;
   return {
     ...draft,
     bonusAllocation: {
@@ -329,8 +494,8 @@ export const adjustAttributeAllocation = (
   };
 };
 
-export const validateCharacterDraft = (draft: CharacterDraft): { ok: boolean; error?: string } => {
-  const trimmed = (draft.name || '').trim();
+export const validateHeroName = (name: string): { ok: boolean; error?: string } => {
+  const trimmed = (name || '').trim();
   if (trimmed.length < 2) {
     return { ok: false, error: 'Hero name must be at least 2 characters.' };
   }
@@ -340,7 +505,16 @@ export const validateCharacterDraft = (draft: CharacterDraft): { ok: boolean; er
   if (!/^[a-zA-Z0-9 '\-\.]+$/.test(trimmed)) {
     return { ok: false, error: 'Hero name can only use letters, numbers, spaces, hyphens, or apostrophes.' };
   }
-  if (getSpentAttributePoints(draft) > BONUS_ATTRIBUTE_POINTS) {
+  return { ok: true };
+};
+
+export const validateCharacterDraft = (
+  draft: CharacterDraft,
+  config: CharacterCreatorConfig = activeCreatorConfig
+): { ok: boolean; error?: string } => {
+  const nameCheck = validateHeroName(draft.name);
+  if (!nameCheck.ok) return nameCheck;
+  if (getSpentAttributePoints(draft) > config.bonusAttributePoints) {
     return { ok: false, error: 'Allocated attribute points exceed available budget.' };
   }
   return { ok: true };
@@ -356,11 +530,16 @@ const mergeInventoryLists = (lists: InventoryItem[][]): InventoryItem[] => {
   return Array.from(map.entries()).map(([itemId, quantity]) => ({ itemId, quantity }));
 };
 
-export const buildCustomPlayerAgent = (draft: CharacterDraft): Agent => {
-  const cls = getClassPreset(draft.classId);
-  const origin = getOriginPreset(draft.originId);
-  const attrs = getTotalAttributes(draft);
-  const cleanName = (draft.name || 'Valerius').trim().slice(0, 28) || 'Valerius';
+export const buildCustomPlayerAgent = (
+  draft: CharacterDraft,
+  classes: HeroClassPreset[] = activeHeroClasses,
+  origins: HeroOriginPreset[] = activeHeroOrigins,
+  config: CharacterCreatorConfig = activeCreatorConfig
+): Agent => {
+  const cls = getClassPreset(draft.classId, classes);
+  const origin = getOriginPreset(draft.originId, origins);
+  const attrs = getTotalAttributes(draft, classes, origins, config);
+  const cleanName = (draft.name || config.defaultName || 'Valerius').trim().slice(0, 28) || 'Valerius';
 
   const baseItems: InventoryItem[] = [
     { itemId: 'weathered_notebook', quantity: 1 },
@@ -373,8 +552,8 @@ export const buildCustomPlayerAgent = (draft: CharacterDraft): Agent => {
   const rawPlayer: Agent = {
     ...INITIAL_PLAYER,
     name: cleanName,
-    icon: draft.portraitId || cls.defaultPortrait,
-    gold: cls.startingGold + origin.bonusGold,
+    icon: cls.defaultPortrait || draft.portraitId,
+    gold: Math.max(0, (cls.startingGold || 0) + (origin.bonusGold || 0)),
     stats: {
       ...INITIAL_PLAYER.stats,
       name: cleanName,
@@ -390,10 +569,10 @@ export const buildCustomPlayerAgent = (draft: CharacterDraft): Agent => {
       cha: attrs.cha,
     },
     equipment: { ...cls.equipment },
-    inventory: mergeInventoryLists([baseItems, cls.bonusInventory, origin.bonusInventory]),
-    knownSpells: cls.knownSpells.map((s) => ({ ...s })),
-    knownAbilities: [...cls.knownAbilities],
-    factions: [...cls.factions],
+    inventory: mergeInventoryLists([baseItems, cls.bonusInventory || [], origin.bonusInventory || []]),
+    knownSpells: (cls.knownSpells || []).map((s) => ({ ...s })),
+    knownAbilities: [...(cls.knownAbilities || [])],
+    factions: [...(cls.factions || ['ADVENTURERS'])],
     variables: {
       relation: 0,
       trust: 0,
@@ -402,13 +581,13 @@ export const buildCustomPlayerAgent = (draft: CharacterDraft): Agent => {
       mood: 'calm',
       timesMet: 0,
       origin: origin.name,
-      originId: origin.originTag,
+      originId: origin.originTag || origin.id,
       archetype: cls.name,
+      classId: cls.id,
     },
   };
 
   const recalculated = statService.recalculateDerivedStats(rawPlayer);
-  // Start fresh hero at full derived vitals
   return {
     ...recalculated,
     stats: {
@@ -423,18 +602,19 @@ export const buildCustomPlayerAgent = (draft: CharacterDraft): Agent => {
 export const applyOriginWorldImpacts = (
   draft: CharacterDraft,
   agents: Record<string, Agent>,
-  factionStandings: Record<string, number>
+  factionStandings: Record<string, number>,
+  origins: HeroOriginPreset[] = activeHeroOrigins
 ): { agents: Record<string, Agent>; factionStandings: Record<string, number> } => {
-  const origin = getOriginPreset(draft.originId);
+  const origin = getOriginPreset(draft.originId, origins);
   const nextAgents: Record<string, Agent> = { ...agents };
   const nextStandings: Record<string, number> = { ...factionStandings };
 
-  for (const [factionId, delta] of Object.entries(origin.factionStandingDeltas)) {
+  for (const [factionId, delta] of Object.entries(origin.factionStandingDeltas || {})) {
     const current = typeof nextStandings[factionId] === 'number' ? nextStandings[factionId] : 0;
     nextStandings[factionId] = Math.max(-100, Math.min(100, current + delta));
   }
 
-  for (const [agentId, delta] of Object.entries(origin.npcRelationDeltas)) {
+  for (const [agentId, delta] of Object.entries(origin.npcRelationDeltas || {})) {
     const target = nextAgents[agentId];
     if (!target) continue;
     const vars = normalizeAgentVariables(target);

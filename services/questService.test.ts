@@ -698,29 +698,36 @@ test('demo combat balance allows Level 1 player to reliably win Crossroads and m
         player = spellService.processTurnBuffs(player).updatedAgent;
         if (player.stats.hp <= 0) break;
 
-        while (player.stats.concentration > 0 && enemy.stats.hp > 0 && player.stats.hp > 0) {
+        let playerLoopGuard = 0;
+        while (player.stats.concentration > 0 && enemy.stats.hp > 0 && player.stats.hp > 0 && playerLoopGuard++ < 8) {
+          const prevConcentration = player.stats.concentration;
           const healSpell = player.knownSpells.find((s) => s.id === 'minor_heal');
           const fireBolt = player.knownSpells.find((s) => s.id === 'fire_bolt');
+          const canAffordFireBolt = !!fireBolt && combatService.canAfford(player, { ...fireBolt.costs, concentration: fireBolt.costs?.concentration ?? 1 });
           const actions = combatService.getAvailableCombatActions(player);
+          const affordableAction = actions.find((a) => !a.disabled && combatService.canAfford(player, a.costs));
           let chosen;
           if (player.stats.hp <= player.stats.maxHp * 0.45 && healSpell && combatService.canAfford(player, { ...healSpell.costs, concentration: 1 })) {
             chosen = combatService.createActionFromSelection('SPELL', healSpell, [player.id]);
           } else {
-            const quickSlash = actions.find((a) => a.id === 'quick_slash' && combatService.canAfford(player, a.costs));
-            const swordAtk = actions.find((a) => a.type === 'attack' && combatService.canAfford(player, a.costs));
-            if (quickSlash && enemy.resistances.includes('slashing') && fireBolt) {
+            const quickSlash = actions.find((a) => a.id === 'quick_slash' && !a.disabled && combatService.canAfford(player, a.costs));
+            const swordAtk = actions.find((a) => a.type === 'attack' && !a.disabled && combatService.canAfford(player, a.costs));
+            if (quickSlash && enemy.resistances.includes('slashing') && canAffordFireBolt && fireBolt) {
               chosen = combatService.createActionFromSelection('SPELL', fireBolt, [enemy.id]);
             } else if (quickSlash) {
               chosen = { ...quickSlash, targetIds: [enemy.id] };
-            } else if (fireBolt && enemy.stats.hp > 10) {
+            } else if (canAffordFireBolt && fireBolt && enemy.stats.hp > 10) {
               chosen = combatService.createActionFromSelection('SPELL', fireBolt, [enemy.id]);
+            } else if (swordAtk || affordableAction) {
+              chosen = { ...(swordAtk || affordableAction!), targetIds: [enemy.id] };
             } else {
-              chosen = { ...(swordAtk || actions[0]), targetIds: [enemy.id] };
+              break;
             }
           }
           const res = combatService.processPlayerTurn(player, { [enemy.id]: enemy }, {}, chosen);
           player = res.updatedPlayer!;
           enemy = res.updatedOpponents[enemy.id];
+          if (player.stats.concentration >= prevConcentration) break;
         }
 
         if (enemy.stats.hp <= 0) {
@@ -735,10 +742,13 @@ test('demo combat balance allows Level 1 player to reliably win Crossroads and m
           break;
         }
 
-        while (enemy.stats.concentration > 0 && enemy.stats.hp > 0 && player.stats.hp > 0) {
+        let enemyLoopGuard = 0;
+        while (enemy.stats.concentration > 0 && enemy.stats.hp > 0 && player.stats.hp > 0 && enemyLoopGuard++ < 8) {
+          const prevEnemyConc = enemy.stats.concentration;
           const eRes = combatService.processAiTurn(enemy, [player], [], false);
           player = eRes.updatedOpponents[player.id] || player;
           enemy = eRes.updatedAllies[enemy.id] || enemy;
+          if (enemy.stats.concentration >= prevEnemyConc) break;
         }
         if (player.stats.hp <= 0) break;
       }
@@ -758,5 +768,97 @@ test('demo combat balance allows Level 1 player to reliably win Crossroads and m
   assert.ok(orcWinRate >= 0.65, `Orc Raider win rate (${orcWinRate}) must be >= 65%`);
   assert.ok(specterWinRate >= 0.7, `Restless Specter win rate (${specterWinRate}) must be >= 70%`);
 });
+
+test('quest starter cards and quest step options execute universal world/NPC/location/audio/cinematic effects on success, failure, and combat resolution', async () => {
+  const { actionService, hasConfiguredOutcome } = await import('./actionService');
+  const eldric = JSON.parse(JSON.stringify(INITIAL_AGENTS.npc_merchant_eldric)) as Agent;
+
+  const customQuestOption = {
+    id: 'opt_quest_universal',
+    label: 'Confront the Usurper (CHA DC 12)',
+    isCheck: true,
+    checkAttribute: 'cha' as const,
+    difficultyClass: 12,
+    nextStepIndex: 'COMPLETE' as const,
+    failureNextStepIndex: 'SAME' as const,
+    combatEnemyId: 'mob_bandit_cutthroat',
+    combatTriggerOn: 'FAILURE' as const,
+    effects: [
+      { target: 'TARGET' as const, field: 'icon', op: 'SET' as const, value: 'https://example.com/eldric_noble.png' },
+      {
+        target: 'TARGET' as const,
+        field: 'attachedOptions',
+        op: 'PUSH' as const,
+        value: { id: 'opt_quest_reward_gift', label: 'Claim Quest Blessing', actionId: 'act_guard_salute' },
+      },
+      {
+        target: 'LOCATION_CREATE' as const,
+        field: 'create',
+        op: 'SET' as const,
+        value: { id: 'loc_quest_sanctum', name: 'Hidden Sanctum', neighbors: ['crossroads'] },
+      },
+      { target: 'AUDIO' as const, field: 'ambientState', op: 'SET' as const, value: 'town' },
+      { target: 'CINEMATIC' as const, field: 'sceneId', op: 'SET' as const, value: 'nar_quest_triumph' },
+    ],
+    failureEffects: [
+      { target: 'AUDIO' as const, field: 'ambientState', op: 'SET' as const, value: 'combat' },
+      { target: 'GAME' as const, field: 'variables.questAlert', op: 'SET' as const, value: true },
+    ],
+    combatVictoryOutcome: {
+      log: 'Usurper defeated in quest duel!',
+      effects: [{ target: 'WORLD' as const, field: 'stability', op: 'ADD' as const, value: 15 }],
+    },
+    combatDefeatOutcome: {
+      log: 'Captured by the Usurper!',
+      effects: [
+        { target: 'PLAYER' as const, field: 'stats.hp', op: 'SET' as const, value: 8 },
+        { target: 'CINEMATIC' as const, field: 'inline', op: 'SET' as const, value: { title: 'Captured', text: 'You survive in chains.' } },
+      ],
+    },
+  };
+
+  // Success branch applies NPC PNG, attached card option, new location, music, and cinematic
+  const passRes = actionService.executeOutcome(
+    { effects: customQuestOption.effects },
+    mockPlayer,
+    eldric,
+    mockLocation,
+    { agents: { [mockPlayer.id]: mockPlayer, [eldric.id]: eldric }, worldNodes: { [mockLocation.id]: mockLocation } },
+    true
+  );
+  assert.equal(passRes.updatedTarget?.icon, 'https://example.com/eldric_noble.png');
+  assert.ok(passRes.updatedTarget?.attachedOptions?.some((o) => o.id === 'opt_quest_reward_gift'));
+  assert.ok(passRes.createdLocations?.['loc_quest_sanctum']);
+  assert.equal(passRes.audioDirectives?.[0]?.value, 'town');
+  assert.equal(passRes.cinematicDirectives?.[0]?.sceneId, 'nar_quest_triumph');
+
+  // Failure branch applies failureEffects + exposes configured combat outcomes
+  const failRes = actionService.executeOutcome(
+    { effects: customQuestOption.failureEffects },
+    mockPlayer,
+    eldric,
+    mockLocation,
+    { worldVariables: {} },
+    false
+  );
+  assert.equal(failRes.audioDirectives?.[0]?.value, 'combat');
+  assert.equal(failRes.worldVariables?.questAlert, true);
+  assert.equal(hasConfiguredOutcome(customQuestOption.combatVictoryOutcome), true);
+  assert.equal(hasConfiguredOutcome(customQuestOption.combatDefeatOutcome), true);
+
+  // Quest combat defeat survival restores HP > 0 and triggers inline cinematic
+  const downedHero = { ...mockPlayer, stats: { ...mockPlayer.stats, hp: 0 } };
+  const defeatRes = actionService.executeOutcome(
+    customQuestOption.combatDefeatOutcome,
+    downedHero,
+    eldric,
+    mockLocation,
+    {},
+    false
+  );
+  assert.equal(defeatRes.updatedPlayer?.stats.hp, 8);
+  assert.equal(defeatRes.cinematicDirectives?.[0]?.inline?.title, 'Captured');
+});
+
 
 

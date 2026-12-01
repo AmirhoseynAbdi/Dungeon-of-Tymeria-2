@@ -46,6 +46,24 @@ interface AuthContextValue {
 
 const GUEST_STORAGE_KEY = 'dungeon_agent_guest_mode_v1';
 
+const safeReadGuestFlag = (): boolean => {
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem(GUEST_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
+const safeWriteGuestFlag = (enabled: boolean): void => {
+  try {
+    if (typeof window === 'undefined') return;
+    if (enabled) window.localStorage.setItem(GUEST_STORAGE_KEY, '1');
+    else window.localStorage.removeItem(GUEST_STORAGE_KEY);
+  } catch {
+    // Restricted iframe storage: fall back to in-memory session state
+  }
+};
+
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 function formatFirebaseAuthError(error: unknown): string {
@@ -85,9 +103,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [account, setAccount] = useState<AuthAccount | null>(null);
   const [isGuest, setIsGuest] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('autostart') === '1') return true;
-    return window.localStorage.getItem(GUEST_STORAGE_KEY) === '1';
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('autostart') === '1') return true;
+    } catch {
+      // ignore URL parse issues
+    }
+    return safeReadGuestFlag();
   });
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
@@ -108,6 +130,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       'Adventurer';
 
     storageService.setNamespace(user.uid);
+    const prevPackId = storageService.getStoryPackId();
+    storageService.setStoryPackId(null);
     setCloudSyncState('syncing');
 
     let resolvedUsername = rawUsername;
@@ -127,6 +151,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (err) {
       console.error('Cloud save hydration failed:', err);
       setCloudSyncState('error');
+    } finally {
+      storageService.setStoryPackId(prevPackId);
     }
 
     storageService.setCloudSyncHooks({
@@ -152,9 +178,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       },
     });
 
-    if (typeof window !== 'undefined') {
-      window.localStorage.removeItem(GUEST_STORAGE_KEY);
-    }
+    safeWriteGuestFlag(false);
 
     setAccount({
       uid: user.uid,
@@ -167,19 +191,50 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (user) {
-        await hydrateUserSession(user);
-      } else {
-        storageService.setCloudSyncHooks({});
-        storageService.setNamespace(null);
-        setAccount(null);
-        setCloudSyncState('idle');
-        setProfilesVersion((v) => v + 1);
+    let settled = false;
+    const markReady = () => {
+      if (!settled) {
+        settled = true;
+        setIsAuthReady(true);
       }
-      setIsAuthReady(true);
-    });
-    return () => unsubscribe();
+    };
+    const fallbackTimer = window.setTimeout(markReady, 4000);
+
+    let unsubscribe = () => {};
+    try {
+      unsubscribe = onAuthStateChanged(
+        auth,
+        async (user) => {
+          try {
+            if (user) {
+              await hydrateUserSession(user);
+            } else {
+              storageService.setCloudSyncHooks({});
+              storageService.setNamespace(null);
+              setAccount(null);
+              setCloudSyncState('idle');
+              setProfilesVersion((v) => v + 1);
+            }
+          } catch (err) {
+            console.error('Auth session hydration failed:', err);
+          } finally {
+            markReady();
+          }
+        },
+        (err) => {
+          console.error('Firebase auth listener error:', err);
+          markReady();
+        }
+      );
+    } catch (err) {
+      console.error('Failed to attach Firebase auth listener:', err);
+      markReady();
+    }
+
+    return () => {
+      window.clearTimeout(fallbackTimer);
+      unsubscribe();
+    };
   }, [hydrateUserSession]);
 
   const signInWithGoogle = useCallback(async () => {
@@ -254,9 +309,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setAuthError(null);
     storageService.setCloudSyncHooks({});
     storageService.setNamespace(null);
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(GUEST_STORAGE_KEY, '1');
-    }
+    safeWriteGuestFlag(true);
     setIsGuest(true);
     setProfilesVersion((v) => v + 1);
   }, []);
@@ -267,9 +320,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       storageService.setCloudSyncHooks({});
       storageService.setNamespace(null);
-      if (typeof window !== 'undefined') {
-        window.localStorage.removeItem(GUEST_STORAGE_KEY);
-      }
+      safeWriteGuestFlag(false);
       if (auth.currentUser) {
         await signOut(auth);
       }

@@ -1,6 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Cloud, LogIn, LogOut, Play, Plus, RotateCcw, Trash2, User } from 'lucide-react';
+import {
+  ArrowLeft,
+  BookOpen,
+  Cloud,
+  LogIn,
+  LogOut,
+  Music,
+  Package,
+  Play,
+  Plus,
+  RotateCcw,
+  SlidersHorizontal,
+  Trash2,
+  User,
+  VolumeX,
+  Wrench,
+} from 'lucide-react';
 import {
   SaveProfileId,
   SaveProfileSummary,
@@ -8,17 +24,30 @@ import {
 } from '../services/storageService';
 import { audioService } from '../services/audioService';
 import { assetService } from '../services/assetService';
+import {
+  RETRO_MENU_TRACKS,
+  retroMenuMusicEngine,
+  RetroMenuMusicSnapshot,
+} from '../services/retroMenuMusicEngine';
 import { useAuth } from '../context/AuthContext';
+
+import { StoryPackManifest } from '../types';
 
 interface MainMenuProps {
   activeProfileId: SaveProfileId;
+  activeStoryPack?: StoryPackManifest | null;
+  packVersion?: number;
   isModalOpen?: boolean;
+  isMusicMuted?: boolean;
+  onToggleMenuMusic?: () => void;
+  onBackToLibrary?: () => void;
   onStartNewProfile: (profileId: SaveProfileId) => void;
   onContinueProfile: (profileId: SaveProfileId) => void;
   onDeleteProfile: (profileId: SaveProfileId) => void;
   onOpenAuth: () => void;
   onMods: () => void;
   onTools: () => void;
+  onStoryPacks?: () => void;
   onTutorials: () => void;
   onSettings?: () => void;
 }
@@ -34,16 +63,25 @@ const formatSavedTimestamp = (timestamp?: number): string => {
 
 export const MainMenu: React.FC<MainMenuProps> = ({
   activeProfileId,
+  activeStoryPack,
+  packVersion = 0,
   isModalOpen = false,
+  isMusicMuted = false,
+  onToggleMenuMusic,
+  onBackToLibrary,
   onStartNewProfile,
   onContinueProfile,
   onDeleteProfile,
   onOpenAuth,
   onTools,
+  onStoryPacks,
   onTutorials,
   onSettings,
 }) => {
   const { account, cloudSyncState, profilesVersion, signOutAccount } = useAuth();
+  const [musicSnapshot, setMusicSnapshot] = useState<RetroMenuMusicSnapshot>(() =>
+    retroMenuMusicEngine.getSnapshot()
+  );
   const [profiles, setProfiles] = useState<SaveProfileSummary[]>(() =>
     storageService.getAllProfileSummaries()
   );
@@ -52,13 +90,19 @@ export const MainMenu: React.FC<MainMenuProps> = ({
     type: 'overwrite' | 'delete';
   } | null>(null);
 
+  useEffect(() => {
+    setMusicSnapshot(retroMenuMusicEngine.getSnapshot());
+    return retroMenuMusicEngine.subscribe(setMusicSnapshot);
+  }, []);
+
   const refreshProfiles = () => {
     setProfiles(storageService.getAllProfileSummaries());
   };
 
   useEffect(() => {
     refreshProfiles();
-  }, [activeProfileId, profilesVersion]);
+    setPendingConfirm(null);
+  }, [activeProfileId, profilesVersion, activeStoryPack?.id, packVersion]);
 
   const handleAction = (action: () => void) => {
     audioService.playUiSound('click');
@@ -92,19 +136,72 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
   return (
     <div className="h-full w-full bg-[#120f0c] flex flex-col items-center relative overflow-y-auto px-4 sm:px-6 py-7">
-      {/* Subtle Warm Realm Backdrop */}
+      {/* 16-Bit Pixel Art Moonlit Crossroads & Castle Backdrop */}
       <div
-        className="fixed inset-0 bg-cover bg-center opacity-18 sepia-[30%] pointer-events-none"
+        className="fixed inset-0 bg-cover bg-center opacity-48 pointer-events-none"
         style={{ backgroundImage: `url("${assetService.getWorldMapUrl()}")` }}
       />
-      <div className="fixed inset-0 bg-radial from-transparent via-[#120f0c]/85 to-[#120f0c] pointer-events-none" />
-      <div className="fixed inset-0 bg-gradient-to-b from-[#120f0c]/80 via-transparent to-[#120f0c] pointer-events-none" />
+      <div className="fixed inset-0 pixel-scanlines opacity-40 pointer-events-none" />
+      <div className="fixed inset-0 bg-gradient-to-b from-[#0d0a08]/75 via-[#120f0c]/45 to-[#0d0a08]/92 pointer-events-none" />
 
-      {/* Top-Right Account Bar */}
+      {/* Top Bar: Story Library Switcher + Menu Music Toggle + Account Bar */}
       <div
         data-testid="menu-account-bar"
-        className="z-20 w-full max-w-4xl flex items-center justify-end mb-4"
+        className="z-20 w-full max-w-4xl flex flex-wrap items-center justify-between gap-3 mb-4"
       >
+        <div className="flex flex-wrap items-center gap-2">
+          {onBackToLibrary && (
+            <button
+              type="button"
+              data-testid="menu-back-to-library-btn"
+              onClick={() => handleAction(onBackToLibrary)}
+              className="inline-flex items-center gap-2 text-xs bg-[#1b1612]/94 border border-[#e8ce9e]/18 hover:border-[#dfb563]/60 text-[#f4ead5] rounded-xl px-3.5 py-2 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <ArrowLeft size={13} className="text-[#dfb563] shrink-0" />
+              <span className="font-medium">Story Library</span>
+            </button>
+          )}
+          <button
+            type="button"
+            data-testid="menu-music-toggle-btn"
+            aria-pressed={!isMusicMuted && musicSnapshot.status === 'playing'}
+            aria-label={
+              isMusicMuted
+                ? 'Unmute Menu Music'
+                : musicSnapshot.waitingForInteraction
+                  ? 'Play Menu Music'
+                  : 'Mute Menu Music'
+            }
+            onClick={() => {
+              if (!isMusicMuted && musicSnapshot.waitingForInteraction) {
+                retroMenuMusicEngine.unlockFromUserGesture();
+                return;
+              }
+              if (onToggleMenuMusic) {
+                onToggleMenuMusic();
+              }
+            }}
+            className={`inline-flex items-center gap-2 text-xs bg-[#1b1612]/94 border rounded-xl px-3.5 py-2 transition-colors cursor-pointer whitespace-nowrap ${
+              isMusicMuted
+                ? 'border-[#e8ce9e]/14 text-[#9d8e77] hover:text-[#ddd0b8]'
+                : 'border-[#dfb563]/35 text-[#f4ead5] hover:border-[#dfb563]/65'
+            }`}
+          >
+            {isMusicMuted ? (
+              <VolumeX size={13} className="text-[#9d8e77] shrink-0" />
+            ) : (
+              <Music size={13} className="text-[#dfb563] shrink-0" />
+            )}
+            <span className="font-medium">
+              {isMusicMuted
+                ? 'Music Muted'
+                : musicSnapshot.waitingForInteraction
+                  ? 'Play Music'
+                  : RETRO_MENU_TRACKS[musicSnapshot.trackId].shortLabel}
+            </span>
+          </button>
+        </div>
+
         {account ? (
           <div className="flex items-center gap-3 text-xs text-[#ddd0b8] bg-[#1b1612]/94 border border-[#e8ce9e]/16 rounded-xl px-3.5 py-2">
             <div className="flex items-center gap-2 min-w-0">
@@ -154,34 +251,53 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
         className="z-10 flex flex-col items-center w-full max-w-4xl my-auto"
       >
-        {/* Minimal Geometric Crest */}
+        {/* 16-Bit Pixel Art Crest */}
         <svg
-          width="34"
-          height="34"
-          viewBox="0 0 36 36"
+          width="40"
+          height="40"
+          viewBox="0 0 16 16"
           fill="none"
           aria-hidden="true"
-          className="mb-3.5 text-[#dfb563]"
+          shapeRendering="crispEdges"
+          className="mb-3 drop-shadow-[3px_3px_0_#080605]"
         >
-          <path
-            d="M18 3L31 18L18 33L5 18L18 3Z"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinejoin="round"
-          />
-          <circle cx="18" cy="18" r="3.5" fill="currentColor" />
+          <rect x="7" y="1" width="2" height="2" fill="#dfb563" />
+          <rect x="5" y="3" width="2" height="2" fill="#dfb563" />
+          <rect x="9" y="3" width="2" height="2" fill="#dfb563" />
+          <rect x="3" y="5" width="2" height="2" fill="#dfb563" />
+          <rect x="11" y="5" width="2" height="2" fill="#dfb563" />
+          <rect x="1" y="7" width="2" height="2" fill="#f7dc9c" />
+          <rect x="13" y="7" width="2" height="2" fill="#f7dc9c" />
+          <rect x="3" y="9" width="2" height="2" fill="#b88836" />
+          <rect x="11" y="9" width="2" height="2" fill="#b88836" />
+          <rect x="5" y="11" width="2" height="2" fill="#b88836" />
+          <rect x="9" y="11" width="2" height="2" fill="#b88836" />
+          <rect x="7" y="13" width="2" height="2" fill="#8f6722" />
+          <rect x="6" y="6" width="4" height="4" fill="#f7dc9c" />
+          <rect x="7" y="7" width="2" height="2" fill="#cf564e" />
         </svg>
 
-        {/* Clean Title Lockup */}
-        <div className="text-center mb-5">
+        {/* Active Story Pack Title Lockup */}
+        <div className="text-center mb-5 max-w-2xl">
           <h1
-            className="text-4xl sm:text-5xl font-serif font-semibold tracking-tight text-[#f4ead5] leading-none"
+            data-testid="menu-pack-title"
+            className="text-3xl sm:text-5xl font-serif font-bold tracking-tight text-[#f4ead5] leading-tight pixel-title-shadow"
             style={{ textWrap: 'balance' }}
           >
-            Dungeon Agent
+            {activeStoryPack?.name || 'Chronicles of Tymeria'}
           </h1>
-          <p className="mt-2 text-xs font-medium tracking-wide text-[#b6a68d]">
-            Chart your fate across the realm — continue your active hero or open a fresh chronicle
+          <p className="mt-2.5 text-xs sm:text-sm font-medium tracking-wide text-[#ddd0b8] drop-shadow-[2px_2px_0_#080605]">
+            {activeStoryPack?.description ||
+              'Chart your fate across the realm — continue your active hero or open a fresh chronicle'}
+          </p>
+          <p
+            data-testid="menu-engine-attribution"
+            className="mt-2 text-[11px] font-mono text-[#b6a68d] drop-shadow-[2px_2px_0_#080605]"
+          >
+            {activeStoryPack?.author ? `by ${activeStoryPack.author}` : 'Built-in Story Pack'}
+            {activeStoryPack?.version ? ` · v${activeStoryPack.version}` : ''}
+            {' · '}
+            <span className="text-[#dfb563]">Powered by Dungeon Agent</span>
           </p>
         </div>
 
@@ -198,7 +314,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                     : onContinueProfile(quickPlayProfile.profileId)
                 )
               }
-              className="w-full min-h-[48px] py-3 px-5 rounded-2xl bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2.5 shadow-[0_12px_32px_rgba(223,181,99,0.22)] transition-colors cursor-pointer active:scale-[0.99] whitespace-nowrap"
+              className="w-full min-h-[48px] py-3 px-5 pixel-btn-gold bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-serif font-bold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2.5 transition-colors cursor-pointer whitespace-nowrap"
             >
               {quickPlayProfile.isEmpty ? <Plus size={16} /> : <Play size={15} />}
               <span>
@@ -230,10 +346,10 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               <div
                 key={profile.profileId}
                 data-testid={`save-profile-card-${profile.profileId}`}
-                className={`rounded-2xl bg-[#1b1612]/95 border p-4 sm:p-5 flex flex-col justify-between gap-4 transition-colors ${
+                className={`bg-[#1b1612]/94 p-4 sm:p-5 flex flex-col justify-between gap-4 transition-colors ${
                   isSelected
-                    ? 'border-[#dfb563]/60'
-                    : 'border-[#e8ce9e]/14 hover:border-[#e8ce9e]/26'
+                    ? 'pixel-panel-gold'
+                    : 'pixel-panel hover:border-[#dfb563]/65'
                 }`}
               >
                 <div>
@@ -412,29 +528,42 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         </div>
 
         {/* Bottom Actions */}
-        <div className="w-full max-w-lg grid grid-cols-3 gap-3">
+        <div className="w-full max-w-2xl grid grid-cols-2 sm:grid-cols-4 gap-3">
           <button
             type="button"
             data-testid="title-tutorials-btn"
             onClick={() => handleAction(onTutorials)}
-            className="w-full min-h-[40px] py-2.5 px-3 rounded-xl bg-[#1b1612] hover:bg-[#241d17] text-[#dfb563] hover:text-[#ecc981] border border-[#dfb563]/30 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
+            className="w-full min-h-[42px] py-2.5 px-3 rounded-xl bg-[#1b1612] hover:bg-[#241d17] text-[#dfb563] hover:text-[#ecc981] border border-[#dfb563]/30 text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
           >
-            Tutorials
+            <BookOpen size={14} className="shrink-0" />
+            <span>Tutorials</span>
+          </button>
+          <button
+            type="button"
+            data-testid="title-story-packs-btn"
+            onClick={() => handleAction(() => onStoryPacks?.())}
+            className="w-full min-h-[42px] py-2.5 px-3 rounded-xl bg-[#1b1612] hover:bg-[#241d17] text-[#f4ead5] border border-[#dfb563]/28 hover:border-[#dfb563]/55 text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Package size={14} className="text-[#dfb563] shrink-0" />
+            <span>Story Packs</span>
           </button>
           <button
             type="button"
             data-testid="title-settings-btn"
             onClick={() => handleAction(() => onSettings?.())}
-            className="w-full min-h-[40px] py-2.5 px-3 rounded-xl bg-[#1b1612] hover:bg-[#241d17] text-[#f4ead5] border border-[#e8ce9e]/14 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
+            className="w-full min-h-[42px] py-2.5 px-3 rounded-xl bg-[#1b1612] hover:bg-[#241d17] text-[#f4ead5] border border-[#e8ce9e]/14 text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
           >
-            Sound &amp; Settings
+            <SlidersHorizontal size={14} className="text-[#b6a68d] shrink-0" />
+            <span>Sound &amp; Settings</span>
           </button>
           <button
             type="button"
+            data-testid="title-editor-studio-btn"
             onClick={() => handleAction(onTools)}
-            className="w-full min-h-[40px] py-2.5 px-3 rounded-xl bg-[#1b1612] hover:bg-[#241d17] text-[#ddd0b8] hover:text-[#f4ead5] border border-[#e8ce9e]/14 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
+            className="w-full min-h-[42px] py-2.5 px-3 rounded-xl bg-[#1b1612] hover:bg-[#241d17] text-[#ddd0b8] hover:text-[#f4ead5] border border-[#e8ce9e]/14 text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
           >
-            Editor &amp; Mods
+            <Wrench size={14} className="text-[#dfb563] shrink-0" />
+            <span>Editor Studio</span>
           </button>
         </div>
 

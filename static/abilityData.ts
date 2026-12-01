@@ -9,6 +9,7 @@ export const ABILITIES: Record<string, Ability> = {
         targetType: 'single',
         damage: '1d6+2', damageType: 'slashing', vfx: 'dagger_slash',
         duration: 0,
+        cooldown: 1,
         reqTags: ['melee'],
         weaponDamageMult: 0.4
     },
@@ -18,6 +19,7 @@ export const ABILITIES: Record<string, Ability> = {
         costs: {},
         targetType: 'self',
         effects: { hp: 12, stamina: 3 }, duration: 0,
+        cooldown: 3,
         vfx: 'heal'
     },
     'kick': {
@@ -27,6 +29,7 @@ export const ABILITIES: Record<string, Ability> = {
         targetType: 'single', 
         damage: '1d6+2', damageType: 'bludgeoning', vfx: 'blunt',
         status: ['knockback'], duration: 0,
+        cooldown: 1,
         reqTags: [] 
     },
     'bite': {
@@ -36,6 +39,7 @@ export const ABILITIES: Record<string, Ability> = {
         targetType: 'single', 
         damage: '1d6+1', damageType: 'piercing', vfx: 'dagger_slash',
         duration: 0,
+        cooldown: 1,
         reqTags: [] 
     },
     'lunge': {
@@ -45,6 +49,7 @@ export const ABILITIES: Record<string, Ability> = {
         targetType: 'single',
         damage: '1d6', damageType: 'piercing', vfx: 'dagger_slash',
         duration: 0,
+        cooldown: 1,
         reqTags: []
     },
     'focus': {
@@ -53,6 +58,7 @@ export const ABILITIES: Record<string, Ability> = {
         costs: {}, 
         targetType: 'self', 
         effects: { hp: 10, stamina: 3 }, duration: 0,
+        cooldown: 3,
         vfx: 'buff'
     },
 
@@ -64,6 +70,7 @@ export const ABILITIES: Record<string, Ability> = {
         targetType: 'single',
         damage: '1d4+1', damageType: 'piercing', vfx: 'dagger_slash',
         status: ['blind'], duration: 1,
+        cooldown: 2,
         reqTags: []
     },
     'venom_bite': {
@@ -73,6 +80,7 @@ export const ABILITIES: Record<string, Ability> = {
         targetType: 'single',
         damage: '1d6', damageType: 'poison', vfx: 'poison',
         status: ['poison'], duration: 2,
+        cooldown: 2,
         reqTags: []
     },
     'heavy_blow': {
@@ -82,6 +90,7 @@ export const ABILITIES: Record<string, Ability> = {
         targetType: 'single',
         damage: '1d10', damageType: 'bludgeoning', vfx: 'hammer_smash',
         duration: 0,
+        cooldown: 2,
         reqTags: []
     },
     'power_strike': {
@@ -91,6 +100,7 @@ export const ABILITIES: Record<string, Ability> = {
         targetType: 'single', 
         damage: '2d6', damageType: 'physical', vfx: 'greatsword_swing',
         duration: 0,
+        cooldown: 2,
         reqTags: ['melee'],
         weaponDamageMult: 1.0 
     },
@@ -101,6 +111,7 @@ export const ABILITIES: Record<string, Ability> = {
         targetType: 'single',
         damage: '1d8+2', damageType: 'bludgeoning', vfx: 'blunt',
         status: ['stun'], duration: 1,
+        cooldown: 2,
         reqTags: ['shield'], reqSlot: 'offHand',
         weaponDamageMult: 0.2
     },
@@ -113,6 +124,7 @@ export const ABILITIES: Record<string, Ability> = {
         targetType: 'aoe', 
         damage: '1d10', damageType: 'slashing', vfx: 'greatsword_swing',
         duration: 0,
+        cooldown: 3,
         reqTags: ['melee'],
         weaponDamageMult: 0.8
     },
@@ -123,6 +135,7 @@ export const ABILITIES: Record<string, Ability> = {
         targetType: 'single', 
         damage: '6d6', damageType: 'piercing', vfx: 'blood_lance',
         duration: 0,
+        cooldown: 4,
         reqTags: ['dagger'],
         weaponDamageMult: 1.5 
     }

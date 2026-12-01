@@ -10,6 +10,13 @@ import {
   ResolvedAmbientPlayback,
   resolveLocationAmbientPlayback,
 } from '../../services/ambientAudioConfig';
+import {
+  AmbientGameState,
+  AmbientSoundscapeLoopConfig,
+  ambientAudioManager,
+  getSoundscapeForState,
+  resolveAmbientGameState,
+} from '../../services/AmbientAudioManager';
 
 interface UseEnvironmentAmbientAudioParams {
   currentLocation?: WorldNode | null;
@@ -20,6 +27,7 @@ interface UseEnvironmentAmbientAudioParams {
   ambientVolume?: number;
   isSfxMuted?: boolean;
   isAmbientMuted?: boolean;
+  ambientEnvironmentsEnabled?: boolean;
   ambientCadence?: 'auto' | 'sparse' | 'natural' | 'lively';
   combatDucking?: boolean;
   isCombatOpen?: boolean;
@@ -29,11 +37,13 @@ export interface EnvironmentAmbientAudioResult {
   activeAmbientTheme: EnvironmentThemeId;
   activeAmbientCue: AmbientCuePresetId;
   activeAmbientProfile: ResolvedAmbientPlayback;
+  activeAmbientState: AmbientGameState;
+  activeAmbientLoop: AmbientSoundscapeLoopConfig;
 }
 
 /**
  * Resolves the active location's Environment Theme + optional per-location ambientConfig
- * and synchronizes episodic natural soundscape cues inside GameContext.
+ * and synchronizes both episodic natural cues and continuous AmbientAudioManager loops.
  */
 export const useEnvironmentAmbientAudio = ({
   currentLocation,
@@ -44,6 +54,7 @@ export const useEnvironmentAmbientAudio = ({
   ambientVolume = 70,
   isSfxMuted = false,
   isAmbientMuted = false,
+  ambientEnvironmentsEnabled = true,
   ambientCadence = 'auto',
   combatDucking = true,
   isCombatOpen = false,
@@ -66,17 +77,50 @@ export const useEnvironmentAmbientAudio = ({
     environmentThemes,
   ]);
 
-  // Sync full sound preferences with AudioService
+  const activeAmbientState = useMemo(
+    () =>
+      resolveAmbientGameState({
+        isCombatOpen,
+        environmentTheme: activeAmbientProfile.themeId,
+        backgroundImage: currentLocation?.backgroundImage,
+        locationName: currentLocation?.name,
+        locationType: currentLocation?.type,
+      }),
+    [
+      isCombatOpen,
+      activeAmbientProfile.themeId,
+      currentLocation?.backgroundImage,
+      currentLocation?.name,
+      currentLocation?.type,
+    ]
+  );
+
+  const activeAmbientLoop = useMemo(
+    () => getSoundscapeForState(activeAmbientState),
+    [activeAmbientState]
+  );
+
+  // Sync full sound preferences with AudioService and AmbientAudioManager
   useEffect(() => {
+    const effectiveAmbientMuted = isAmbientMuted || !ambientEnvironmentsEnabled;
     audioService.applySoundSettings({
       isMuted,
       masterVolume,
       sfxVolume,
       ambientVolume,
       isSfxMuted,
-      isAmbientMuted,
+      isAmbientMuted: effectiveAmbientMuted,
       ambientCadence,
       combatDucking,
+    });
+    ambientAudioManager.syncAudioSettings({
+      ambientEnvironmentsEnabled,
+      isMuted,
+      isAmbientMuted,
+      masterVolume,
+      ambientVolume,
+      combatDucking,
+      isCombatOpen,
     });
   }, [
     isMuted,
@@ -85,8 +129,10 @@ export const useEnvironmentAmbientAudio = ({
     ambientVolume,
     isSfxMuted,
     isAmbientMuted,
+    ambientEnvironmentsEnabled,
     ambientCadence,
     combatDucking,
+    isCombatOpen,
   ]);
 
   // Trigger natural ambient soundscape playback whenever theme or location sound settings change
@@ -104,6 +150,11 @@ export const useEnvironmentAmbientAudio = ({
     activeAmbientProfile.volume,
   ]);
 
+  // Map active game state (dungeon, forest, combat, etc.) to AmbientAudioManager soundscape loop
+  useEffect(() => {
+    ambientAudioManager.setGameState(activeAmbientState);
+  }, [activeAmbientState]);
+
   // Gently duck ambient cue volume during combat so tactical SFX remain crisp
   useEffect(() => {
     audioService.setCombatDucking(isCombatOpen);
@@ -113,6 +164,7 @@ export const useEnvironmentAmbientAudio = ({
   useEffect(() => {
     return () => {
       audioService.stopAllAmbient();
+      ambientAudioManager.stopAll();
     };
   }, []);
 
@@ -120,5 +172,7 @@ export const useEnvironmentAmbientAudio = ({
     activeAmbientTheme: activeAmbientProfile.themeId,
     activeAmbientCue: activeAmbientProfile.cueId,
     activeAmbientProfile,
+    activeAmbientState,
+    activeAmbientLoop,
   };
 };

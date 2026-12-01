@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { AnimatePresence } from 'framer-motion';
 import {
   Agent,
   EventOption,
@@ -11,7 +10,13 @@ import {
   WorldNode,
 } from '../types';
 import { eventService } from '../services/eventService';
-import { buildLocationDeck, getActiveDeckCard, advanceDeckIndex } from '../services/deckService';
+import {
+  buildLocationDeck,
+  getActiveDeckCard,
+  advanceDeckIndex,
+  reconcileDeckState,
+  isDirectModalAction,
+} from '../services/deckService';
 import {
   buildQuestStarterCardAgentAndEvent,
   getEligibleQuestStarters,
@@ -69,40 +74,6 @@ const EMPTY_QUEST_STATE: PlayerQuestState = {
   activeTheaterQuestId: null,
   refusedQuestIdsThisTurn: [],
 };
-
-const MODAL_TRIGGER_ACTION_TYPES = new Set([
-  'COMBAT_START',
-  'SIEGE_START',
-  'DEFEND_START',
-  'TRADE_START',
-  'ALCHEMY_START',
-  'OPEN_MAP',
-  'COMBAT',
-  'SIEGE',
-  'DEFEND',
-  'TRADE',
-  'ALCHEMY',
-  'MAP',
-  'GATHER_RESOURCE_NPC',
-]);
-
-function isDirectModalAction(option: EventOption): boolean {
-  if (!option.action) return false;
-  if (option.id === 'opt_resource_leave' || option.action.id === 'act_leave') {
-    return true;
-  }
-  if (option.action.type && MODAL_TRIGGER_ACTION_TYPES.has(option.action.type)) {
-    return true;
-  }
-  if (
-    !option.action.isCheck &&
-    option.action.success?.trigger &&
-    MODAL_TRIGGER_ACTION_TYPES.has(option.action.success.trigger)
-  ) {
-    return true;
-  }
-  return false;
-}
 
 export const LocationExplorer: React.FC<LocationExplorerProps> = ({
   location,
@@ -206,43 +177,54 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
   useEffect(() => {
     setDeckIds((prevIds) => {
       const starterIds = Object.keys(questStarterCardsMap);
+      let nextIds: string[];
       if (prevIds.length === 0) {
-        return buildCombinedDeck();
+        nextIds = buildCombinedDeck();
+      } else {
+        const stillValid = prevIds.filter((id) => {
+          if (isQuestStarterCardId(id)) {
+            return Boolean(questStarterCardsMap[id]);
+          }
+          const a = resolvedAgentsMap[id];
+          return a && a.id !== playerAgentId && a.stats.hp > 0;
+        });
+
+        const currentSet = new Set(stillValid);
+        const newStarters: string[] = [];
+        starterIds.forEach((sId) => {
+          if (!currentSet.has(sId)) {
+            newStarters.push(sId);
+            currentSet.add(sId);
+          }
+        });
+
+        const locationIds = [
+          ...(location.associatedAgentId ? [location.associatedAgentId] : []),
+          ...location.presentAgentIds,
+          ...(Object.values(resolvedAgentsMap) as Agent[])
+            .filter((a) => a && a.locationId === location.id && a.id !== playerAgentId)
+            .map((a) => a.id),
+        ];
+
+        locationIds.forEach((id) => {
+          const a = resolvedAgentsMap[id];
+          if (a && a.id !== playerAgentId && a.stats.hp > 0 && !currentSet.has(id)) {
+            stillValid.push(id);
+            currentSet.add(id);
+          }
+        });
+
+        nextIds = [...newStarters, ...stillValid];
       }
-      const stillValid = prevIds.filter((id) => {
-        if (isQuestStarterCardId(id)) {
-          return Boolean(questStarterCardsMap[id]);
-        }
-        const a = resolvedAgentsMap[id];
-        return a && a.id !== playerAgentId && a.stats.hp > 0;
-      });
 
-      const currentSet = new Set(stillValid);
-      const newStarters: string[] = [];
-      starterIds.forEach((sId) => {
-        if (!currentSet.has(sId)) {
-          newStarters.push(sId);
-          currentSet.add(sId);
-        }
-      });
+      const unchanged =
+        prevIds.length === nextIds.length && prevIds.every((id, idx) => id === nextIds[idx]);
+      if (unchanged) {
+        return prevIds;
+      }
 
-      const locationIds = [
-        ...(location.associatedAgentId ? [location.associatedAgentId] : []),
-        ...location.presentAgentIds,
-        ...(Object.values(resolvedAgentsMap) as Agent[])
-          .filter((a) => a && a.locationId === location.id && a.id !== playerAgentId)
-          .map((a) => a.id),
-      ];
-
-      locationIds.forEach((id) => {
-        const a = resolvedAgentsMap[id];
-        if (a && a.id !== playerAgentId && a.stats.hp > 0 && !currentSet.has(id)) {
-          stillValid.push(id);
-          currentSet.add(id);
-        }
-      });
-
-      return [...newStarters, ...stillValid];
+      setCurrentIndex((prevIdx) => reconcileDeckState(prevIds, prevIdx, nextIds));
+      return nextIds;
     });
   }, [
     resolvedAgentsMap,
@@ -309,22 +291,44 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
 
   const [hasDiceRollStarted, setHasDiceRollStarted] = useState<boolean>(false);
 
-  // If a D20 check finished rolling and went straight into Combat instead of an OutcomeCard, advance deck
+  // Reset pending dice-check tracking if location or active card changes cleanly
+  useEffect(() => {
+    setAwaitingCheckResolution(false);
+    setHasDiceRollStarted(false);
+  }, [location.id, activeCardAgent?.id]);
+
+  // If a D20 check finished rolling and went straight into Combat/Trade instead of an OutcomeCard,
+  // advance deck cleanly without double-advancing when an EncounterOutcomeCard is shown.
   useEffect(() => {
     if (awaitingCheckResolution && isDiceRolling && !hasDiceRollStarted) {
       setHasDiceRollStarted(true);
       return;
     }
     if (awaitingCheckResolution && hasDiceRollStarted && !isDiceRolling) {
-      setAwaitingCheckResolution(false);
-      setHasDiceRollStarted(false);
-      if (!activeEncounterOutcome) {
+      if (activeEncounterOutcome) {
+        // Outcome card is now displayed; clicking Continue will advance once
+        setAwaitingCheckResolution(false);
+        setHasDiceRollStarted(false);
+        return;
+      }
+      if (!isOverlayBlocked) {
+        setAwaitingCheckResolution(false);
+        setHasDiceRollStarted(false);
         advanceToNextEncounter();
       }
     }
-  }, [awaitingCheckResolution, hasDiceRollStarted, isDiceRolling, activeEncounterOutcome, advanceToNextEncounter]);
+  }, [
+    awaitingCheckResolution,
+    hasDiceRollStarted,
+    isDiceRolling,
+    activeEncounterOutcome,
+    isOverlayBlocked,
+    advanceToNextEncounter,
+  ]);
 
   const handleContinueFromOutcome = useCallback(() => {
+    setAwaitingCheckResolution(false);
+    setHasDiceRollStarted(false);
     onDismissEncounterOutcome?.();
     advanceToNextEncounter();
   }, [onDismissEncounterOutcome, advanceToNextEncounter]);
@@ -345,8 +349,18 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
     }
 
     if (option.action?.isCheck) {
-      setAwaitingCheckResolution(true);
-      setHasDiceRollStarted(false);
+      const hasEnoughGold = !option.action.reqGold || (playerAgent?.gold || 0) >= option.action.reqGold;
+      const hasRequiredItem =
+        !option.action.reqItemId ||
+        Boolean(
+          playerAgent?.inventory?.some(
+            (i) => i.itemId === option.action.reqItemId && i.quantity >= 1
+          )
+        );
+      if (hasEnoughGold && hasRequiredItem) {
+        setAwaitingCheckResolution(true);
+        setHasDiceRollStarted(false);
+      }
     }
 
     if (onEventAction) {
@@ -355,7 +369,7 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
       onAgentClick(activeCardAgent.id);
     }
 
-    // If the action opens a sub-modal directly (Combat, Trade, Alchemy, Map, Resource Gather, Leave), advance deck index now
+    // If the action opens a sub-modal directly (Combat, Trade, Alchemy, Map, Resource Gather, Leave/Close), advance deck index now
     // Otherwise, wait for the player to read the EncounterOutcomeCard and click "Next Encounter"
     if (isDirectModalAction(option)) {
       advanceToNextEncounter();
@@ -416,31 +430,31 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
 
       {/* Main Full-Screen Interactive Perspective Stage */}
       <div className="relative flex-1 w-full h-full overflow-hidden flex items-center justify-center">
-        <AnimatePresence mode="wait">
-          {activeEncounterOutcome && !isDiceRolling ? (
-            <EncounterOutcomeCard
-              key={activeEncounterOutcome.id}
-              report={activeEncounterOutcome}
-              location={location}
-              onContinue={handleContinueFromOutcome}
-              hasMoreEncounters={remainingCount > 1}
-            />
-          ) : !isDeckExhausted && activeCardAgent && activeCardEvent ? (
-            <CardTransition
-              key={`${activeCardAgent.id}_${resolvedIndex}_${deckSeed}`}
-              event={activeCardEvent}
-              agent={activeCardAgent}
-              location={location}
-              playerAgent={playerAgent}
-              currentTurn={currentTurn}
-              resourceNpcLastGatheredTurn={resourceNpcLastGatheredTurn}
-              isOverlayBlocked={isOverlayBlocked}
-              mode={controlMode}
-              onAction={handleCardOption}
-              deckPositionLabel={`${resolvedIndex + 1}/${deckIds.length}`}
-              remainingCards={Math.max(0, remainingCount - 1)}
-            />
-          ) : (
+        {activeEncounterOutcome && !isDiceRolling ? (
+          <EncounterOutcomeCard
+            key={activeEncounterOutcome.id}
+            report={activeEncounterOutcome}
+            location={location}
+            onContinue={handleContinueFromOutcome}
+            hasMoreEncounters={remainingCount > 1}
+            isOverlayBlocked={isOverlayBlocked}
+          />
+        ) : !isDeckExhausted && activeCardAgent && activeCardEvent ? (
+          <CardTransition
+            key={`${activeCardAgent.id}_${resolvedIndex}_${deckSeed}`}
+            event={activeCardEvent}
+            agent={activeCardAgent}
+            location={location}
+            playerAgent={playerAgent}
+            currentTurn={currentTurn}
+            resourceNpcLastGatheredTurn={resourceNpcLastGatheredTurn}
+            isOverlayBlocked={isOverlayBlocked || Boolean(activeEncounterOutcome)}
+            mode={controlMode}
+            onAction={handleCardOption}
+            deckPositionLabel={`${resolvedIndex + 1}/${deckIds.length}`}
+            remainingCards={Math.max(0, remainingCount - 1)}
+          />
+        ) : (
             <div
               key="location-cleared"
               className="relative w-full h-full flex items-center justify-center"
@@ -503,10 +517,9 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
                     </button>
                   )}
                 </div>
-              </div>
             </div>
-          )}
-        </AnimatePresence>
+          </div>
+        )}
       </div>
     </div>
   );

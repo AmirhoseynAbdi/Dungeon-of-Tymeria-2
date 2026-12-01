@@ -1,4 +1,4 @@
-import { describe, it } from 'node:test';
+import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   adjustAttributeAllocation,
@@ -6,14 +6,31 @@ import {
   BONUS_ATTRIBUTE_POINTS,
   buildCustomPlayerAgent,
   createDefaultCharacterDraft,
+  getClassBaseWithOrigin,
+  getClassPrimaryAttributes,
+  getCreatorConfig,
+  getHeroClasses,
   getRemainingAttributePoints,
   getTotalAttributes,
+  HERO_CLASSES,
+  HERO_ORIGINS,
+  HeroClassPreset,
   MAX_ATTRIBUTE,
+  mergeHeroClasses,
+  normalizeCreatorConfig,
+  resetHeroCreatorRegistry,
+  syncHeroCreatorRegistry,
   validateCharacterDraft,
+  validateHeroName,
 } from './characterCreatorService';
+import { buildStoryPackFile, inspectStoryPackJson } from './storyPackService';
 import { INITIAL_AGENTS } from '../static/agentData';
 
 describe('characterCreatorService', () => {
+  afterEach(() => {
+    resetHeroCreatorRegistry();
+  });
+
   it('enforces point-buy budget and attribute bounds cleanly', () => {
     let draft = createDefaultCharacterDraft('vanguard'); // STR 16 + wayfarer 0 = 16
     assert.equal(getRemainingAttributePoints(draft), BONUS_ATTRIBUTE_POINTS);
@@ -46,6 +63,8 @@ describe('characterCreatorService', () => {
     assert.equal(validateCharacterDraft({ ...base, name: 'A'.repeat(30) }).ok, false);
     assert.equal(validateCharacterDraft({ ...base, name: 'Kaelen<script>' }).ok, false);
     assert.equal(validateCharacterDraft({ ...base, name: "Ser Kaelen O'Connor" }).ok, true);
+    assert.equal(validateHeroName('   ').ok, false);
+    assert.equal(validateHeroName('Lyra').ok, true);
   });
 
   it('builds a full playable custom hero agent with derived vitals, class gear, spells, and origin bonuses', () => {
@@ -54,7 +73,7 @@ describe('characterCreatorService', () => {
       ...draft,
       name: 'Aurelius',
       originId: 'arcane',
-      portraitId: 'hero_mage.png',
+      portraitId: 'hero_vanguard.png', // Even if draft has another portraitId, class binds its own portrait
     };
     draft = adjustAttributeAllocation(draft, 'int', 1);
     draft = adjustAttributeAllocation(draft, 'con', 1);
@@ -91,4 +110,74 @@ describe('characterCreatorService', () => {
     assert.equal(factionStandings.MERCHANTS, 18);
     assert.equal(agents['npc_merchant_eldric'].variables?.relation, beforeRel + 8);
   });
+
+  it('identifies class primary attributes and locks fixed class+origin baselines', () => {
+    const vanguard = HERO_CLASSES.find((c) => c.id === 'vanguard')!;
+    const primary = getClassPrimaryAttributes(vanguard);
+    assert.deepEqual(primary, ['str', 'con']);
+
+    const draft = {
+      ...createDefaultCharacterDraft('vanguard'),
+      originId: 'citadel', // +1 STR, +1 CON
+    };
+    const baseline = getClassBaseWithOrigin(draft);
+    assert.equal(baseline.str, 17);
+    assert.equal(baseline.con, 16);
+  });
+
+  it('supports editor-customized classes, stat budgets, caps, and Story Pack round-trip persistence', () => {
+    const customClass: HeroClassPreset = {
+      ...HERO_CLASSES[0],
+      id: 'runesmith',
+      name: 'Runesmith',
+      tagline: 'Forge & Ward Master',
+      defaultPortrait: 'hero_warden.png',
+      baseAttributes: { str: 15, dex: 10, con: 16, int: 15, wis: 12, cha: 9 },
+      startingGold: 200,
+    };
+
+    const merged = mergeHeroClasses(HERO_CLASSES, [customClass]);
+    const customConfig = normalizeCreatorConfig({
+      bonusAttributePoints: 12,
+      minAttribute: 8,
+      maxAttribute: 20,
+      defaultName: 'Thorek',
+    });
+
+    syncHeroCreatorRegistry(merged, HERO_ORIGINS, customConfig);
+    assert.equal(getHeroClasses().some((c) => c.id === 'runesmith'), true);
+    assert.equal(getCreatorConfig().bonusAttributePoints, 12);
+    assert.equal(getCreatorConfig().maxAttribute, 20);
+
+    let draft = createDefaultCharacterDraft('runesmith');
+    assert.equal(draft.name, 'Thorek');
+    assert.equal(getRemainingAttributePoints(draft), 12);
+    draft = adjustAttributeAllocation(draft, 'con', 1);
+    draft = adjustAttributeAllocation(draft, 'con', 1);
+    draft = adjustAttributeAllocation(draft, 'con', 1);
+    draft = adjustAttributeAllocation(draft, 'con', 1); // 16 + 4 = 20 (custom max cap)
+    assert.equal(getTotalAttributes(draft).con, 20);
+
+    const hero = buildCustomPlayerAgent(draft);
+    assert.equal(hero.stats.class, 'Runesmith');
+    assert.equal(hero.stats.con, 20);
+    assert.equal(hero.gold, 225); // 200 + 25 wayfarer
+
+    // Verify Story Pack JSON preserves heroClasses & characterCreatorConfig
+    const pack = buildStoryPackFile({
+      name: 'Runesmith Chronicles',
+      author: 'Tester',
+      mode: 'PATCH',
+      sourceData: {
+        heroClasses: [customClass],
+        characterCreatorConfig: customConfig,
+      },
+    });
+    const inspected = inspectStoryPackJson(JSON.stringify(pack));
+    assert.equal(inspected.ok, true);
+    assert.equal(inspected.data?.heroClasses?.[0]?.id, 'runesmith');
+    assert.equal(inspected.data?.characterCreatorConfig?.bonusAttributePoints, 12);
+    assert.equal(inspected.data?.characterCreatorConfig?.maxAttribute, 20);
+  });
 });
+

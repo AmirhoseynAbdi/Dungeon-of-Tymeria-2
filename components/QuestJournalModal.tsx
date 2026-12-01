@@ -10,6 +10,7 @@ import {
   StoryTreeNode,
   StoryTreeState,
   WorldNode,
+  NarrativeScene,
 } from '../types';
 import {
   evaluateQuestConditions,
@@ -19,6 +20,7 @@ import {
 import { evaluateStoryNode } from '../services/storyTreeService';
 import { computeRealmPulse, getFactionStandingTier } from '../services/realmService';
 import { JournalHubTab } from '../services/hubNavigationService';
+import { getJournalNarratives } from '../services/narrativeService';
 import { assetService } from '../services/assetService';
 import { StoryTreeView } from './StoryTreeView';
 import {
@@ -40,6 +42,9 @@ import {
   Flame,
   Swords,
   Users,
+  Film,
+  Feather,
+  Clapperboard,
 } from 'lucide-react';
 
 interface QuestJournalModalProps {
@@ -58,11 +63,14 @@ interface QuestJournalModalProps {
   factions?: FactionDefinition[];
   factionStandings?: Record<string, number>;
   realmChronicle?: RealmChronicleEntry[];
+  narratives?: NarrativeScene[];
+  seenNarrativeIds?: string[];
   turnCount?: number;
   onResumeQuest: (questId: string) => void;
   onAcceptQuest: (questId: string) => void;
   onChooseStoryNode: (nodeId: string) => void;
   onOpenLocationOnMap: (locationId: string) => void;
+  onOpenNarrative?: (scene: NarrativeScene) => void;
 }
 
 type SelectedEntry =
@@ -127,11 +135,14 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
   factions = [],
   factionStandings = {},
   realmChronicle = [],
+  narratives = [],
+  seenNarrativeIds = [],
   turnCount = 1,
   onResumeQuest,
   onAcceptQuest,
   onChooseStoryNode,
   onOpenLocationOnMap,
+  onOpenNarrative,
 }) => {
   const [internalTab, setInternalTab] = useState<JournalHubTab>('objectives');
   const activeTab = controlledTab ?? internalTab;
@@ -233,6 +244,11 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
         ? storyNodes.find((n) => n.id === storyTreeState.activeNodeId) || null
         : null,
     [storyNodes, storyTreeState.activeNodeId]
+  );
+
+  const journalNarratives = useMemo(
+    () => getJournalNarratives(narratives, seenNarrativeIds),
+    [narratives, seenNarrativeIds]
   );
 
   // Pick a sensible default selection whenever modal opens or current selection disappears
@@ -919,19 +935,258 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
     </div>
   );
 
+  const renderNarrativesTab = () => {
+    const directorSequences = journalNarratives.filter((item) => item.scene.kind === 'DIRECTOR');
+    const cinematics = journalNarratives.filter((item) => item.scene.kind === 'CINEMATIC');
+    const writings = journalNarratives.filter((item) => item.scene.kind === 'WRITING');
+
+    const renderNarrativeCard = (item: { scene: NarrativeScene; unlocked: boolean; seen: boolean }) => {
+      const { scene, unlocked, seen } = item;
+      const isDirector = scene.kind === 'DIRECTOR';
+      const isCinematic = scene.kind === 'CINEMATIC';
+      const count = isDirector ? scene.directorSteps?.length || 0 : scene.beats.length;
+      const countUnit = isDirector
+        ? count === 1
+          ? 'step'
+          : 'steps'
+        : isCinematic
+          ? count === 1
+            ? 'beat'
+            : 'beats'
+          : count === 1
+            ? 'page'
+            : 'pages';
+
+      return (
+        <div
+          key={scene.id}
+          data-testid={`journal-narrative-card-${scene.id}`}
+          className={`p-4 rounded-xl border flex flex-col justify-between gap-3.5 transition-colors ${
+            unlocked
+              ? 'bg-[#1b1612] border-[#e8ce9e]/16 hover:border-[#dfb563]/45'
+              : 'bg-[#15110e] border-[#e8ce9e]/8 opacity-70'
+          }`}
+        >
+          <div className="space-y-2">
+            <div className="flex items-start justify-between gap-2.5">
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold uppercase tracking-widest text-[#dfb563] flex items-center gap-1.5">
+                  {isDirector ? (
+                    <Clapperboard size={11} />
+                  ) : isCinematic ? (
+                    <Film size={11} />
+                  ) : (
+                    <Feather size={11} />
+                  )}
+                  <span>
+                    {isDirector
+                      ? 'Director Sequence'
+                      : isCinematic
+                        ? 'Tiny Cinematic'
+                        : 'Parchment Writing'}
+                  </span>
+                  {scene.eraLabel ? ` · ${scene.eraLabel}` : ''}
+                </p>
+                <h4 className="font-serif font-semibold text-base text-[#f4ead5] mt-0.5 leading-snug">
+                  {scene.title}
+                </h4>
+                {scene.subtitle && (
+                  <p className="text-xs text-[#b6a68d] mt-0.5">{scene.subtitle}</p>
+                )}
+              </div>
+              <span className="text-[10px] font-mono text-[#9d8e77] tabular-nums shrink-0 whitespace-nowrap">
+                {count} {countUnit}
+              </span>
+            </div>
+
+            <p className="text-xs text-[#ddd0b8] leading-relaxed">
+              {unlocked
+                ? scene.summary
+                : 'Discover this moment in the realm to unlock it in your library.'}
+            </p>
+          </div>
+
+          <div className="pt-2.5 border-t border-[#e8ce9e]/10 flex items-center justify-between gap-2">
+            <span className="text-[11px] text-[#9d8e77] truncate">
+              {scene.author
+                ? `By ${scene.author}`
+                : seen
+                  ? 'Viewed in Chronicle'
+                  : unlocked
+                    ? 'Ready to experience'
+                    : 'Locked until discovered'}
+            </span>
+
+            {unlocked ? (
+              <button
+                type="button"
+                data-testid={`open-narrative-${scene.id}`}
+                onClick={() => onOpenNarrative?.(scene)}
+                className="min-h-[36px] px-3.5 py-1.5 rounded-lg bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                {isDirector || isCinematic ? <Play size={12} /> : <BookOpen size={12} />}
+                <span>{isDirector ? 'Play Sequence' : isCinematic ? 'Watch' : 'Read'}</span>
+              </button>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-[11px] text-[#8e7f69] shrink-0">
+                <Lock size={11} />
+                <span>Locked</span>
+              </span>
+            )}
+          </div>
+        </div>
+      );
+    };
+
+    return (
+      <div
+        data-testid="journal-narratives-tab"
+        className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 bg-[#120f0c] space-y-6"
+      >
+        {directorSequences.length > 0 && (
+          <section>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h3 className="text-[11px] font-semibold uppercase tracking-widest text-[#dfb563] flex items-center gap-1.5">
+                <Clapperboard size={13} />
+                <span>Director Sequences</span>
+              </h3>
+              <span className="text-[11px] font-mono text-[#9d8e77] tabular-nums">
+                {directorSequences.filter((d) => d.unlocked).length}/{directorSequences.length} unlocked
+              </span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {directorSequences.map(renderNarrativeCard)}
+            </div>
+          </section>
+        )}
+
+        <section>
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <h3 className="text-[11px] font-semibold uppercase tracking-widest text-[#dfb563] flex items-center gap-1.5">
+              <Film size={13} />
+              <span>Tiny Cinematics</span>
+            </h3>
+            <span className="text-[11px] font-mono text-[#9d8e77] tabular-nums">
+              {cinematics.filter((c) => c.unlocked).length}/{cinematics.length} unlocked
+            </span>
+          </div>
+          {cinematics.length === 0 ? (
+            <p className="text-xs text-[#9d8e77] p-4 rounded-xl bg-[#1b1612] border border-[#e8ce9e]/12">
+              No cinematics authored yet. Add tiny cinematics in the Realm Editor Studio.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {cinematics.map(renderNarrativeCard)}
+            </div>
+          )}
+        </section>
+
+        <section>
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <h3 className="text-[11px] font-semibold uppercase tracking-widest text-[#dfb563] flex items-center gap-1.5">
+              <Feather size={13} />
+              <span>Writings &amp; Manuscripts</span>
+            </h3>
+            <span className="text-[11px] font-mono text-[#9d8e77] tabular-nums">
+              {writings.filter((w) => w.unlocked).length}/{writings.length} unlocked
+            </span>
+          </div>
+          {writings.length === 0 ? (
+            <p className="text-xs text-[#9d8e77] p-4 rounded-xl bg-[#1b1612] border border-[#e8ce9e]/12">
+              No writings authored yet. Add manuscripts and lore letters in the Realm Editor Studio.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {writings.map(renderNarrativeCard)}
+            </div>
+          )}
+        </section>
+      </div>
+    );
+  };
+
   const headerTitle =
     activeTab === 'story'
       ? 'Realm Story Tree'
       : activeTab === 'chronicle'
         ? 'Chronicle & Factions'
-        : 'Journal & Objectives';
+        : activeTab === 'narratives'
+          ? 'Cinematics & Writings'
+          : 'Journal & Objectives';
 
-  const headerSubtitle =
-    activeTab === 'story'
-      ? 'Chart faction alliances and world-shaping doctrines across the realm'
-      : activeTab === 'chronicle'
-        ? `Turn ${turnCount} · Live faction standings, territorial pulse, and recorded world history`
-        : 'Story objectives, active quests, and leads discovered across the realm';
+  const renderHeaderCues = () => {
+    if (activeTab === 'story') {
+      return (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#b6a68d] mt-0.5">
+          <span className="inline-flex items-center gap-1">
+            <GitBranch size={11} className="text-[#dfb563]" />
+            <span>Branches</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <Shield size={11} className="text-[#dfb563]" />
+            <span>Alliances</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <Sparkles size={11} className="text-[#dfb563]" />
+            <span>Doctrines</span>
+          </span>
+        </div>
+      );
+    }
+    if (activeTab === 'chronicle') {
+      return (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#b6a68d] mt-0.5">
+          <span className="font-mono text-[#dfb563] tabular-nums">Turn {turnCount}</span>
+          <span className="inline-flex items-center gap-1">
+            <Shield size={11} className="text-[#dfb563]" />
+            <span>Factions</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <Flame size={11} className="text-[#dfb563]" />
+            <span>Rivalries</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <BookOpen size={11} className="text-[#dfb563]" />
+            <span>History</span>
+          </span>
+        </div>
+      );
+    }
+    if (activeTab === 'narratives') {
+      return (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#b6a68d] mt-0.5">
+          <span className="inline-flex items-center gap-1">
+            <Clapperboard size={11} className="text-[#dfb563]" />
+            <span>Director</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <Film size={11} className="text-[#dfb563]" />
+            <span>Cinematics</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <Feather size={11} className="text-[#dfb563]" />
+            <span>Writings</span>
+          </span>
+        </div>
+      );
+    }
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#b6a68d] mt-0.5">
+        <span className="inline-flex items-center gap-1">
+          <ScrollText size={11} className="text-[#dfb563]" />
+          <span>Quests</span>
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <Compass size={11} className="text-[#dfb563]" />
+          <span>Leads</span>
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <Route size={11} className="text-[#dfb563]" />
+          <span>Branches</span>
+        </span>
+      </div>
+    );
+  };
 
   return (
     <div className="fixed inset-0 z-50 bg-[#0b0907]/85 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4 select-none">
@@ -948,6 +1203,8 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
               <GitBranch size={18} className="text-[#dfb563] shrink-0" />
             ) : activeTab === 'chronicle' ? (
               <BookOpen size={18} className="text-[#dfb563] shrink-0" />
+            ) : activeTab === 'narratives' ? (
+              <Film size={18} className="text-[#dfb563] shrink-0" />
             ) : (
               <ScrollText size={18} className="text-[#dfb563] shrink-0" />
             )}
@@ -955,7 +1212,7 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
               <h2 className="text-base font-serif font-semibold text-[#f4ead5] tracking-tight truncate">
                 {headerTitle}
               </h2>
-              <p className="text-[11px] text-[#b6a68d] truncate">{headerSubtitle}</p>
+              {renderHeaderCues()}
             </div>
           </div>
 
@@ -965,37 +1222,53 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
                 type="button"
                 data-testid="tab-objectives"
                 onClick={() => setActiveTab('objectives')}
-                className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
                   activeTab === 'objectives'
                     ? 'bg-[#dfb563] text-[#120f0c]'
                     : 'text-[#b6a68d] hover:text-[#f4ead5]'
                 }`}
               >
-                Objectives
+                <ScrollText size={13} />
+                <span>Objectives</span>
               </button>
               <button
                 type="button"
                 data-testid="tab-story-tree"
                 onClick={() => setActiveTab('story')}
-                className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
                   activeTab === 'story'
                     ? 'bg-[#dfb563] text-[#120f0c]'
                     : 'text-[#b6a68d] hover:text-[#f4ead5]'
                 }`}
               >
-                Story Tree
+                <GitBranch size={13} />
+                <span>Story Tree</span>
               </button>
               <button
                 type="button"
                 data-testid="tab-chronicle"
                 onClick={() => setActiveTab('chronicle')}
-                className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
                   activeTab === 'chronicle'
                     ? 'bg-[#dfb563] text-[#120f0c]'
                     : 'text-[#b6a68d] hover:text-[#f4ead5]'
                 }`}
               >
-                Chronicle &amp; Factions
+                <BookOpen size={13} />
+                <span>Chronicle &amp; Factions</span>
+              </button>
+              <button
+                type="button"
+                data-testid="tab-narratives"
+                onClick={() => setActiveTab('narratives')}
+                className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
+                  activeTab === 'narratives'
+                    ? 'bg-[#dfb563] text-[#120f0c]'
+                    : 'text-[#b6a68d] hover:text-[#f4ead5]'
+                }`}
+              >
+                <Film size={13} />
+                <span>Cinematics &amp; Writings</span>
               </button>
             </div>
 
@@ -1026,6 +1299,8 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
           </div>
         ) : activeTab === 'chronicle' ? (
           renderChronicleTab()
+        ) : activeTab === 'narratives' ? (
+          renderNarrativesTab()
         ) : (
           <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 bg-[#120f0c] overflow-y-auto lg:overflow-hidden">
             {/* Left Index: Story Objectives & Quests */}

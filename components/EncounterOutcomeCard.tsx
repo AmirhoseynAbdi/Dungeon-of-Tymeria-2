@@ -25,6 +25,7 @@ interface EncounterOutcomeCardProps {
   location: WorldNode;
   onContinue: () => void;
   hasMoreEncounters: boolean;
+  isOverlayBlocked?: boolean;
 }
 
 const MotionDiv = motion.div as any;
@@ -34,6 +35,7 @@ export const EncounterOutcomeCard: React.FC<EncounterOutcomeCardProps> = ({
   location,
   onContinue,
   hasMoreEncounters,
+  isOverlayBlocked = false,
 }) => {
   const zeroX = useMotionValue(0);
   const zeroY = useMotionValue(0);
@@ -44,6 +46,7 @@ export const EncounterOutcomeCard: React.FC<EncounterOutcomeCardProps> = ({
   const avatarUrl = assetService.getAvatarUrl(report.agentIcon);
 
   useEffect(() => {
+    if (isOverlayBlocked) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'Enter' || e.key === ' ') {
@@ -53,7 +56,7 @@ export const EncounterOutcomeCard: React.FC<EncounterOutcomeCardProps> = ({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onContinue]);
+  }, [onContinue, isOverlayBlocked]);
 
   const renderGainIcon = (gain: EncounterGainEntry) => {
     if ((gain.kind === 'item_gain' || gain.kind === 'item_loss') && gain.icon) {
@@ -121,7 +124,15 @@ export const EncounterOutcomeCard: React.FC<EncounterOutcomeCardProps> = ({
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: -16, scale: 0.97 }}
         transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-        className="relative z-30 w-full max-w-md rounded-2xl border border-[#e8ce9e]/20 bg-[#1b1612]/96 p-5 sm:p-6 shadow-2xl flex flex-col gap-4"
+        className={`relative z-30 w-full max-w-md rounded-2xl border bg-[#1b1612]/96 p-5 sm:p-6 shadow-2xl flex flex-col gap-4 ${
+          report.outcomeTier === 'CRITICAL_SUCCESS'
+            ? 'border-[#dfb563]/60'
+            : report.outcomeTier === 'CRITICAL_FAILURE'
+              ? 'border-[#cf564e]/65'
+              : !report.success
+                ? 'border-[#cf564e]/45'
+                : 'border-[#e8ce9e]/20'
+        }`}
       >
         {/* Top Row: Subject Portrait + Action Taken */}
         <div className="flex items-center gap-3.5 pb-3.5 border-b border-[#e8ce9e]/14">
@@ -152,6 +163,43 @@ export const EncounterOutcomeCard: React.FC<EncounterOutcomeCardProps> = ({
           <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#241d17] border border-[#dfb563]/35 text-xs font-mono tabular-nums text-[#f4ead5]">
             <Dices size={15} className="text-[#dfb563] shrink-0" />
             <span>{report.rollSummary}</span>
+          </div>
+        )}
+
+        {/* Outcome Tier & Named Outcome Banner (for Dual-Outcome Skill Checks) */}
+        {(report.outcomeTier || report.outcomeTitle) && (
+          <div
+            data-testid="outcome-tier-badge"
+            className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border font-mono text-[11px] uppercase tracking-wider ${
+              report.outcomeTier === 'CRITICAL_SUCCESS'
+                ? 'bg-[#2a2112] border-[#dfb563]/65 text-[#f6d98c]'
+                : report.outcomeTier === 'ALT_SUCCESS'
+                  ? 'bg-[#172820] border-[#59a976]/60 text-[#9ce2b6]'
+                  : report.outcomeTier === 'CRITICAL_FAILURE'
+                    ? 'bg-[#2d1212] border-[#cf564e]/75 text-[#f7a8a2]'
+                    : report.outcomeTier === 'ALT_FAILURE' || !report.success
+                      ? 'bg-[#261614] border-[#cf564e]/50 text-[#f2b8b3]'
+                      : 'bg-[#17231b] border-[#59a976]/40 text-[#a5dcba]'
+            }`}
+          >
+            <span className="font-bold shrink-0">
+              {report.outcomeTier === 'CRITICAL_SUCCESS'
+                ? 'Great Success'
+                : report.outcomeTier === 'ALT_SUCCESS'
+                  ? 'Success · Rare Twist'
+                  : report.outcomeTier === 'CRITICAL_FAILURE'
+                    ? 'Critical Failure'
+                    : report.outcomeTier === 'ALT_FAILURE'
+                      ? 'Failed · Harsh Twist'
+                      : report.success
+                        ? 'Success'
+                        : 'Check Failed'}
+            </span>
+            {report.outcomeTitle && (
+              <span className="font-serif normal-case tracking-normal text-xs font-semibold text-[#f4ead5] truncate">
+                {report.outcomeTitle}
+              </span>
+            )}
           </div>
         )}
 

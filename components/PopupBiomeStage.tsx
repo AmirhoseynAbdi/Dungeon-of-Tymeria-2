@@ -100,7 +100,7 @@ export const PopupBiomeStage: React.FC<PopupBiomeStageProps> = ({
         }
       `}</style>
 
-      {/* Main Artwork Backdrop (Template or Modder Custom Image) */}
+      {/* Main Pixel Art Backdrop (Template or Modder Custom Image) */}
       <motion.div
         style={{
           x: backdropX,
@@ -114,37 +114,40 @@ export const PopupBiomeStage: React.FC<PopupBiomeStageProps> = ({
           alt={stage.label}
           draggable={false}
           className={`w-full h-full object-cover object-center ${
-            stage.mode === 'custom' ? 'opacity-80' : 'opacity-65'
+            stage.mode === 'custom' ? 'opacity-85' : 'opacity-78'
           }`}
         />
       </motion.div>
+
+      {/* Subtle 16-Bit Scanline Texture */}
+      <div className="absolute inset-0 pixel-scanlines opacity-35" />
 
       {/* Atmospheric Center Spotlight + Contrast Scrim */}
       <div
         className="absolute inset-0"
         style={{
           background: `
-            radial-gradient(ellipse 56% 52% at 50% 44%, ${stage.vignetteTint} 0%, rgba(8, 10, 12, 0.42) 66%, rgba(8, 10, 12, 0.84) 100%),
-            linear-gradient(180deg, rgba(8, 10, 12, 0.58) 0%, rgba(8, 10, 12, 0.14) 36%, rgba(8, 10, 12, 0.24) 70%, rgba(8, 10, 12, 0.88) 100%)
+            radial-gradient(ellipse 58% 54% at 50% 44%, ${stage.vignetteTint} 0%, rgba(8, 10, 12, 0.36) 66%, rgba(8, 10, 12, 0.82) 100%),
+            linear-gradient(180deg, rgba(8, 10, 12, 0.56) 0%, rgba(8, 10, 12, 0.1) 36%, rgba(8, 10, 12, 0.22) 70%, rgba(8, 10, 12, 0.86) 100%)
           `,
         }}
       />
 
-      {/* Minimal Drifting Ambient Motes for Built-In Templates */}
+      {/* Crisp Square Pixel Motes (Fireflies / Embers / Snowflakes) */}
       {showAmbientMotes && (
         <div className="absolute inset-0 overflow-hidden">
           {AMBIENT_MOTES.map((mote, idx) => (
             <span
               key={idx}
-              className="absolute rounded-full"
+              className="absolute"
               style={{
                 left: mote.left,
                 top: mote.top,
-                width: `${mote.size}px`,
-                height: `${mote.size}px`,
+                width: `${mote.size + 1}px`,
+                height: `${mote.size + 1}px`,
                 backgroundColor: stage.accentColor,
-                boxShadow: `0 0 ${mote.size * 3}px ${stage.accentColor}`,
-                animation: `${getMoteAnimationName(stage.particles)} ${mote.duration}s ease-in-out ${mote.delay}s infinite`,
+                boxShadow: `2px 2px 0 rgba(8, 6, 5, 0.75)`,
+                animation: `${getMoteAnimationName(stage.particles)} ${mote.duration}s steps(10) ${mote.delay}s infinite`,
               }}
             />
           ))}

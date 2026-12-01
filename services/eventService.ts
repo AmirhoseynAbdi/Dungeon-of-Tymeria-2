@@ -149,7 +149,23 @@ class EventService {
         ],
       };
 
-    const validOptions = resolveEventOptions(matched.options, evalCtx, actionsMap, 4);
+    const removedSet = new Set(target.removedOptionIds || []);
+    const baseOptions = (matched.options || []).filter((opt) => !removedSet.has(opt.id));
+    const npcAttached = Array.isArray(target.attachedOptions)
+      ? target.attachedOptions.filter((opt) => !removedSet.has(opt.id))
+      : [];
+    // Merge NPC-attached options ahead/alongside event options without mutating global EventDefinition
+    const combinedRawOptions = [...baseOptions];
+    npcAttached.forEach((npcOpt) => {
+      const existingIdx = combinedRawOptions.findIndex((o) => o.id === npcOpt.id);
+      if (existingIdx >= 0) {
+        combinedRawOptions[existingIdx] = npcOpt;
+      } else {
+        combinedRawOptions.push(npcOpt);
+      }
+    });
+
+    const validOptions = resolveEventOptions(combinedRawOptions, evalCtx, actionsMap, 4);
 
     // Inject active Story Focus action & active Nonlinear Quest card options (capped at 4 directional options)
     const finalOptions = [...validOptions];

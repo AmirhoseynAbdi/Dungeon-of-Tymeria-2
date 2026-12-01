@@ -4,8 +4,12 @@ import {
   ActionOutcome,
   Agent,
   Attribute,
+  CustomAudioAsset,
   FactionDefinition,
   ItemDefinition,
+  NarrativeScene,
+  QuestDefinition,
+  SkillCheckAltMode,
   StoryTreeNode,
   WorldNode,
 } from '../../types';
@@ -20,11 +24,16 @@ import {
   XCircle,
   ShieldAlert,
   Zap,
-  CheckCircle2
+  CheckCircle2,
+  Sparkles,
+  Flame,
+  Dices,
 } from 'lucide-react';
 import { modService } from '../../services/modService';
+import { hasConfiguredOutcome } from '../../services/actionService';
 import { useGame } from '../../context/GameContext';
 import { EffectListEditor } from './shared/VariableRuleBuilder';
+import { CombatOutcomesSection } from './shared/UniversalEffectEditors';
 
 interface ActionEditorProps {
   onBack: () => void;
@@ -32,6 +41,8 @@ interface ActionEditorProps {
 }
 
 const ATTRIBUTES: Attribute[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+
+type OutcomeTabKey = 'SUCCESS' | 'SUCCESS_ALT' | 'FAILURE' | 'FAILURE_ALT';
 
 export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelectedId }) => {
   const { actions } = useGame();
@@ -41,10 +52,13 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
   const [factionsList, setFactionsList] = useState<FactionDefinition[]>([]);
   const [itemsMap, setItemsMap] = useState<Record<string, ItemDefinition>>({});
   const [storyNodesList, setStoryNodesList] = useState<StoryTreeNode[]>([]);
+  const [narrativesList, setNarrativesList] = useState<NarrativeScene[]>([]);
+  const [questsList, setQuestsList] = useState<QuestDefinition[]>([]);
+  const [customAudioList, setCustomAudioList] = useState<CustomAudioAsset[]>([]);
   const [deletedIds, setDeletedIds] = useState<string[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [outcomeTab, setOutcomeTab] = useState<'SUCCESS' | 'FAILURE'>('SUCCESS');
+  const [outcomeTab, setOutcomeTab] = useState<OutcomeTabKey>('SUCCESS');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -63,6 +77,9 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
     setFactionsList(modService.getMergedFactions(mods));
     setItemsMap(modService.getMergedItems(mods));
     setStoryNodesList(modService.getMergedStoryNodes(mods));
+    setNarrativesList(modService.getMergedNarratives(mods));
+    setQuestsList(modService.getMergedQuests(mods));
+    setCustomAudioList(modService.getCustomAudioAssets(mods));
 
     if (initialSelectedId === '__NEW__') {
       const id = `act_${Date.now()}`;
@@ -93,6 +110,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
       [id]: { id, success: { log: 'Something happened.', trigger: 'CLOSE' } }
     }));
     setSelectedId(id);
+    setOutcomeTab('SUCCESS');
     showToast('Created new action template.');
   };
 
@@ -116,7 +134,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
     const newId = `act_${Date.now()}`;
     setTemplates(prev => ({
       ...prev,
-      [newId]: { ...prev[id], id: newId }
+      [newId]: { ...JSON.parse(JSON.stringify(prev[id])), id: newId }
     }));
     setSelectedId(newId);
     showToast(`Duplicated "${id}" as "${newId}"`);
@@ -132,42 +150,66 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
 
   const OutcomeEditor = ({
     outcome,
-    onChange
+    onChange,
+    testIdPrefix,
+    titlePlaceholder,
+    logPlaceholder,
   }: {
     outcome: ActionOutcome;
     onChange: (o: ActionOutcome) => void;
+    testIdPrefix: string;
+    titlePlaceholder: string;
+    logPlaceholder: string;
   }) => {
     return (
       <div className="space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+          <div className="md:col-span-5">
+            <label className="block text-[10px] uppercase font-bold text-amber-400/90 mb-1">
+              Outcome Title (Shown on Result Card)
+            </label>
+            <input
+              data-testid={`${testIdPrefix}-title`}
+              value={outcome.title || ''}
+              onChange={e => onChange({ ...outcome, title: e.target.value })}
+              className="w-full bg-stone-900 border border-stone-800 rounded p-2 text-sm text-amber-200 font-semibold"
+              placeholder={titlePlaceholder}
+            />
+          </div>
+
+          <div className="md:col-span-7">
+            <label className="block text-[10px] uppercase font-bold text-stone-500 mb-1">
+              Trigger UI
+            </label>
+            <select
+              data-testid={`${testIdPrefix}-trigger`}
+              value={outcome.trigger || ''}
+              onChange={e => onChange({ ...outcome, trigger: (e.target.value || undefined) as any })}
+              className="w-full bg-stone-900 border border-stone-800 rounded p-2 text-xs text-blue-300 font-bold"
+            >
+              <option value="">None (Just Logic)</option>
+              <option value="CLOSE">Close Event (Show Outcome Card)</option>
+              <option value="COMBAT">Start Combat</option>
+              <option value="TRADE">Open Trade</option>
+              <option value="SIEGE">Start Siege</option>
+              <option value="DEFEND">Defend Settlement (Combat)</option>
+              <option value="ALCHEMY">Open Alchemy</option>
+              <option value="MAP">Open Map</option>
+            </select>
+          </div>
+        </div>
+
         <div>
           <label className="block text-[10px] uppercase font-bold text-stone-500 mb-1">
             Log Message (supports {'{{target.name}}'}, {'{{target.variables.relation}}'})
           </label>
           <input
+            data-testid={`${testIdPrefix}-log`}
             value={outcome.log || ''}
             onChange={e => onChange({ ...outcome, log: e.target.value })}
             className="w-full bg-stone-900 border border-stone-800 rounded p-2 text-sm text-white"
-            placeholder="e.g. You found a hidden path."
+            placeholder={logPlaceholder}
           />
-        </div>
-
-        <div>
-          <label className="block text-[10px] uppercase font-bold text-stone-500 mb-1">
-            Trigger UI
-          </label>
-          <select
-            value={outcome.trigger || ''}
-            onChange={e => onChange({ ...outcome, trigger: e.target.value as any })}
-            className="w-full bg-stone-900 border border-stone-800 rounded p-2 text-xs text-blue-300 font-bold"
-          >
-            <option value="">None (Just Logic)</option>
-            <option value="CLOSE">Close Event</option>
-            <option value="COMBAT">Start Combat</option>
-            <option value="TRADE">Open Trade</option>
-            <option value="SIEGE">Start Siege</option>
-            <option value="ALCHEMY">Open Alchemy</option>
-            <option value="MAP">Open Map</option>
-          </select>
         </div>
 
         <div>
@@ -196,14 +238,77 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
             factions={factionsList}
             items={itemsMap}
             storyNodes={storyNodesList}
-            testIdPrefix="action-outcome-effects"
+            actionsMap={templates}
+            narratives={narrativesList}
+            quests={questsList}
+            customAudioAssets={customAudioList}
+            testIdPrefix={`${testIdPrefix}-effects`}
           />
         </div>
+
+        <CombatOutcomesSection
+          outcome={outcome}
+          onChange={onChange}
+          testIdPrefix={`${testIdPrefix}-combat`}
+          renderEffectList={(effs, onEffsChange, prefix) => (
+            <EffectListEditor
+              effects={effs}
+              onChange={onEffsChange}
+              agents={agentsMap}
+              worldNodes={worldNodesMap}
+              factions={factionsList}
+              items={itemsMap}
+              storyNodes={storyNodesList}
+              actionsMap={templates}
+              narratives={narrativesList}
+              quests={questsList}
+              customAudioAssets={customAudioList}
+              addButtonLabel="Add Post-Combat Effect"
+              testIdPrefix={prefix}
+            />
+          )}
+        />
       </div>
     );
   };
 
   const selectedAction = selectedId ? templates[selectedId] : null;
+  const effectiveTab: OutcomeTabKey = selectedAction?.isCheck ? outcomeTab : 'SUCCESS';
+  const hasSuccessAlt = hasConfiguredOutcome(selectedAction?.successAlt);
+  const hasFailureAlt = hasConfiguredOutcome(selectedAction?.failureAlt);
+
+  const toggleAltOutcome = (branch: 'successAlt' | 'failureAlt', enabled: boolean) => {
+    if (!selectedAction) return;
+    if (!enabled) {
+      updateSelected({ [branch]: undefined });
+      return;
+    }
+    if (branch === 'successAlt') {
+      updateSelected({
+        successAltMode: selectedAction.successAltMode || 'BY_MARGIN',
+        successAltMargin: selectedAction.successAltMargin ?? 4,
+        successAltChance: selectedAction.successAltChance ?? 50,
+        successAlt: {
+          title: 'Exceptional Success',
+          log: 'You exceed every expectation! (+20 XP)',
+          effects: [{ target: 'PLAYER', field: 'stats.xp', op: 'ADD', value: 20 }],
+          trigger: 'CLOSE',
+        },
+      });
+    } else {
+      updateSelected({
+        failureAltMode: selectedAction.failureAltMode || 'BY_MARGIN',
+        failureAltMargin: selectedAction.failureAltMargin ?? 4,
+        failureAltChance: selectedAction.failureAltChance ?? 50,
+        failureAlt: {
+          title: 'Severe Mishap',
+          log: 'Things go badly wrong! (-6 HP)',
+          effects: [{ target: 'PLAYER', field: 'stats.hp', op: 'SUB', value: 6 }],
+          trigger: 'CLOSE',
+        },
+      });
+    }
+  };
 
   return (
     <div className="flex flex-col h-full bg-stone-950 text-stone-200 overflow-hidden">
@@ -213,7 +318,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
           <button
             type="button"
             onClick={onBack}
-            className="flex items-center gap-1.5 text-stone-400 hover:text-white bg-stone-800 px-3 py-1.5 rounded-lg border border-stone-700 text-xs font-bold uppercase transition-colors"
+            className="flex items-center gap-1.5 text-stone-400 hover:text-white bg-stone-800 px-3 py-1.5 rounded-lg border border-stone-700 text-xs font-bold uppercase transition-colors cursor-pointer"
           >
             <ArrowLeft size={16} /> Back
           </button>
@@ -232,7 +337,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
           <button
             type="button"
             onClick={createNew}
-            className="bg-stone-800 hover:bg-stone-700 text-amber-400 border border-amber-700/50 px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-bold text-xs uppercase tracking-wider"
+            className="bg-stone-800 hover:bg-stone-700 text-amber-400 border border-amber-700/50 px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-bold text-xs uppercase tracking-wider cursor-pointer"
           >
             <Plus size={15} /> New Action
           </button>
@@ -240,15 +345,16 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
             <button
               type="button"
               onClick={() => deleteAction(selectedAction.id)}
-              className="bg-red-950/70 hover:bg-red-900 text-red-300 border border-red-800/70 px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-bold text-xs uppercase tracking-wider"
+              className="bg-red-950/70 hover:bg-red-900 text-red-300 border border-red-800/70 px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-bold text-xs uppercase tracking-wider cursor-pointer"
             >
               <Trash2 size={15} /> Remove
             </button>
           )}
           <button
             type="button"
+            data-testid="save-actions-btn"
             onClick={handleSave}
-            className="bg-emerald-700 hover:bg-emerald-600 text-white px-4 py-1.5 rounded-lg flex items-center gap-1.5 font-bold text-xs uppercase tracking-wider shadow-lg transition-all"
+            className="bg-emerald-700 hover:bg-emerald-600 text-white px-4 py-1.5 rounded-lg flex items-center gap-1.5 font-bold text-xs uppercase tracking-wider shadow-lg transition-all cursor-pointer"
           >
             <Save size={15} /> Save Actions
           </button>
@@ -268,7 +374,8 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
             <button
               type="button"
               onClick={createNew}
-              className="bg-stone-800 hover:bg-stone-700 border border-stone-700 rounded-lg px-2.5 text-rpg-gold hover:text-white"
+              aria-label="Create new action"
+              className="bg-stone-800 hover:bg-stone-700 border border-stone-700 rounded-lg px-2.5 text-rpg-gold hover:text-white cursor-pointer"
             >
               <Plus size={16} />
             </button>
@@ -276,50 +383,64 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
           <div className="p-2 space-y-1">
             {Object.entries(templates)
               .filter(([id]) => id.toLowerCase().includes(searchTerm.toLowerCase()))
-              .map(([id, act]: [string, ActionDefinition]) => (
-                <div
-                  key={id}
-                  className={`group flex items-center justify-between p-2.5 rounded-lg cursor-pointer transition-all border ${
-                    selectedId === id
-                      ? 'bg-stone-800 border-rpg-gold/60 text-white'
-                      : 'border-transparent text-stone-400 hover:bg-stone-800/50 hover:text-stone-200'
-                  }`}
-                  onClick={() => setSelectedId(id)}
-                >
-                  <div className="min-w-0">
-                    <div className="font-bold text-xs truncate font-mono">{id}</div>
-                    {act.isCheck && (
-                      <div className="text-[9px] text-yellow-500 flex gap-1 items-center">
-                        <Zap size={8} /> {act.checkAttribute} Check
-                      </div>
-                    )}
+              .map(([id, act]: [string, ActionDefinition]) => {
+                const sCount = hasConfiguredOutcome(act.successAlt) ? 2 : 1;
+                const fCount = hasConfiguredOutcome(act.failureAlt) ? 2 : 1;
+                return (
+                  <div
+                    key={id}
+                    className={`group flex items-center justify-between p-2.5 rounded-lg cursor-pointer transition-all border ${
+                      selectedId === id
+                        ? 'bg-stone-800 border-rpg-gold/60 text-white'
+                        : 'border-transparent text-stone-400 hover:bg-stone-800/50 hover:text-stone-200'
+                    }`}
+                    onClick={() => {
+                      setSelectedId(id);
+                      if (!act.isCheck) setOutcomeTab('SUCCESS');
+                    }}
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold text-xs truncate font-mono">{id}</div>
+                      {act.isCheck && (
+                        <div className="text-[10px] text-amber-400 flex gap-1.5 items-center mt-0.5 font-mono">
+                          <span className="flex items-center gap-0.5 uppercase">
+                            <Zap size={9} /> {act.checkAttribute} DC {act.difficultyClass ?? 10}
+                          </span>
+                          <span className="px-1 py-0.2 rounded bg-stone-950/90 border border-stone-700 text-[9px] text-stone-300">
+                            {sCount}S / {fCount}F
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex gap-1.5 opacity-75 group-hover:opacity-100 transition-opacity">
+                      <button
+                        type="button"
+                        onClick={e => {
+                          e.stopPropagation();
+                          duplicateAction(id);
+                        }}
+                        className="hover:text-blue-400 cursor-pointer"
+                        title="Duplicate action"
+                        aria-label={`Duplicate ${id}`}
+                      >
+                        <Copy size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={e => {
+                          e.stopPropagation();
+                          deleteAction(id);
+                        }}
+                        className="hover:text-red-400 cursor-pointer"
+                        title="Delete action"
+                        aria-label={`Delete ${id}`}
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex gap-1.5 opacity-75 group-hover:opacity-100 transition-opacity">
-                    <button
-                      type="button"
-                      onClick={e => {
-                        e.stopPropagation();
-                        duplicateAction(id);
-                      }}
-                      className="hover:text-blue-400"
-                      title="Duplicate action"
-                    >
-                      <Copy size={12} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={e => {
-                        e.stopPropagation();
-                        deleteAction(id);
-                      }}
-                      className="hover:text-red-400"
-                      title="Delete action"
-                    >
-                      <Trash2 size={12} />
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
           </div>
         </div>
 
@@ -356,12 +477,20 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
                   </div>
                 </div>
 
-                <div className="flex items-center gap-4 mb-4 border-t border-stone-800 pt-4">
+                <div className="flex flex-wrap items-center gap-4 mb-4 border-t border-stone-800 pt-4">
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={selectedAction.isCheck || false}
-                      onChange={e => updateSelected({ isCheck: e.target.checked })}
+                      onChange={e => {
+                        const checked = e.target.checked;
+                        updateSelected({
+                          isCheck: checked,
+                          checkAttribute: selectedAction.checkAttribute || 'str',
+                          difficultyClass: selectedAction.difficultyClass ?? 12,
+                        });
+                        if (!checked) setOutcomeTab('SUCCESS');
+                      }}
                       className="w-4 h-4 rounded bg-stone-800 border-stone-600"
                     />
                     <span className="text-xs font-bold uppercase text-stone-300">
@@ -369,34 +498,36 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
                     </span>
                   </label>
                   {selectedAction.isCheck && (
-                    <div className="flex gap-2">
+                    <div className="flex items-center gap-2">
                       <select
+                        aria-label="Check attribute"
                         value={selectedAction.checkAttribute || 'str'}
                         onChange={e =>
                           updateSelected({ checkAttribute: e.target.value as Attribute })
                         }
-                        className="bg-stone-950 border border-stone-700 rounded px-2 py-1 text-xs text-stone-300 uppercase"
+                        className="bg-stone-950 border border-stone-700 rounded px-2 py-1 text-xs text-stone-200 uppercase font-mono font-bold"
                       >
                         {ATTRIBUTES.map(a => (
                           <option key={a} value={a}>
-                            {a}
+                            {a.toUpperCase()}
                           </option>
                         ))}
                       </select>
+                      <span className="text-[10px] font-bold uppercase text-stone-500">DC</span>
                       <input
                         type="number"
-                        placeholder="DC"
-                        value={selectedAction.difficultyClass || 10}
+                        aria-label="Difficulty class"
+                        value={selectedAction.difficultyClass ?? 10}
                         onChange={e =>
-                          updateSelected({ difficultyClass: parseInt(e.target.value) || 10 })
+                          updateSelected({ difficultyClass: parseInt(e.target.value, 10) || 10 })
                         }
-                        className="w-16 bg-stone-950 border border-stone-700 rounded px-2 py-1 text-xs text-white text-center"
+                        className="w-16 bg-stone-950 border border-stone-700 rounded px-2 py-1 text-xs text-white text-center font-mono"
                       />
                     </div>
                   )}
                 </div>
 
-                <div className="flex gap-4">
+                <div className="flex flex-wrap gap-4">
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] uppercase font-bold text-stone-500">
                       Gold Cost
@@ -404,8 +535,8 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
                     <input
                       type="number"
                       value={selectedAction.reqGold || 0}
-                      onChange={e => updateSelected({ reqGold: parseInt(e.target.value) || 0 })}
-                      className="w-20 bg-stone-950 border border-stone-800 rounded px-2 py-1 text-xs text-yellow-500"
+                      onChange={e => updateSelected({ reqGold: parseInt(e.target.value, 10) || 0 })}
+                      className="w-20 bg-stone-950 border border-stone-800 rounded px-2 py-1 text-xs text-yellow-500 font-mono"
                     />
                   </div>
                   <div className="flex items-center gap-2">
@@ -422,45 +553,285 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
                 </div>
               </div>
 
-              {/* OUTCOMES */}
-              <div className="bg-stone-900/60 p-4 rounded-xl border border-stone-800 flex-1">
-                <div className="flex gap-2 mb-4 border-b border-stone-800 pb-2">
-                  <button
-                    type="button"
-                    onClick={() => setOutcomeTab('SUCCESS')}
-                    className={`px-3 py-1 text-xs font-bold uppercase rounded-t flex items-center gap-2 ${
-                      outcomeTab === 'SUCCESS'
-                        ? 'text-green-400 border-b-2 border-green-500'
-                        : 'text-stone-500'
-                    }`}
-                  >
-                    <CheckCircle size={14} /> Success
-                  </button>
-                  {selectedAction.isCheck && (
+              {/* OUTCOMES (DUAL SUCCESS & DUAL FAILURE) */}
+              <div className="bg-stone-900/60 p-4 rounded-xl border border-stone-800 flex-1 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-3">
+                  <div className="flex flex-wrap gap-1.5">
                     <button
                       type="button"
-                      onClick={() => setOutcomeTab('FAILURE')}
-                      className={`px-3 py-1 text-xs font-bold uppercase rounded-t flex items-center gap-2 ${
-                        outcomeTab === 'FAILURE'
-                          ? 'text-red-400 border-b-2 border-red-500'
-                          : 'text-stone-500'
+                      data-testid="action-tab-success"
+                      onClick={() => setOutcomeTab('SUCCESS')}
+                      className={`px-3 py-1.5 text-xs font-bold uppercase rounded-lg border flex items-center gap-1.5 cursor-pointer transition-colors ${
+                        effectiveTab === 'SUCCESS'
+                          ? 'bg-emerald-950/80 border-emerald-500 text-emerald-300'
+                          : 'bg-stone-950/60 border-stone-800 text-stone-400 hover:text-stone-200'
                       }`}
                     >
-                      <XCircle size={14} /> Failure
+                      <CheckCircle size={13} /> {selectedAction.isCheck ? 'Success #1' : 'Success'}
                     </button>
+
+                    {selectedAction.isCheck && (
+                      <>
+                        <button
+                          type="button"
+                          data-testid="action-tab-successAlt"
+                          onClick={() => setOutcomeTab('SUCCESS_ALT')}
+                          className={`px-3 py-1.5 text-xs font-bold uppercase rounded-lg border flex items-center gap-1.5 cursor-pointer transition-colors ${
+                            effectiveTab === 'SUCCESS_ALT'
+                              ? 'bg-amber-950/80 border-amber-500 text-amber-300'
+                              : 'bg-stone-950/60 border-stone-800 text-stone-400 hover:text-stone-200'
+                          }`}
+                        >
+                          <Sparkles size={13} /> Success #2
+                          {hasSuccessAlt && (
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          data-testid="action-tab-failure"
+                          onClick={() => setOutcomeTab('FAILURE')}
+                          className={`px-3 py-1.5 text-xs font-bold uppercase rounded-lg border flex items-center gap-1.5 cursor-pointer transition-colors ${
+                            effectiveTab === 'FAILURE'
+                              ? 'bg-red-950/80 border-red-500 text-red-300'
+                              : 'bg-stone-950/60 border-stone-800 text-stone-400 hover:text-stone-200'
+                          }`}
+                        >
+                          <XCircle size={13} /> Failure #1
+                        </button>
+
+                        <button
+                          type="button"
+                          data-testid="action-tab-failureAlt"
+                          onClick={() => setOutcomeTab('FAILURE_ALT')}
+                          className={`px-3 py-1.5 text-xs font-bold uppercase rounded-lg border flex items-center gap-1.5 cursor-pointer transition-colors ${
+                            effectiveTab === 'FAILURE_ALT'
+                              ? 'bg-rose-950/90 border-rose-500 text-rose-300'
+                              : 'bg-stone-950/60 border-stone-800 text-stone-400 hover:text-stone-200'
+                          }`}
+                        >
+                          <Flame size={13} /> Failure #2
+                          {hasFailureAlt && (
+                            <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
+                          )}
+                        </button>
+                      </>
+                    )}
+                  </div>
+
+                  {selectedAction.isCheck && (
+                    <span className="text-[10px] font-mono text-stone-400 flex items-center gap-1">
+                      <Dices size={12} className="text-amber-400" />
+                      Dual Outcomes Supported (2 Success · 2 Failure)
+                    </span>
                   )}
                 </div>
 
-                {outcomeTab === 'SUCCESS' ? (
+                {/* TAB 1: SUCCESS #1 */}
+                {effectiveTab === 'SUCCESS' && (
                   <OutcomeEditor
                     outcome={selectedAction.success || {}}
                     onChange={o => updateSelected({ success: o })}
+                    testIdPrefix="outcome-success"
+                    titlePlaceholder="e.g. Trusted Ally / Solid Vein"
+                    logPlaceholder="e.g. You succeed and gain their trust."
                   />
-                ) : (
+                )}
+
+                {/* TAB 2: SUCCESS #2 (ALT) */}
+                {effectiveTab === 'SUCCESS_ALT' && (
+                  <div className="space-y-4">
+                    <div className="p-3 rounded-lg bg-amber-950/25 border border-amber-700/40 flex flex-wrap items-center justify-between gap-3">
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          data-testid="toggle-successAlt"
+                          checked={hasSuccessAlt}
+                          onChange={e => toggleAltOutcome('successAlt', e.target.checked)}
+                          className="w-4 h-4 rounded bg-stone-900 border-amber-600"
+                        />
+                        <span className="text-xs font-bold uppercase text-amber-200">
+                          Enable 2nd Success Outcome
+                        </span>
+                      </label>
+
+                      {hasSuccessAlt && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <select
+                            data-testid="successAlt-mode"
+                            value={selectedAction.successAltMode || 'BY_MARGIN'}
+                            onChange={e =>
+                              updateSelected({
+                                successAltMode: e.target.value as SkillCheckAltMode,
+                              })
+                            }
+                            className="bg-stone-950 border border-amber-700/60 rounded px-2 py-1 text-xs text-amber-200 font-semibold"
+                          >
+                            <option value="BY_MARGIN">Roll Margin (or Nat 20)</option>
+                            <option value="RANDOM_CHANCE">Random Chance (%)</option>
+                          </select>
+
+                          {(selectedAction.successAltMode || 'BY_MARGIN') === 'BY_MARGIN' ? (
+                            <label className="flex items-center gap-1.5 text-xs text-stone-300 font-mono">
+                              Beat DC by ≥
+                              <input
+                                type="number"
+                                min={1}
+                                max={15}
+                                data-testid="successAlt-margin"
+                                value={selectedAction.successAltMargin ?? 4}
+                                onChange={e =>
+                                  updateSelected({
+                                    successAltMargin: Math.max(1, parseInt(e.target.value, 10) || 4),
+                                  })
+                                }
+                                className="w-14 bg-stone-950 border border-stone-700 rounded px-1.5 py-1 text-xs text-center text-amber-300"
+                              />
+                            </label>
+                          ) : (
+                            <label className="flex items-center gap-1.5 text-xs text-stone-300 font-mono">
+                              Chance
+                              <input
+                                type="number"
+                                min={1}
+                                max={99}
+                                data-testid="successAlt-chance"
+                                value={selectedAction.successAltChance ?? 50}
+                                onChange={e =>
+                                  updateSelected({
+                                    successAltChance: Math.max(
+                                      1,
+                                      Math.min(99, parseInt(e.target.value, 10) || 50)
+                                    ),
+                                  })
+                                }
+                                className="w-14 bg-stone-950 border border-stone-700 rounded px-1.5 py-1 text-xs text-center text-amber-300"
+                              />
+                              %
+                            </label>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {hasSuccessAlt ? (
+                      <OutcomeEditor
+                        outcome={selectedAction.successAlt || {}}
+                        onChange={o => updateSelected({ successAlt: o })}
+                        testIdPrefix="outcome-successAlt"
+                        titlePlaceholder="e.g. Watch Commendation / Master Heist"
+                        logPlaceholder="e.g. Your exceptional roll earns bonus gold and respect!"
+                      />
+                    ) : (
+                      <div className="p-4 rounded-lg bg-stone-950/70 border border-stone-800 text-xs text-stone-400">
+                        Enable a 2nd Success Outcome to reward high-margin rolls (or Nat 20s) or add a second randomized success twist.
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* TAB 3: FAILURE #1 */}
+                {effectiveTab === 'FAILURE' && (
                   <OutcomeEditor
                     outcome={selectedAction.failure || {}}
                     onChange={o => updateSelected({ failure: o })}
+                    testIdPrefix="outcome-failure"
+                    titlePlaceholder="e.g. Road Inspection Fine / Caught & Fined"
+                    logPlaceholder="e.g. You fail the check and suffer a costly setback."
                   />
+                )}
+
+                {/* TAB 4: FAILURE #2 (ALT) */}
+                {effectiveTab === 'FAILURE_ALT' && (
+                  <div className="space-y-4">
+                    <div className="p-3 rounded-lg bg-rose-950/25 border border-rose-700/40 flex flex-wrap items-center justify-between gap-3">
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          data-testid="toggle-failureAlt"
+                          checked={hasFailureAlt}
+                          onChange={e => toggleAltOutcome('failureAlt', e.target.checked)}
+                          className="w-4 h-4 rounded bg-stone-900 border-rose-600"
+                        />
+                        <span className="text-xs font-bold uppercase text-rose-200">
+                          Enable 2nd Failure Outcome
+                        </span>
+                      </label>
+
+                      {hasFailureAlt && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <select
+                            data-testid="failureAlt-mode"
+                            value={selectedAction.failureAltMode || 'BY_MARGIN'}
+                            onChange={e =>
+                              updateSelected({
+                                failureAltMode: e.target.value as SkillCheckAltMode,
+                              })
+                            }
+                            className="bg-stone-950 border border-rose-700/60 rounded px-2 py-1 text-xs text-rose-200 font-semibold"
+                          >
+                            <option value="BY_MARGIN">Roll Margin (or Nat 1)</option>
+                            <option value="RANDOM_CHANCE">Random Chance (%)</option>
+                          </select>
+
+                          {(selectedAction.failureAltMode || 'BY_MARGIN') === 'BY_MARGIN' ? (
+                            <label className="flex items-center gap-1.5 text-xs text-stone-300 font-mono">
+                              Miss DC by ≥
+                              <input
+                                type="number"
+                                min={1}
+                                max={15}
+                                data-testid="failureAlt-margin"
+                                value={selectedAction.failureAltMargin ?? 4}
+                                onChange={e =>
+                                  updateSelected({
+                                    failureAltMargin: Math.max(1, parseInt(e.target.value, 10) || 4),
+                                  })
+                                }
+                                className="w-14 bg-stone-950 border border-stone-700 rounded px-1.5 py-1 text-xs text-center text-rose-300"
+                              />
+                            </label>
+                          ) : (
+                            <label className="flex items-center gap-1.5 text-xs text-stone-300 font-mono">
+                              Chance
+                              <input
+                                type="number"
+                                min={1}
+                                max={99}
+                                data-testid="failureAlt-chance"
+                                value={selectedAction.failureAltChance ?? 50}
+                                onChange={e =>
+                                  updateSelected({
+                                    failureAltChance: Math.max(
+                                      1,
+                                      Math.min(99, parseInt(e.target.value, 10) || 50)
+                                    ),
+                                  })
+                                }
+                                className="w-14 bg-stone-950 border border-stone-700 rounded px-1.5 py-1 text-xs text-center text-rose-300"
+                              />
+                              %
+                            </label>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {hasFailureAlt ? (
+                      <OutcomeEditor
+                        outcome={selectedAction.failureAlt || {}}
+                        onChange={o => updateSelected({ failureAlt: o })}
+                        testIdPrefix="outcome-failureAlt"
+                        titlePlaceholder="e.g. Warrant Alert! / Alarm Raised!"
+                        logPlaceholder="e.g. A catastrophic blunder triggers an ambush or severe penalty!"
+                      />
+                    ) : (
+                      <div className="p-4 rounded-lg bg-stone-950/70 border border-stone-800 text-xs text-stone-400">
+                        Enable a 2nd Failure Outcome for dramatic severe-miss consequences (e.g., triggering Combat on a bad miss or 50/50 random twist).
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
             </div>

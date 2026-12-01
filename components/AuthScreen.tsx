@@ -77,13 +77,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onComplete, onCancel }) 
       data-testid="auth-screen"
       className="h-full w-full bg-[#120f0c] flex flex-col items-center justify-center relative overflow-y-auto px-4 sm:px-6 py-8"
     >
-      {/* Subtle Warm Realm Backdrop */}
+      {/* 16-Bit Pixel Art Realm Backdrop */}
       <div
-        className="fixed inset-0 bg-cover bg-center opacity-18 sepia-[30%] pointer-events-none"
+        className="fixed inset-0 bg-cover bg-center opacity-44 pointer-events-none"
         style={{ backgroundImage: `url("${assetService.getWorldMapUrl()}")` }}
       />
-      <div className="fixed inset-0 bg-radial from-transparent via-[#120f0c]/85 to-[#120f0c] pointer-events-none" />
-      <div className="fixed inset-0 bg-gradient-to-b from-[#120f0c]/80 via-transparent to-[#120f0c] pointer-events-none" />
+      <div className="fixed inset-0 pixel-scanlines opacity-40 pointer-events-none" />
+      <div className="fixed inset-0 bg-gradient-to-b from-[#0d0a08]/78 via-[#120f0c]/55 to-[#0d0a08]/92 pointer-events-none" />
 
       <motion.div
         initial={{ opacity: 0.9, y: 8 }}
@@ -98,44 +98,52 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onComplete, onCancel }) 
               audioService.playUiSound('click');
               onCancel();
             }}
-            className="mb-4 inline-flex items-center gap-1.5 text-xs font-medium text-[#b6a68d] hover:text-[#f4ead5] transition-colors cursor-pointer"
+            className="mb-4 inline-flex items-center gap-1.5 text-xs font-medium text-[#ddd0b8] hover:text-[#f4ead5] transition-colors cursor-pointer"
           >
             <ArrowLeft size={14} />
             <span>Back to Title</span>
           </button>
         )}
 
-        {/* Crest & Title */}
+        {/* 16-Bit Pixel Crest & Title */}
         <div className="text-center mb-6">
           <svg
-            width="32"
-            height="32"
-            viewBox="0 0 36 36"
+            width="36"
+            height="36"
+            viewBox="0 0 16 16"
             fill="none"
             aria-hidden="true"
-            className="mx-auto mb-3 text-[#dfb563]"
+            shapeRendering="crispEdges"
+            className="mx-auto mb-3 drop-shadow-[3px_3px_0_#080605]"
           >
-            <path
-              d="M18 3L31 18L18 33L5 18L18 3Z"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinejoin="round"
-            />
-            <circle cx="18" cy="18" r="3.5" fill="currentColor" />
+            <rect x="7" y="1" width="2" height="2" fill="#dfb563" />
+            <rect x="5" y="3" width="2" height="2" fill="#dfb563" />
+            <rect x="9" y="3" width="2" height="2" fill="#dfb563" />
+            <rect x="3" y="5" width="2" height="2" fill="#dfb563" />
+            <rect x="11" y="5" width="2" height="2" fill="#dfb563" />
+            <rect x="1" y="7" width="2" height="2" fill="#f7dc9c" />
+            <rect x="13" y="7" width="2" height="2" fill="#f7dc9c" />
+            <rect x="3" y="9" width="2" height="2" fill="#b88836" />
+            <rect x="11" y="9" width="2" height="2" fill="#b88836" />
+            <rect x="5" y="11" width="2" height="2" fill="#b88836" />
+            <rect x="9" y="11" width="2" height="2" fill="#b88836" />
+            <rect x="7" y="13" width="2" height="2" fill="#8f6722" />
+            <rect x="6" y="6" width="4" height="4" fill="#f7dc9c" />
+            <rect x="7" y="7" width="2" height="2" fill="#cf564e" />
           </svg>
           <h1
-            className="text-3xl sm:text-4xl font-serif font-semibold tracking-tight text-[#f4ead5] leading-none"
+            className="text-3xl sm:text-4xl font-serif font-bold tracking-tight text-[#f4ead5] leading-none pixel-title-shadow"
             style={{ textWrap: 'balance' }}
           >
             Dungeon Agent
           </h1>
-          <p className="mt-2 text-xs text-[#b6a68d]">
+          <p className="mt-2 text-xs text-[#ddd0b8] drop-shadow-[2px_2px_0_#080605]">
             Sign in to sync your save profiles across sessions
           </p>
         </div>
 
         {/* Main Auth Card */}
-        <div className="rounded-2xl bg-[#1b1612]/96 border border-[#e8ce9e]/18 p-5 sm:p-6 space-y-5 shadow-2xl">
+        <div className="pixel-panel bg-[#1b1612]/96 p-5 sm:p-6 space-y-5">
           {/* Segmented Mode Switch */}
           <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#120f0c] border border-[#e8ce9e]/12">
             <button

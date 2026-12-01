@@ -9,6 +9,11 @@ import {
 } from '../types';
 import { ABILITIES } from '../static/abilityData';
 import { combatService, isAgentGuarding } from './combatService';
+import {
+  formatRemainingTurnsLabel,
+  getAbilityCooldownRemaining,
+  getAbilityCooldownTurns,
+} from './abilityCooldownService';
 
 export type HpTier = 'DEFEATED' | 'CRITICAL' | 'BLOODIED' | 'HEALTHY';
 
@@ -62,6 +67,8 @@ export interface CombatCommandEntry {
   canAfford: boolean;
   disabled: boolean;
   disabledReason?: string;
+  cooldownTurns?: number;
+  cooldownRemaining?: number;
   rawAction?: AgentAction;
   rawAbility?: Ability;
   rawSpell?: Spell;
@@ -77,6 +84,7 @@ export interface CombatCommandSummary {
   counts: {
     attacks: number;
     skills: number;
+    skillsReady: number;
     spells: number;
     items: number;
   };
@@ -250,6 +258,9 @@ export const buildCombatCommandSummary = (
       if (!ab) return acc;
       const fullCosts = { ...ab.costs, concentration: 1 };
       const canAfford = combatService.canAfford(player, fullCosts);
+      const cooldownTurns = getAbilityCooldownTurns(ab);
+      const cooldownRemaining = getAbilityCooldownRemaining(player, ab.id);
+      const onCooldown = cooldownRemaining > 0;
       const intent = combatService.determineActionIntent(action);
       const hitChance =
         intent === 'harm'
@@ -269,8 +280,12 @@ export const buildCombatCommandSummary = (
         intent,
         costText: formatActionCost(fullCosts),
         canAfford,
-        disabled: !!action.disabled || !canAfford,
-        disabledReason: action.disabledReason || (!canAfford ? 'Low STA / AP' : undefined),
+        disabled: !!action.disabled || onCooldown || !canAfford,
+        disabledReason: onCooldown
+          ? formatRemainingTurnsLabel(cooldownRemaining)
+          : action.disabledReason || (!canAfford ? 'Low STA / AP' : undefined),
+        cooldownTurns,
+        cooldownRemaining,
         rawAction: action,
         rawAbility: ab,
       });
@@ -309,6 +324,8 @@ export const buildCombatCommandSummary = (
     };
   });
 
+  const skillsReady = skills.filter((s) => !(s.cooldownRemaining && s.cooldownRemaining > 0)).length;
+
   return {
     primaryAttack: attacks[0] || null,
     attacks,
@@ -319,6 +336,7 @@ export const buildCombatCommandSummary = (
     counts: {
       attacks: attacks.length,
       skills: skills.length,
+      skillsReady,
       spells: spells.length,
       items: consumables.length + gear.length,
     },

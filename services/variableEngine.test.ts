@@ -326,5 +326,242 @@ describe('variableEngine', () => {
     assert.ok(morphedOpt, 'Expected option to morph into var_merch_patron_gift once relation >= 20');
     assert.equal(morphedOpt.label, 'Claim Patron Gift');
   });
+
+  it('creates new locations with bidirectional road links and optional hero teleport, and edits existing locations', () => {
+    const player = JSON.parse(JSON.stringify(INITIAL_PLAYER)) as Agent;
+    player.locationId = 'oakhaven';
+    const guard = makeNpc({ locationId: 'oakhaven' });
+    const oakhaven = makeLocation({ id: 'oakhaven', name: 'Oakhaven', neighbors: [] });
+    const citadel = makeLocation({
+      id: 'citadel',
+      name: 'Iron Citadel',
+      neighbors: [],
+      presentAgentIds: [],
+    });
+
+    const res = applyUniversalEffects(
+      [
+        {
+          target: 'LOCATION_CREATE',
+          field: 'create',
+          op: 'SET',
+          value: {
+            id: 'loc_hidden_glade',
+            name: 'Moonlit Glade',
+            type: 'SHRINE',
+            description: 'A glowing sanctum hidden beyond the ridge.',
+            x: 68,
+            y: 34,
+            environmentTheme: 'forest',
+            backgroundImage: 'https://example.com/glade.png',
+            neighbors: ['oakhaven'],
+            stability: 90,
+            controllingFaction: 'DRUIDS',
+            teleportPlayer: true,
+            variables: { ritualLit: true, manaPool: 5 },
+          },
+        },
+        { target: 'WORLD', field: 'name', op: 'SET', value: 'Oakhaven Sanctum' },
+        { target: 'WORLD', field: 'environmentTheme', op: 'SET', value: 'ruins' },
+        { target: 'WORLD', field: 'backgroundImage', op: 'SET', value: 'https://example.com/oakhaven_new.png' },
+        { target: 'WORLD', field: 'ambientConfig.cueId', op: 'SET', value: 'mystic' },
+        { target: 'WORLD', field: 'neighbors', op: 'PUSH', value: 'citadel' },
+        { target: 'WORLD', field: 'variables.blessedLevel', op: 'ADD', value: 3 },
+      ],
+      {
+        player,
+        target: guard,
+        location: oakhaven,
+        agents: { [player.id]: player, [guard.id]: guard },
+        worldNodes: { [oakhaven.id]: oakhaven, [citadel.id]: citadel },
+      }
+    );
+
+    // Created location exists with bidirectional neighbor link and hero teleported
+    const glade = res.createdLocations['loc_hidden_glade'];
+    assert.ok(glade, 'Expected loc_hidden_glade to be created');
+    assert.equal(glade.name, 'Moonlit Glade');
+    assert.equal(glade.backgroundImage, 'https://example.com/glade.png');
+    assert.equal(glade.controllingFaction, 'DRUIDS');
+    assert.equal(glade.variables?.ritualLit, true);
+    assert.ok(glade.neighbors.includes('oakhaven'));
+    assert.ok(res.location?.neighbors.includes('loc_hidden_glade'));
+    assert.equal(res.playerTeleportLocationId, 'loc_hidden_glade');
+    assert.equal(res.player.locationId, 'loc_hidden_glade');
+    assert.ok(glade.presentAgentIds.includes(player.id));
+
+    // Existing location edits and bidirectional road link with citadel
+    assert.equal(res.location?.name, 'Oakhaven Sanctum');
+    assert.equal(res.location?.environmentTheme, 'ruins');
+    assert.equal(res.location?.backgroundImage, 'https://example.com/oakhaven_new.png');
+    assert.equal(res.location?.ambientConfig?.cueId, 'mystic');
+    assert.ok(res.location?.neighbors.includes('citadel'));
+    assert.ok(res.updatedOtherLocations['citadel']?.neighbors.includes('oakhaven'));
+    assert.equal(res.location?.variables?.blessedLevel, 3);
+
+    // LOCATION_VAR condition reads custom location.variables.*
+    assert.equal(
+      evaluateCondition(
+        { type: 'LOCATION_VAR', key: 'blessedLevel', op: '>=', value: 3 },
+        { player: res.player, target: guard, location: res.location }
+      ),
+      true
+    );
+  });
+
+  it('mutates NPC PNG portraits, NPC-attached card options without altering global EventDefinitions, and relocates/spawns/despawns NPCs', async () => {
+    const { eventService } = await import('./eventService');
+    const { EVENT_DEFINITIONS } = await import('../static/eventData');
+
+    const player = JSON.parse(JSON.stringify(INITIAL_PLAYER)) as Agent;
+    const guard = makeNpc({ id: 'npc_guard_rowan', locationId: 'oakhaven', icon: 'guard' });
+    const scout = makeNpc({ id: 'npc_scout_lyra', name: 'Lyra', locationId: 'oakhaven', icon: 'rogue' });
+    const oakhaven = makeLocation({
+      id: 'oakhaven',
+      presentAgentIds: ['npc_guard_rowan', 'npc_scout_lyra'],
+    });
+    const harbor = makeLocation({ id: 'harbor', name: 'Harbor', presentAgentIds: [] });
+
+    const beforeGlobalGuardEvent = JSON.stringify(EVENT_DEFINITIONS['evt_guard']);
+
+    const res = applyUniversalEffects(
+      [
+        { target: 'TARGET', field: 'icon', op: 'SET', value: 'https://example.com/rowan_knight.png' },
+        {
+          target: 'TARGET',
+          field: 'attachedOptions',
+          op: 'PUSH',
+          value: {
+            id: 'opt_rowan_secret_oath',
+            label: 'Swear Secret Vanguard Oath',
+            slot: 'LEFT',
+            priority: 25,
+            actionId: 'act_guard_salute',
+          },
+        },
+        { target: 'TARGET', field: 'removedOptionIds', op: 'PUSH', value: 'opt_guard_bribe' },
+        { target: 'TARGET', field: 'locationId', op: 'SET', value: 'harbor' },
+        {
+          target: 'AGENT',
+          targetId: 'npc_scout_lyra',
+          field: 'spawnAtLocation',
+          op: 'SET',
+          value: {
+            newId: 'npc_scout_twin',
+            name: 'Shadow Scout',
+            locationId: 'harbor',
+            icon: 'https://example.com/shadow_scout.png',
+          },
+        },
+        {
+          target: 'AGENT',
+          targetId: 'npc_scout_lyra',
+          field: 'despawn',
+          op: 'SET',
+          value: true,
+        },
+      ],
+      {
+        player,
+        target: guard,
+        location: oakhaven,
+        agents: { [player.id]: player, [guard.id]: guard, [scout.id]: scout },
+        worldNodes: { [oakhaven.id]: oakhaven, [harbor.id]: harbor },
+      }
+    );
+
+    // NPC portrait PNG updated
+    assert.equal(res.target.icon, 'https://example.com/rowan_knight.png');
+    // NPC relocated with synced presentAgentIds
+    assert.equal(res.target.locationId, 'harbor');
+    assert.equal(res.location?.presentAgentIds.includes('npc_guard_rowan'), false);
+    assert.equal(res.updatedOtherLocations['harbor']?.presentAgentIds.includes('npc_guard_rowan'), true);
+    // Spawned NPC added to harbor, original Lyra despawned & stripped from oakhaven
+    assert.ok(res.spawnedAgents['npc_scout_twin']);
+    assert.equal(res.spawnedAgents['npc_scout_twin'].icon, 'https://example.com/shadow_scout.png');
+    assert.equal(res.updatedOtherLocations['harbor']?.presentAgentIds.includes('npc_scout_twin'), true);
+    assert.deepEqual(res.despawnedAgentIds, ['npc_scout_lyra']);
+    assert.equal(res.location?.presentAgentIds.includes('npc_scout_lyra'), false);
+
+    // eventService.getEvent merges NPC-attached option and filters removedOptionIds
+    const resolvedEvt = eventService.getEvent(res.target, res.player, res.updatedOtherLocations['harbor']);
+    assert.ok(
+      resolvedEvt.options.some((o) => o.id === 'opt_rowan_secret_oath' && o.label === 'Swear Secret Vanguard Oath'),
+      'Expected NPC-attached card option to appear on NPC encounter'
+    );
+    assert.equal(
+      resolvedEvt.options.some((o) => o.id === 'opt_guard_bribe'),
+      false,
+      'Expected removed option ID to be hidden on this NPC'
+    );
+    // Global standalone EVENT_DEFINITIONS must remain completely untouched
+    assert.equal(JSON.stringify(EVENT_DEFINITIONS['evt_guard']), beforeGlobalGuardEvent);
+  });
+
+  it('produces AUDIO, CINEMATIC (saved scene + inline), and QUEST directives from card option effects', () => {
+    const player = JSON.parse(JSON.stringify(INITIAL_PLAYER)) as Agent;
+    const guard = makeNpc();
+    const location = makeLocation();
+
+    const res = applyUniversalEffects(
+      [
+        { target: 'AUDIO', field: 'playSfx', op: 'SET', value: 'victory' },
+        { target: 'AUDIO', field: 'ambientState', op: 'SET', value: 'boss' },
+        { target: 'AUDIO', field: 'playCustomAudio', op: 'SET', value: 'audio_war_drums' },
+        { target: 'CINEMATIC', field: 'sceneId', op: 'SET', value: 'nar_coronation' },
+        {
+          target: 'CINEMATIC',
+          field: 'inline',
+          op: 'SET',
+          value: {
+            title: 'The Gates Open',
+            speaker: 'Captain Rowan',
+            text: 'The portcullis groans upward.',
+            mediaUrl: 'https://example.com/gates.png',
+          },
+        },
+        { target: 'QUEST', targetId: 'q_crown_oath', field: 'start', op: 'SET', value: true },
+        { target: 'QUEST', targetId: 'q_crown_oath', field: 'flag', op: 'PUSH', value: 'gates_opened' },
+        { target: 'QUEST', targetId: 'q_old_debt', field: 'complete', op: 'SET', value: { summary: 'Debt settled.' } },
+        { target: 'QUEST', targetId: 'q_stealth_run', field: 'fail', op: 'SET', value: { summary: 'Alarm tripped.' } },
+      ],
+      {
+        player,
+        target: guard,
+        location,
+        agents: { [player.id]: player, [guard.id]: guard },
+        worldNodes: { [location.id]: location },
+      }
+    );
+
+    assert.equal(res.audioDirectives.length, 3);
+    assert.deepEqual(res.audioDirectives[0], { kind: 'PLAY_SFX', value: 'victory' });
+    assert.deepEqual(res.audioDirectives[1], { kind: 'SET_AMBIENT_STATE', value: 'boss' });
+    assert.deepEqual(res.audioDirectives[2], { kind: 'PLAY_CUSTOM_AUDIO', value: 'audio_war_drums' });
+
+    assert.equal(res.cinematicDirectives.length, 2);
+    assert.deepEqual(res.cinematicDirectives[0], { kind: 'PLAY_SCENE_ID', sceneId: 'nar_coronation' });
+    assert.equal(res.cinematicDirectives[1].kind, 'PLAY_INLINE');
+    assert.equal(res.cinematicDirectives[1].inline?.title, 'The Gates Open');
+
+    assert.equal(res.questDirectives.length, 4);
+    assert.deepEqual(res.questDirectives[0], { kind: 'START_QUEST', questId: 'q_crown_oath' });
+    assert.deepEqual(res.questDirectives[1], {
+      kind: 'ADD_QUEST_FLAG',
+      questId: 'q_crown_oath',
+      flag: 'gates_opened',
+    });
+    assert.deepEqual(res.questDirectives[2], {
+      kind: 'COMPLETE_QUEST',
+      questId: 'q_old_debt',
+      summary: 'Debt settled.',
+    });
+    assert.deepEqual(res.questDirectives[3], {
+      kind: 'FAIL_QUEST',
+      questId: 'q_stealth_run',
+      summary: 'Alarm tripped.',
+    });
+  });
 });
+
 

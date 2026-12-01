@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildLocationDeck, getActiveDeckCard, advanceDeckIndex, shuffleArray } from './deckService';
+import {
+  buildLocationDeck,
+  getActiveDeckCard,
+  advanceDeckIndex,
+  shuffleArray,
+  reconcileDeckState,
+  isDirectModalAction,
+} from './deckService';
 import { Agent, WorldNode } from '../types';
 
 const makeMockAgent = (id: string, name: string, hp = 30, type: Agent['type'] = 'MONSTER'): Agent => ({
@@ -111,3 +118,74 @@ test('shuffleArray preserves all elements deterministically with custom rng', ()
   assert.equal(out.length, 4);
   assert.deepEqual([...out].sort(), ['a', 'b', 'c', 'd']);
 });
+
+test('reconcileDeckState anchors active card when quest starters are prepended and advances cleanly when removed', () => {
+  // Active card is npc_2 at index 1; quest starter prepended at index 0 -> index shifts to 2 so npc_2 stays visible
+  assert.equal(
+    reconcileDeckState(['npc_1', 'npc_2', 'mob_1'], 1, ['quest_1', 'npc_1', 'npc_2', 'mob_1']),
+    2
+  );
+
+  // Active card quest_1 at index 0 is accepted/removed -> advances cleanly to surviving next card npc_1
+  assert.equal(
+    reconcileDeckState(['quest_1', 'npc_1', 'mob_1'], 0, ['npc_1', 'mob_1']),
+    0
+  );
+
+  // Active card mob_1 at index 1 is defeated/removed -> advances cleanly to mob_2
+  assert.equal(
+    reconcileDeckState(['npc_1', 'mob_1', 'mob_2'], 1, ['npc_1', 'mob_2']),
+    1
+  );
+
+  // Last card removed -> marks deck exhausted (index === nextDeck.length)
+  assert.equal(
+    reconcileDeckState(['npc_1', 'mob_1'], 1, ['npc_1']),
+    1
+  );
+
+  // Previously exhausted deck wakes up cleanly when a brand-new unseen card arrives
+  assert.equal(
+    reconcileDeckState(['npc_1', 'npc_2'], 2, ['quest_new', 'npc_1', 'npc_2']),
+    0
+  );
+
+  // Empty nextDeck returns 0 safely
+  assert.equal(reconcileDeckState(['npc_1'], 0, []), 0);
+});
+
+test('isDirectModalAction accurately distinguishes modal/leave triggers from inline card actions', () => {
+  assert.equal(
+    isDirectModalAction({
+      id: 'opt_trade',
+      text: 'Trade',
+      action: { id: 'act_trade', type: 'TRADE', label: 'Trade' },
+    } as any),
+    true
+  );
+  assert.equal(
+    isDirectModalAction({
+      id: 'opt_combat',
+      text: 'Fight',
+      action: { id: 'act_fight', type: 'SKILL_CHECK', isCheck: false, success: { trigger: 'COMBAT_START' } },
+    } as any),
+    true
+  );
+  assert.equal(
+    isDirectModalAction({
+      id: 'opt_leave',
+      text: 'Move On',
+      action: { id: 'act_leave', type: 'CUSTOM', label: 'Leave' },
+    } as any),
+    true
+  );
+  assert.equal(
+    isDirectModalAction({
+      id: 'opt_persuade',
+      text: 'Persuade',
+      action: { id: 'act_persuade', type: 'SKILL_CHECK', isCheck: true, success: { trigger: 'COMBAT_START' } },
+    } as any),
+    false
+  );
+});
+

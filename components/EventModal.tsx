@@ -10,6 +10,8 @@ interface EventModalProps {
   nodes: Record<string, WorldNode>;
   playerAgent?: Agent;
   onAction: (option: EventOption, event: GameEvent) => void;
+  onInvalidClose?: () => void;
+  isOverlayBlocked?: boolean;
   mode: 'swipe' | 'button' | 'hunter';
 }
 
@@ -19,25 +21,30 @@ export const EventModal: React.FC<EventModalProps> = ({
   nodes,
   playerAgent,
   onAction,
+  onInvalidClose,
+  isOverlayBlocked = false,
   mode,
 }) => {
   const [isVisible, setIsVisible] = useState(false);
 
+  const targetAgent = event ? agents[event.targetAgentId] : undefined;
+  const location = event ? nodes[event.locationId] : undefined;
+
   useEffect(() => {
     if (event) {
+      if (!targetAgent || !location) {
+        setIsVisible(false);
+        onInvalidClose?.();
+        return;
+      }
       setIsVisible(true);
       audioService.playUiSound('click');
     } else {
       setIsVisible(false);
     }
-  }, [event]);
+  }, [event, targetAgent, location, onInvalidClose]);
 
-  if (!event || !isVisible) return null;
-
-  const targetAgent = agents[event.targetAgentId];
-  const location = nodes[event.locationId];
-
-  if (!targetAgent || !location) return null;
+  if (!event || !isVisible || !targetAgent || !location) return null;
 
   const handleAction = (option: EventOption) => {
     const type = option.action.type;
@@ -58,6 +65,7 @@ export const EventModal: React.FC<EventModalProps> = ({
         agent={targetAgent}
         location={location}
         playerAgent={playerAgent}
+        isOverlayBlocked={isOverlayBlocked}
         mode={mode}
         onAction={handleAction}
       />

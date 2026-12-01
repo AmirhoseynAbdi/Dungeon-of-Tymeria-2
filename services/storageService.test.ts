@@ -205,3 +205,107 @@ test('storageService v7 cleanly ignores legacy v6 saves and rejects invalid blob
     }
   }
 });
+
+test('storageService persists global audio settings across reloads and recovers from corrupt payloads', () => {
+  const originalStorage = (globalThis as any).localStorage;
+  const mem = createMemoryStorage();
+  (globalThis as any).localStorage = mem;
+
+  try {
+    assert.equal(storageService.loadGlobalSettings(), null);
+
+    storageService.saveGlobalSettings({
+      masterVolume: 62,
+      ambientVolume: 48,
+      sfxVolume: 90,
+      isMuted: true,
+      isAmbientMuted: false,
+      ambientEnvironmentsEnabled: true,
+    } as any);
+
+    const loaded = storageService.loadGlobalSettings();
+    assert.ok(loaded);
+    assert.equal(loaded?.masterVolume, 62);
+    assert.equal(loaded?.ambientVolume, 48);
+    assert.equal(loaded?.sfxVolume, 90);
+    assert.equal(loaded?.isMuted, true);
+    assert.equal(loaded?.ambientEnvironmentsEnabled, true);
+
+    // Corrupt storage should fail safely with null
+    mem.setItem('dungeon_agent_global_settings_v1', '{broken-json');
+    assert.equal(storageService.loadGlobalSettings(), null);
+  } finally {
+    if (originalStorage === undefined) {
+      delete (globalThis as any).localStorage;
+    } else {
+      (globalThis as any).localStorage = originalStorage;
+    }
+  }
+});
+
+test('storageService isolates saves per story pack while preserving legacy default pack keys and cloud sync scoping', () => {
+  const originalStorage = (globalThis as any).localStorage;
+  (globalThis as any).localStorage = createMemoryStorage();
+  const cloudSavedSlots: string[] = [];
+  const cloudDeletedSlots: string[] = [];
+
+  try {
+    storageService.setNamespace(null);
+    storageService.setStoryPackId(null);
+    storageService.setCloudSyncHooks({
+      onSave: (slotId) => cloudSavedSlots.push(slotId),
+      onDelete: (slotId) => cloudDeletedSlots.push(slotId),
+    });
+
+    // Built-in default pack maps to legacy key without pack prefix
+    storageService.setStoryPackId('default_tymeria');
+    assert.equal(storageService.getStoryPackId(), null);
+    assert.equal(storageService.getProfileKey('slot_1'), `${PROFILE_SAVE_PREFIX}slot_1`);
+
+    storageService.saveGame(makeSaveFixture(2, 180, 4, 'crossroads'), 'slot_1');
+    assert.deepEqual(cloudSavedSlots, ['slot_1']);
+
+    // Switch to custom pack A
+    storageService.setStoryPackId('pack_ashes_of_valen');
+    assert.equal(storageService.getStoryPackId(), 'pack_ashes_of_valen');
+    assert.equal(storageService.hasSave('slot_1'), false);
+
+    storageService.saveGame(makeSaveFixture(7, 999, 21, 'oakhaven_town'), 'slot_1');
+    // Cloud hooks must NOT fire for custom non-default packs
+    assert.deepEqual(cloudSavedSlots, ['slot_1']);
+
+    // Cross-pack non-destructive summary check
+    const defaultSummaries = storageService.getAllProfileSummariesForPack('default_tymeria');
+    const customSummaries = storageService.getAllProfileSummariesForPack('pack_ashes_of_valen');
+    const emptyPackSummaries = storageService.getAllProfileSummariesForPack('pack_unused');
+
+    assert.equal(defaultSummaries[0].isEmpty, false);
+    assert.equal(defaultSummaries[0].gold, 180);
+    assert.equal(customSummaries[0].isEmpty, false);
+    assert.equal(customSummaries[0].gold, 999);
+    assert.equal(emptyPackSummaries.every((s) => s.isEmpty), true);
+
+    // Clearing custom pack saves must not affect default pack saves
+    storageService.clearAllSavesForPack('pack_ashes_of_valen');
+    assert.equal(
+      storageService.getAllProfileSummariesForPack('pack_ashes_of_valen')[0].isEmpty,
+      true
+    );
+    assert.equal(
+      storageService.getAllProfileSummariesForPack('default_tymeria')[0].gold,
+      180
+    );
+    assert.deepEqual(cloudDeletedSlots, []);
+  } finally {
+    storageService.setCloudSyncHooks({});
+    storageService.setNamespace(null);
+    storageService.setStoryPackId(null);
+    if (originalStorage === undefined) {
+      delete (globalThis as any).localStorage;
+    } else {
+      (globalThis as any).localStorage = originalStorage;
+    }
+  }
+});
+
+

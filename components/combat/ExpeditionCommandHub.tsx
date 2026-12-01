@@ -4,6 +4,7 @@ import {
   BookOpen,
   CheckCircle2,
   ChevronRight,
+  Clock,
   Crosshair,
   FlaskConical,
   Footprints,
@@ -15,6 +16,10 @@ import {
 } from 'lucide-react';
 import { Ability, Agent, AgentAction, Spell } from '../../types';
 import { assetService } from '../../services/assetService';
+import {
+  formatCooldownBadge,
+  formatRemainingTurnsLabel,
+} from '../../services/abilityCooldownService';
 import { CombatCommandEntry, CombatCommandSummary } from '../../services/combatHudModel';
 import { getSkillIcon, getSpellIcon } from '../../utils/iconUtils';
 
@@ -319,7 +324,21 @@ export const ExpeditionCommandHub: React.FC<ExpeditionCommandHubProps> = ({
                         ? getSkillIcon(entry.rawAbility)
                         : Sword;
                   const isEmoji = typeof IconOrEmoji === 'string';
-                  const isEntryDisabled = !canAct || entry.disabled;
+                  const isOnCooldown =
+                    entry.kind === 'ABILITY' &&
+                    typeof entry.cooldownRemaining === 'number' &&
+                    entry.cooldownRemaining > 0;
+                  const isEntryDisabled = !canAct || entry.disabled || isOnCooldown;
+                  const cooldownLabel = isOnCooldown
+                    ? formatRemainingTurnsLabel(entry.cooldownRemaining || 0)
+                    : '';
+                  const cooldownMetaBadge =
+                    entry.kind === 'ABILITY' &&
+                    !isOnCooldown &&
+                    entry.cooldownTurns &&
+                    entry.cooldownTurns > 0
+                      ? formatCooldownBadge(entry.cooldownTurns)
+                      : '';
 
                   const accentHover =
                     entry.kind === 'SPELL'
@@ -336,9 +355,11 @@ export const ExpeditionCommandHub: React.FC<ExpeditionCommandHubProps> = ({
                         disabled={isEntryDisabled}
                         onClick={() => handleDrawerEntryExecute(entry)}
                         className={`relative flex-1 min-h-[58px] px-3 py-2 rounded-lg text-left border transition-colors ${
-                          isEntryDisabled
-                            ? 'bg-[#17130f] border-[#e8ce9e]/8 opacity-45 cursor-not-allowed'
-                            : `bg-[#241d17] hover:bg-[#2d241c] border-[#e8ce9e]/16 ${accentHover} cursor-pointer`
+                          isOnCooldown
+                            ? 'bg-[#1a1310] border-[#d48b45]/45 opacity-80 cursor-not-allowed'
+                            : isEntryDisabled
+                              ? 'bg-[#17130f] border-[#e8ce9e]/8 opacity-45 cursor-not-allowed'
+                              : `bg-[#241d17] hover:bg-[#2d241c] border-[#e8ce9e]/16 ${accentHover} cursor-pointer`
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -349,14 +370,14 @@ export const ExpeditionCommandHub: React.FC<ExpeditionCommandHubProps> = ({
                             />
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5">
-                                <span className="text-[#e6dac3] shrink-0">
+                                <span className={`shrink-0 ${isOnCooldown ? 'text-[#b6a68d]' : 'text-[#e6dac3]'}`}>
                                   {isEmoji ? (
                                     <span className="text-xs leading-none">{IconOrEmoji}</span>
                                   ) : (
                                     <IconOrEmoji size={13} />
                                   )}
                                 </span>
-                                <span className="text-xs sm:text-sm font-serif font-semibold text-[#f4ead5] truncate">
+                                <span className={`text-xs sm:text-sm font-serif font-semibold truncate ${isOnCooldown ? 'text-[#c9bda6]' : 'text-[#f4ead5]'}`}>
                                   {entry.label}
                                 </span>
                               </div>
@@ -367,23 +388,43 @@ export const ExpeditionCommandHub: React.FC<ExpeditionCommandHubProps> = ({
                           </div>
 
                           <div className="text-right shrink-0 font-mono tabular-nums">
-                            <div className="text-[11px] font-semibold text-[#ecc981]">
-                              {entry.costText}
-                            </div>
-                            <div className="text-[10px] text-[#e6dac3]">
-                              {entry.damage && entry.damage !== '0' ? (
-                                <span className="text-[#e88780]">{entry.damage}</span>
-                              ) : (
-                                <span className="text-[#59a976]">Effect</span>
-                              )}
-                              {entry.hitChance !== undefined && (
-                                <span className="text-[#b6a68d]"> · {entry.hitChance}%</span>
-                              )}
-                            </div>
+                            {isOnCooldown ? (
+                              <>
+                                <div
+                                  data-testid={`skill-cooldown-${entry.id}`}
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#2d1c13] border border-[#dfb563]/55 text-[11px] font-bold text-[#f2c173]"
+                                >
+                                  <Clock size={11} className="shrink-0" />
+                                  <span>{cooldownLabel}</span>
+                                </div>
+                                <div className="mt-0.5 text-[10px] text-[#b6a68d]">
+                                  Cooldown · {entry.costText}
+                                </div>
+                              </>
+                            ) : (
+                              <>
+                                <div className="text-[11px] font-semibold text-[#ecc981]">
+                                  {entry.costText}
+                                  {cooldownMetaBadge && (
+                                    <span className="text-[#b6a68d] font-normal"> · {cooldownMetaBadge}</span>
+                                  )}
+                                </div>
+                                <div className="text-[10px] text-[#e6dac3]">
+                                  {entry.damage && entry.damage !== '0' ? (
+                                    <span className="text-[#e88780]">{entry.damage}</span>
+                                  ) : (
+                                    <span className="text-[#59a976]">Effect</span>
+                                  )}
+                                  {entry.hitChance !== undefined && (
+                                    <span className="text-[#b6a68d]"> · {entry.hitChance}%</span>
+                                  )}
+                                </div>
+                              </>
+                            )}
                           </div>
                         </div>
 
-                        {isEntryDisabled && entry.disabledReason && (
+                        {isEntryDisabled && !isOnCooldown && entry.disabledReason && (
                           <div className="mt-1 flex items-center gap-1 text-[10px] font-mono text-[#e88780]">
                             <Lock size={10} />
                             <span>{entry.disabledReason}</span>
@@ -496,7 +537,18 @@ export const ExpeditionCommandHub: React.FC<ExpeditionCommandHubProps> = ({
             </div>
           </div>
           <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums">
-            <span className="text-[#b6a68d]">{summary.counts.skills} ready</span>
+            <span
+              data-testid="combat-skills-ready-count"
+              className={
+                summary.counts.skillsReady < summary.counts.skills
+                  ? 'text-[#f2c173]'
+                  : 'text-[#b6a68d]'
+              }
+            >
+              {summary.counts.skillsReady < summary.counts.skills
+                ? `${summary.counts.skillsReady}/${summary.counts.skills} ready`
+                : `${summary.counts.skills} ready`}
+            </span>
             <ChevronRight
               size={14}
               className={`transition-transform ${

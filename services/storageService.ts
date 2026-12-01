@@ -24,6 +24,7 @@ export const SAVE_PROFILE_LABELS: Record<SaveProfileId, string> = {
 
 export const PROFILE_SAVE_PREFIX = 'dungeon_agent_save_v7_';
 const ACTIVE_PROFILE_KEY = 'dungeon_agent_active_profile_v2';
+const GLOBAL_SETTINGS_KEY = 'dungeon_agent_global_settings_v1';
 
 export interface SaveData {
   version: typeof SAVE_SCHEMA_VERSION;
@@ -42,6 +43,7 @@ export interface SaveData {
   realmChronicle: RealmChronicleEntry[];
   resourceNpcLastGatheredTurn: Record<string, number>;
   worldVariables?: Record<string, VariableValue>;
+  seenNarrativeIds?: string[];
   hasSeenIntro?: boolean;
 }
 
@@ -71,10 +73,14 @@ const isValidProfileId = (value: string | null | undefined): value is SaveProfil
   value === 'slot_1' || value === 'slot_2' || value === 'slot_3';
 
 const getStorage = (): Storage | null => {
-  if (typeof globalThis === 'undefined' || !('localStorage' in globalThis)) {
+  try {
+    if (typeof globalThis === 'undefined' || !('localStorage' in globalThis)) {
+      return null;
+    }
+    return globalThis.localStorage;
+  } catch {
     return null;
   }
-  return globalThis.localStorage;
 };
 
 export const isValidSaveDataV7 = (value: unknown): value is SaveData => {
@@ -89,8 +95,19 @@ export const isValidSaveDataV7 = (value: unknown): value is SaveData => {
   return true;
 };
 
+export const DEFAULT_LEGACY_PACK_ID = 'default_tymeria';
+
+const normalizeStoryPackKey = (packId: string | null | undefined): string | null => {
+  if (!packId) return null;
+  const trimmed = packId.trim();
+  if (!trimmed || trimmed === DEFAULT_LEGACY_PACK_ID) return null;
+  const sanitized = trimmed.replace(/[^a-zA-Z0-9_-]/g, '_');
+  return sanitized || null;
+};
+
 class StorageService {
   private namespace: string | null = null;
+  private storyPackId: string | null = null;
   private cloudHooks: CloudSyncHooks = {};
 
   public setNamespace(namespace: string | null): void {
@@ -101,22 +118,36 @@ class StorageService {
     return this.namespace;
   }
 
+  public setStoryPackId(packId: string | null): void {
+    this.storyPackId = normalizeStoryPackKey(packId);
+  }
+
+  public getStoryPackId(): string | null {
+    return this.storyPackId;
+  }
+
   public setCloudSyncHooks(hooks: CloudSyncHooks): void {
     this.cloudHooks = hooks;
   }
 
-  public getProfileKey(profileId: SaveProfileId): string {
+  public getProfileKey(
+    profileId: SaveProfileId,
+    overridePackId?: string | null
+  ): string {
+    const resolvedPack =
+      overridePackId === undefined ? this.storyPackId : normalizeStoryPackKey(overridePackId);
+    const packSegment = resolvedPack ? `pack_${resolvedPack}_` : '';
     if (this.namespace) {
-      return `${PROFILE_SAVE_PREFIX}${this.namespace}_${profileId}`;
+      return `${PROFILE_SAVE_PREFIX}${this.namespace}_${packSegment}${profileId}`;
     }
-    return `${PROFILE_SAVE_PREFIX}${profileId}`;
+    return `${PROFILE_SAVE_PREFIX}${packSegment}${profileId}`;
   }
 
-  private getActiveProfileStorageKey(): string {
-    if (this.namespace) {
-      return `${ACTIVE_PROFILE_KEY}_${this.namespace}`;
-    }
-    return ACTIVE_PROFILE_KEY;
+  private getActiveProfileStorageKey(overridePackId?: string | null): string {
+    const resolvedPack =
+      overridePackId === undefined ? this.storyPackId : normalizeStoryPackKey(overridePackId);
+    const base = this.namespace ? `${ACTIVE_PROFILE_KEY}_${this.namespace}` : ACTIVE_PROFILE_KEY;
+    return resolvedPack ? `${base}_pack_${resolvedPack}` : base;
   }
 
   public getActiveProfileId(): SaveProfileId {
@@ -130,6 +161,29 @@ class StorageService {
     const storage = getStorage();
     if (!storage) return;
     storage.setItem(this.getActiveProfileStorageKey(), profileId);
+  }
+
+  public loadGlobalSettings(): Partial<GameSettings> | null {
+    const storage = getStorage();
+    if (!storage) return null;
+    try {
+      const raw = storage.getItem(GLOBAL_SETTINGS_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? (parsed as Partial<GameSettings>) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  public saveGlobalSettings(settings: GameSettings): void {
+    const storage = getStorage();
+    if (!storage) return;
+    try {
+      storage.setItem(GLOBAL_SETTINGS_KEY, JSON.stringify(settings));
+    } catch {
+      // Ignore storage quota errors
+    }
   }
 
   public hasSave(profileId?: SaveProfileId): boolean {
@@ -160,7 +214,7 @@ class StorageService {
         profileId: targetId,
       };
       storage.setItem(this.getProfileKey(targetId), JSON.stringify(payload));
-      if (!options?.skipCloudSync && this.cloudHooks.onSave) {
+      if (!options?.skipCloudSync && this.storyPackId === null && this.cloudHooks.onSave) {
         this.cloudHooks.onSave(targetId, payload);
       }
     } catch (e) {
@@ -168,12 +222,11 @@ class StorageService {
     }
   }
 
-  public loadGame(profileId?: SaveProfileId): SaveData | null {
+  private loadGameForKey(key: string, targetId: SaveProfileId): SaveData | null {
     const storage = getStorage();
     if (!storage) return null;
-    const targetId = profileId || this.getActiveProfileId();
     try {
-      const serialized = storage.getItem(this.getProfileKey(targetId));
+      const serialized = storage.getItem(key);
       if (!serialized) return null;
       const parsed = JSON.parse(serialized);
       if (!isValidSaveDataV7(parsed)) return null;
@@ -187,18 +240,33 @@ class StorageService {
     }
   }
 
+  public loadGame(profileId?: SaveProfileId): SaveData | null {
+    const targetId = profileId || this.getActiveProfileId();
+    return this.loadGameForKey(this.getProfileKey(targetId), targetId);
+  }
+
   public clearSave(profileId?: SaveProfileId, options?: { skipCloudSync?: boolean }): void {
     const storage = getStorage();
     if (!storage) return;
     const targetId = profileId || this.getActiveProfileId();
     storage.removeItem(this.getProfileKey(targetId));
-    if (!options?.skipCloudSync && this.cloudHooks.onDelete) {
+    if (!options?.skipCloudSync && this.storyPackId === null && this.cloudHooks.onDelete) {
       this.cloudHooks.onDelete(targetId);
     }
   }
 
-  public getProfileSummary(profileId: SaveProfileId): SaveProfileSummary {
-    const data = this.loadGame(profileId);
+  public clearAllSavesForPack(packId: string): void {
+    const normalized = normalizeStoryPackKey(packId);
+    if (!normalized) return; // Never wipe default pack saves via custom pack deletion
+    const storage = getStorage();
+    if (!storage) return;
+    for (const profileId of SAVE_PROFILE_IDS) {
+      storage.removeItem(this.getProfileKey(profileId, normalized));
+    }
+    storage.removeItem(this.getActiveProfileStorageKey(normalized));
+  }
+
+  private buildProfileSummary(profileId: SaveProfileId, data: SaveData | null): SaveProfileSummary {
     if (!data || !data.agents || !data.agents[data.playerAgentId]) {
       return {
         profileId,
@@ -229,8 +297,20 @@ class StorageService {
     };
   }
 
+  public getProfileSummary(profileId: SaveProfileId): SaveProfileSummary {
+    return this.buildProfileSummary(profileId, this.loadGame(profileId));
+  }
+
   public getAllProfileSummaries(): SaveProfileSummary[] {
     return SAVE_PROFILE_IDS.map((profileId) => this.getProfileSummary(profileId));
+  }
+
+  public getAllProfileSummariesForPack(packId: string | null): SaveProfileSummary[] {
+    const normalized = normalizeStoryPackKey(packId);
+    return SAVE_PROFILE_IDS.map((profileId) => {
+      const data = this.loadGameForKey(this.getProfileKey(profileId, normalized), profileId);
+      return this.buildProfileSummary(profileId, data);
+    });
   }
 }
 

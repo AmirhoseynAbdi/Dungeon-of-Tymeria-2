@@ -1,6 +1,15 @@
 
-import React, { useRef, useCallback } from 'react';
-import { Agent, AgentAction, CombatState, EnemyPlannedIntent, GameSettings } from '../../types';
+import React, { useRef, useCallback, useEffect } from 'react';
+import {
+    ActionOutcome,
+    Agent,
+    AgentAction,
+    CombatOutcomesPayload,
+    CombatState,
+    EnemyPlannedIntent,
+    GameSettings,
+    NarrativeScene,
+} from '../../types';
 import { combatService } from '../../services/combatService';
 import { spellService } from '../../services/spellService';
 import { statService } from '../../services/statService';
@@ -10,6 +19,13 @@ import { resolveCombatSoundTarget } from '../../services/ambientAudioConfig';
 import { hapticService } from '../../services/hapticService';
 import { interleaveSideQueues } from '../../services/statRules';
 import { getCombatActionRollMeta } from '../../services/diceService';
+import { clearAbilityCooldowns, tickAbilityCooldowns } from '../../services/abilityCooldownService';
+
+export interface CombatOutcomeContext {
+    targetId: string;
+    locationId: string;
+    outcomes: CombatOutcomesPayload;
+}
 
 interface CombatLogicProps {
     agents: Record<string, Agent>;
@@ -28,17 +44,53 @@ interface CombatLogicProps {
     currentLocationId: string;
     onSaveProgress?: (agents: Record<string, Agent>, worldNodes?: Record<string, any>) => void;
     onCombatVictory?: (defeatedEnemies: Agent[], locationId: string) => void;
+    onResolveCombatOutcome?: (
+        kind: 'VICTORY' | 'DEFEAT' | 'FLEE',
+        outcome: ActionOutcome,
+        targetId: string,
+        locationId: string
+    ) => { revivedPlayer?: boolean; pendingCinematic?: NarrativeScene | null } | void;
+    onPlayNarrativeScene?: (scene: NarrativeScene) => void;
 }
 
 export const useCombatLogic = ({
     agents, playerAgentId, combatState, gameSettings,
     setAgents, setCombatState, setUiState, setCurrentVfx, setDiceRollRequest, addLog,
-    agentsRef, gameSettingsRef, setWorldNodes, currentLocationId, onSaveProgress, onCombatVictory
+    agentsRef, gameSettingsRef, setWorldNodes, currentLocationId, onSaveProgress, onCombatVictory,
+    onResolveCombatOutcome, onPlayNarrativeScene
 }: CombatLogicProps) => {
 
     const vfxCallbackRef = useRef<(() => void) | null>(null);
     const combatStateRef = useRef<CombatState>(combatState);
     combatStateRef.current = combatState;
+    const combatSessionIdRef = useRef<number>(0);
+    const activeTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+    const playerActionLockedRef = useRef<boolean>(false);
+    const pendingCombatOutcomeCtxRef = useRef<CombatOutcomeContext | null>(null);
+    const pendingPostCombatCinematicRef = useRef<NarrativeScene | null>(null);
+
+    const clearAllCombatTimers = useCallback(() => {
+        activeTimersRef.current.forEach((timerId) => clearTimeout(timerId));
+        activeTimersRef.current.clear();
+    }, []);
+
+    const scheduleCombatTimer = useCallback((sessionId: number, fn: () => void, delayMs: number) => {
+        const timerId = setTimeout(() => {
+            activeTimersRef.current.delete(timerId);
+            if (sessionId !== combatSessionIdRef.current) return;
+            fn();
+        }, delayMs);
+        activeTimersRef.current.add(timerId);
+        return timerId;
+    }, []);
+
+    useEffect(() => {
+        return () => {
+            combatSessionIdRef.current += 1;
+            clearAllCombatTimers();
+            playerActionLockedRef.current = false;
+        };
+    }, [clearAllCombatTimers]);
 
     const commitAgents = useCallback((updater: (prev: Record<string, Agent>) => Record<string, Agent>) => {
         const next = updater(agentsRef.current);
@@ -81,6 +133,11 @@ export const useCombatLogic = ({
     };
 
     const handleVictory = (player: Agent, enemyMap: Record<string, Agent>) => {
+        combatSessionIdRef.current += 1;
+        clearAllCombatTimers();
+        playerActionLockedRef.current = false;
+        setDiceRollRequest?.(null);
+
         let totalXp = 0;
         let totalGold = 0;
         let totalLoot: any[] = [];
@@ -91,7 +148,7 @@ export const useCombatLogic = ({
                 totalLoot.push(...economyService.getLootableInventory(enemy));
             }
         });
-        const playerClone = JSON.parse(JSON.stringify(player)) as Agent;
+        const playerClone = clearAbilityCooldowns(JSON.parse(JSON.stringify(player)) as Agent);
         totalLoot.forEach(item => economyService.addItemToAgent(playerClone, item.itemId, item.quantity));
         playerClone.gold += totalGold;
 
@@ -108,11 +165,13 @@ export const useCombatLogic = ({
         });
 
         setWorldNodes((prev: any) => {
+            const currentNode = prev[currentLocationId];
+            if (!currentNode) return prev;
             const nextNodes = {
                 ...prev,
                 [currentLocationId]: {
-                    ...prev[currentLocationId],
-                    presentAgentIds: prev[currentLocationId].presentAgentIds.filter((id: string) => !deadIds.includes(id))
+                    ...currentNode,
+                    presentAgentIds: currentNode.presentAgentIds.filter((id: string) => !deadIds.includes(id))
                 }
             };
             onSaveProgress?.(nextAgentsMap, nextNodes);
@@ -137,25 +196,120 @@ export const useCombatLogic = ({
         }
         onCombatVictory?.(defeatedEnemies, currentLocationId);
         audioService.playUiSound('success');
+
+        const outcomeCtx = pendingCombatOutcomeCtxRef.current;
+        pendingCombatOutcomeCtxRef.current = null;
+        if (outcomeCtx?.outcomes?.victoryOutcome && onResolveCombatOutcome) {
+            const resolved = onResolveCombatOutcome(
+                'VICTORY',
+                outcomeCtx.outcomes.victoryOutcome,
+                outcomeCtx.targetId,
+                outcomeCtx.locationId
+            );
+            if (resolved && typeof resolved === 'object' && resolved.pendingCinematic) {
+                pendingPostCombatCinematicRef.current = resolved.pendingCinematic;
+            }
+        }
     };
 
-    const advanceTurn = () => {
+    const handleDefeat = (updatedPlayerOverride?: Agent, defeatLog = 'You have been defeated.') => {
+        combatSessionIdRef.current += 1;
+        clearAllCombatTimers();
+        playerActionLockedRef.current = false;
+        setDiceRollRequest?.(null);
+        if (defeatLog) {
+            addLog(defeatLog, 'error');
+        }
+        const defeatedState: CombatState = {
+            ...combatStateRef.current,
+            isActive: false,
+            opponentIds: [],
+            thinkingAgentId: undefined,
+            turnQueue: []
+        };
+        combatStateRef.current = defeatedState;
+        setUiState((prev: any) => ({ ...prev, isCombatOpen: false }));
+        setCombatState(defeatedState);
+        commitAgents(prev => {
+            const next = { ...prev };
+            if (updatedPlayerOverride) {
+                next[playerAgentId] = clearAbilityCooldowns(updatedPlayerOverride);
+            } else if (next[playerAgentId]) {
+                next[playerAgentId] = clearAbilityCooldowns(next[playerAgentId]);
+            }
+            return next;
+        });
+
+        const outcomeCtx = pendingCombatOutcomeCtxRef.current;
+        pendingCombatOutcomeCtxRef.current = null;
+        if (outcomeCtx?.outcomes?.defeatOutcome && onResolveCombatOutcome) {
+            onResolveCombatOutcome(
+                'DEFEAT',
+                outcomeCtx.outcomes.defeatOutcome,
+                outcomeCtx.targetId,
+                outcomeCtx.locationId
+            );
+        }
+    };
+
+    const advanceTurn = (sessionId: number = combatSessionIdRef.current) => {
+        if (sessionId !== combatSessionIdRef.current) return;
         const prev = combatStateRef.current;
         if (!prev.isActive || prev.victoryData || prev.turnQueue.length === 0) return;
 
-        const queue = prev.turnQueue;
-        let nextIndex = prev.currentTurnIndex + 1;
-        let nextTurnCount = prev.turnCount;
-
-        if (nextIndex >= queue.length) {
-            nextIndex = 0;
-            nextTurnCount += 1;
+        const liveAgents = agentsRef.current;
+        const livePlayer = liveAgents[playerAgentId];
+        if (!livePlayer || livePlayer.stats.hp <= 0) {
+            handleDefeat(undefined, '');
+            return;
         }
 
-        const nextAgentId = queue[nextIndex];
-        const wrappedToNewRound = nextIndex === 0;
+        const livingOpponents = prev.opponentIds.filter((id) => {
+            const foe = liveAgents[id];
+            return Boolean(foe && foe.stats.hp > 0);
+        });
+        if (livingOpponents.length === 0) {
+            const opponentMap: Record<string, Agent> = {};
+            prev.opponentIds.forEach((id) => {
+                if (liveAgents[id]) opponentMap[id] = liveAgents[id];
+            });
+            handleVictory(livePlayer, opponentMap);
+            return;
+        }
+
+        const queue = prev.turnQueue;
+        let nextIndex = prev.currentTurnIndex;
+        let nextTurnCount = prev.turnCount;
+        let wrappedToNewRound = false;
+        let chosenAgentId: string | null = null;
+
+        // Bounded scan: never spin infinitely if dead combatants remain in turnQueue
+        for (let step = 0; step < queue.length; step++) {
+            nextIndex += 1;
+            if (nextIndex >= queue.length) {
+                nextIndex = 0;
+                nextTurnCount += 1;
+                wrappedToNewRound = true;
+            }
+            const candidateId = queue[nextIndex];
+            const candidate = liveAgents[candidateId];
+            if (candidate && candidate.stats.hp > 0) {
+                chosenAgentId = candidateId;
+                break;
+            }
+        }
+
+        if (!chosenAgentId) {
+            const opponentMap: Record<string, Agent> = {};
+            prev.opponentIds.forEach((id) => {
+                if (liveAgents[id]) opponentMap[id] = liveAgents[id];
+            });
+            handleVictory(livePlayer, opponentMap);
+            return;
+        }
+
         const refreshedIntents = wrappedToNewRound
-            ? buildPlannedIntents(agentsRef.current, prev.opponentIds, prev.allyIds, nextTurnCount)
+            ? buildPlannedIntents(liveAgents, prev.opponentIds, prev.allyIds, nextTurnCount)
             : prev.plannedIntents;
 
         const nextState: CombatState = {
@@ -167,36 +321,48 @@ export const useCombatLogic = ({
             plannedIntents: refreshedIntents,
         };
 
+        playerActionLockedRef.current = false;
         combatStateRef.current = nextState;
         setCombatState(nextState);
-        setTimeout(() => processTurnLoop(nextAgentId, nextState), 100);
+        const resolvedNextAgentId = chosenAgentId;
+        scheduleCombatTimer(sessionId, () => processTurnLoop(resolvedNextAgentId, nextState, sessionId), 90);
     };
 
-    const runEnemyTurn = (enemyId: string, activeCombatState: CombatState) => {
+    const runEnemyTurn = (enemyId: string, activeCombatState: CombatState, sessionId: number) => {
+        if (sessionId !== combatSessionIdRef.current) return;
         const currentAgents = agentsRef.current;
         const enemyAgent = currentAgents[enemyId];
         const player = currentAgents[playerAgentId];
 
         if (!player || player.stats.hp <= 0) return;
-        if (!enemyAgent || enemyAgent.stats.hp <= 0) { advanceTurn(); return; }
-        if (enemyAgent.stats.concentration <= 0) { advanceTurn(); return; }
+        if (!enemyAgent || enemyAgent.stats.hp <= 0) { advanceTurn(sessionId); return; }
+        if (enemyAgent.stats.concentration <= 0) { advanceTurn(sessionId); return; }
 
-        const opponents = activeCombatState.opponentIds.includes(enemyId)
-            ? [currentAgents[playerAgentId], ...activeCombatState.allyIds.map(id => currentAgents[id])]
-            : activeCombatState.opponentIds.map(id => currentAgents[id]);
+        const getSides = (snapshot: Record<string, Agent>) => {
+            const isEnemySide = activeCombatState.opponentIds.includes(enemyId);
+            const oppList = isEnemySide
+                ? [snapshot[playerAgentId], ...activeCombatState.allyIds.map(id => snapshot[id])]
+                : activeCombatState.opponentIds.map(id => snapshot[id]);
+            const allyList = isEnemySide
+                ? activeCombatState.opponentIds.filter(id => id !== enemyId).map(id => snapshot[id])
+                : [snapshot[playerAgentId], ...activeCombatState.allyIds.filter(id => id !== enemyId).map(id => snapshot[id])];
+            return {
+                validOpponents: oppList.filter((a): a is Agent => Boolean(a && a.stats.hp > 0)),
+                validAllies: allyList.filter((a): a is Agent => Boolean(a && a.stats.hp > 0)),
+            };
+        };
 
-        const allies = activeCombatState.opponentIds.includes(enemyId)
-            ? activeCombatState.opponentIds.filter(id => id !== enemyId).map(id => currentAgents[id])
-            : [currentAgents[playerAgentId], ...activeCombatState.allyIds.filter(id => id !== enemyId).map(id => currentAgents[id])];
-
-        const validOpponents = opponents.filter(Boolean);
-        const validAllies = allies.filter(Boolean);
+        const initialSides = getSides(currentAgents);
+        if (initialSides.validOpponents.length === 0) {
+            advanceTurn(sessionId);
+            return;
+        }
 
         const telegraphed = combatStateRef.current.plannedIntents?.[enemyId];
         const plannedAction =
             telegraphed?.action && combatService.canAfford(enemyAgent, telegraphed.action.costs)
                 ? telegraphed.action
-                : combatService.getAiDecision(enemyAgent, validOpponents, validAllies);
+                : combatService.getAiDecision(enemyAgent, initialSides.validOpponents, initialSides.validAllies);
         const intentionType =
             plannedAction.type === 'guard'
                 ? 'help'
@@ -212,32 +378,35 @@ export const useCombatLogic = ({
             }
         }));
 
-        setTimeout(() => {
+        scheduleCombatTimer(sessionId, () => {
             const freshAgents = agentsRef.current;
             const freshEnemy = freshAgents[enemyId];
             const freshPlayer = freshAgents[playerAgentId];
 
             if (!freshPlayer || freshPlayer.stats.hp <= 0) { return; }
-            if (!freshEnemy || freshEnemy.stats.hp <= 0) { advanceTurn(); return; }
+            if (!freshEnemy || freshEnemy.stats.hp <= 0) { advanceTurn(sessionId); return; }
 
-            const result = combatService.processAiTurn(freshEnemy, validOpponents, validAllies, false, plannedAction);
+            const freshSides = getSides(freshAgents);
+            if (freshSides.validOpponents.length === 0) { advanceTurn(sessionId); return; }
+
+            const result = combatService.processAiTurn(
+                freshEnemy,
+                freshSides.validOpponents,
+                freshSides.validAllies,
+                false,
+                plannedAction
+            );
 
             const applyResults = () => {
+                if (sessionId !== combatSessionIdRef.current) return;
                 if (result.combatStatus === 'DEFEAT' || (result.updatedPlayer && result.updatedPlayer.stats.hp <= 0)) {
-                    addLog("You have been defeated.", 'error');
-                    setUiState((prev: any) => ({ ...prev, isCombatOpen: false }));
-                    setCombatState(prev => ({ ...prev, isActive: false, opponentIds: [], thinkingAgentId: undefined, turnQueue: [] }));
-                    setAgents(prev => {
-                        const next = { ...prev };
-                        if (result.updatedPlayer) next[playerAgentId] = result.updatedPlayer;
-                        return next;
-                    });
+                    handleDefeat(result.updatedPlayer, 'You have been defeated.');
                     return;
                 }
 
                 if (result.combatStatus === 'VICTORY') {
-                    const currentAgents = agentsRef.current;
-                    const currentPlayer = result.updatedPlayer || currentAgents[playerAgentId];
+                    const liveNow = agentsRef.current;
+                    const currentPlayer = result.updatedPlayer || liveNow[playerAgentId];
                     handleVictory(currentPlayer, result.updatedOpponents);
                     return;
                 }
@@ -273,6 +442,10 @@ export const useCombatLogic = ({
                 });
 
                 if (result.combatStatus === 'CITY_FALLEN') {
+                    combatSessionIdRef.current += 1;
+                    clearAllCombatTimers();
+                    playerActionLockedRef.current = false;
+                    setDiceRollRequest?.(null);
                     addLog("The City has fallen!", 'error');
                     setUiState((prev: any) => ({ ...prev, isCombatOpen: false }));
                     setCombatState(prev => ({ ...prev, isActive: false, opponentIds: [], thinkingAgentId: undefined }));
@@ -280,9 +453,9 @@ export const useCombatLogic = ({
                 }
 
                 // Strictly 1 action per turn: always advance to next side after enemy executes its action
-                setTimeout(() => {
-                    advanceTurn();
-                }, 320);
+                scheduleCombatTimer(sessionId, () => {
+                    advanceTurn(sessionId);
+                }, 300);
             };
 
             if (result.vfx) {
@@ -291,21 +464,22 @@ export const useCombatLogic = ({
                 if (soundTarget.kind === 'spell') audioService.playSpellSound(soundTarget.key);
                 else audioService.playUiSound(soundTarget.key);
                 hapticService.playEffectHaptics(result.vfx);
-                setTimeout(() => applyResults(), 120);
+                scheduleCombatTimer(sessionId, () => applyResults(), 120);
             } else {
                 applyResults();
             }
 
-        }, 320);
+        }, 300);
     };
 
-    const processTurnLoop = (activeAgentId: string, currentState: CombatState) => {
+    const processTurnLoop = (activeAgentId: string, currentState: CombatState, sessionId: number) => {
+        if (sessionId !== combatSessionIdRef.current) return;
         const liveState = combatStateRef.current;
         if (!liveState.isActive || liveState.victoryData) return;
 
         const currentAgents = agentsRef.current;
         if (!currentAgents[activeAgentId]) {
-            advanceTurn();
+            advanceTurn(sessionId);
             return;
         }
 
@@ -321,53 +495,81 @@ export const useCombatLogic = ({
         if (updatedActiveAgent.stats.hp <= 0) {
             addLog(`${updatedActiveAgent.name} succumbed to their wounds.`, 'combat');
             if (activeAgentId === playerAgentId) {
-                addLog("You have fallen.", 'error');
-                setUiState((prev: any) => ({ ...prev, isCombatOpen: false }));
-                setCombatState(prev => ({ ...prev, isActive: false, thinkingAgentId: undefined, turnQueue: [] }));
+                handleDefeat(undefined, 'You have fallen.');
                 return;
             } else {
-                // If an NPC died, check if battle is over
-                const opIds = currentState.opponentIds.includes(activeAgentId) ? currentState.opponentIds : currentState.allyIds;
-                const remaining = opIds.map(id => agentsRef.current[id]).filter(a => a && a.stats.hp > 0);
-                if (remaining.length === 0) {
-                     // Force victory check
-                     handleVictory(currentAgents[playerAgentId], agentsRef.current);
-                } else {
-                    setTimeout(() => advanceTurn(), 500);
+                const isOpponent = currentState.opponentIds.includes(activeAgentId);
+                if (isOpponent) {
+                    const remainingOpponents = currentState.opponentIds
+                        .map(id => agentsRef.current[id])
+                        .filter(a => a && a.stats.hp > 0);
+                    if (remainingOpponents.length === 0) {
+                        const opponentMap: Record<string, Agent> = {};
+                        currentState.opponentIds.forEach(id => {
+                            if (agentsRef.current[id]) opponentMap[id] = agentsRef.current[id];
+                        });
+                        handleVictory(agentsRef.current[playerAgentId], opponentMap);
+                        return;
+                    }
                 }
+                scheduleCombatTimer(sessionId, () => advanceTurn(sessionId), 340);
                 return;
             }
         }
 
         const player = currentAgents[playerAgentId];
         if (player && player.stats.hp <= 0) {
-            addLog("You have fallen in combat.", 'error');
-            setUiState((prev: any) => ({ ...prev, isCombatOpen: false }));
-            setCombatState(prev => ({ ...prev, isActive: false, thinkingAgentId: undefined, turnQueue: [] }));
+            handleDefeat(undefined, 'You have fallen in combat.');
             return;
         }
 
         prepareTurn(activeAgentId);
 
         if (activeAgentId !== playerAgentId) {
-            runEnemyTurn(activeAgentId, currentState);
+            runEnemyTurn(activeAgentId, currentState, sessionId);
         } else {
+            playerActionLockedRef.current = false;
             addLog(`Your turn!`, 'combat');
         }
     };
 
-    const startCombat = (opponents: string[], allies: string[], temporaryCombatants: Agent[] = []) => {
+    const startCombat = (
+        opponents: string[],
+        allies: string[],
+        temporaryCombatants: Agent[] = [],
+        combatOutcomeContext?: CombatOutcomeContext
+    ) => {
+        combatSessionIdRef.current += 1;
+        const sessionId = combatSessionIdRef.current;
+        clearAllCombatTimers();
+        playerActionLockedRef.current = false;
+        setDiceRollRequest?.(null);
+        pendingCombatOutcomeCtxRef.current = combatOutcomeContext || null;
+        pendingPostCombatCinematicRef.current = null;
+
         const nextAgents = { ...agentsRef.current };
         temporaryCombatants.forEach(a => {
             nextAgents[a.id] = a;
         });
 
-        const uniqueOpponents = Array.from(new Set(opponents)).filter(id => Boolean(nextAgents[id]));
-        const uniqueAllies = Array.from(new Set(allies)).filter(id => id !== playerAgentId && Boolean(nextAgents[id]));
+        const uniqueOpponents = Array.from(new Set(opponents)).filter(
+            id => id !== playerAgentId && Boolean(nextAgents[id]) && nextAgents[id].stats.hp > 0
+        );
+        if (uniqueOpponents.length === 0 || !nextAgents[playerAgentId] || nextAgents[playerAgentId].stats.hp <= 0) {
+            addLog('No living foes remain to engage in combat.', 'info');
+            return;
+        }
+        const uniqueAllies = Array.from(new Set(allies)).filter(
+            id => id !== playerAgentId && Boolean(nextAgents[id]) && nextAgents[id].stats.hp > 0
+        );
 
         // Strict 1-action-per-turn alternating side order (completely independent of DEX/stats)
         const allySide = [playerAgentId, ...uniqueAllies].filter(id => Boolean(nextAgents[id]));
         const turnQueue = interleaveSideQueues(allySide, uniqueOpponents);
+
+        if (nextAgents[playerAgentId]) {
+            nextAgents[playerAgentId] = clearAbilityCooldowns(nextAgents[playerAgentId]);
+        }
 
         if (turnQueue.length > 0 && nextAgents[turnQueue[0]]) {
             nextAgents[turnQueue[0]] = statService.startTurn(nextAgents[turnQueue[0]]);
@@ -397,28 +599,36 @@ export const useCombatLogic = ({
         combatStateRef.current = initialState;
         setCombatState(initialState);
         setUiState((prev: any) => ({ ...prev, isCombatOpen: true }));
-        setTimeout(() => processTurnLoop(turnQueue[0], initialState), 150);
+        scheduleCombatTimer(sessionId, () => processTurnLoop(turnQueue[0], initialState, sessionId), 120);
     };
 
     const handleCombatAction = (action: any) => {
+        const sessionId = combatSessionIdRef.current;
         const liveAgents = agentsRef.current;
         const liveCombat = combatStateRef.current;
         const playerAgent = liveAgents[playerAgentId];
         if (!playerAgent || !liveCombat.isActive || liveCombat.victoryData) return;
         if (liveCombat.turnQueue[liveCombat.currentTurnIndex] !== playerAgentId) return;
+        if (playerActionLockedRef.current) return;
 
         const isEndTurn = action.id === 'end_turn';
         if (isEndTurn) {
-            commitAgents(prev => ({
-                ...prev,
-                [playerAgentId]: {
-                    ...prev[playerAgentId],
-                    stats: { ...prev[playerAgentId].stats, concentration: 0 }
-                }
-            }));
-            setTimeout(() => advanceTurn(), 150);
+            playerActionLockedRef.current = true;
+            commitAgents(prev => {
+                const tickedPlayer = tickAbilityCooldowns(prev[playerAgentId]);
+                return {
+                    ...prev,
+                    [playerAgentId]: {
+                        ...tickedPlayer,
+                        stats: { ...tickedPlayer.stats, concentration: 0 }
+                    }
+                };
+            });
+            scheduleCombatTimer(sessionId, () => advanceTurn(sessionId), 140);
             return;
         }
+
+        playerActionLockedRef.current = true;
 
         const opMap: Record<string, Agent> = {};
         liveCombat.opponentIds.forEach(id => { if (liveAgents[id]) opMap[id] = liveAgents[id]; });
@@ -428,6 +638,10 @@ export const useCombatLogic = ({
         const pResult = combatService.processPlayerTurn(playerAgent, opMap, alMap, action);
 
         const applyResults = () => {
+            if (sessionId !== combatSessionIdRef.current) {
+                playerActionLockedRef.current = false;
+                return;
+            }
             setCombatState(prev => {
                 const mergedTexts = { ...prev.floatingTexts };
                 Object.entries(pResult.floatingTexts).forEach(([id, texts]) => {
@@ -445,33 +659,47 @@ export const useCombatLogic = ({
                 };
             });
 
-            commitAgents(prev => {
-                const next = { ...prev, [playerAgentId]: pResult.updatedPlayer! };
-                Object.values(pResult.updatedOpponents).forEach(a => next[a.id] = a);
-                Object.values(pResult.updatedAllies).forEach(a => next[a.id] = a);
-                return next;
-            });
+            if (pResult.updatedPlayer) {
+                commitAgents(prev => {
+                    const next = { ...prev, [playerAgentId]: pResult.updatedPlayer! };
+                    Object.values(pResult.updatedOpponents).forEach(a => next[a.id] = a);
+                    Object.values(pResult.updatedAllies).forEach(a => next[a.id] = a);
+                    return next;
+                });
+            }
 
-            if (pResult.combatStatus === 'VICTORY') {
-                handleVictory(pResult.updatedPlayer!, pResult.updatedOpponents);
+            if (pResult.updatedPlayer && pResult.updatedPlayer.stats.hp <= 0) {
+                handleDefeat(pResult.updatedPlayer, 'You have been defeated.');
                 return;
             }
 
-            if (pResult.updatedPlayer!.stats.concentration <= 0) {
-                setTimeout(() => {
-                    advanceTurn();
-                }, 380);
+            if (pResult.combatStatus === 'VICTORY') {
+                handleVictory(pResult.updatedPlayer || agentsRef.current[playerAgentId], pResult.updatedOpponents);
+                return;
+            }
+
+            if (pResult.updatedPlayer && pResult.updatedPlayer.stats.concentration <= 0) {
+                scheduleCombatTimer(sessionId, () => {
+                    advanceTurn(sessionId);
+                }, 320);
+            } else {
+                // Action did not consume turn (e.g. bonus/unaffordable): unlock immediately so player never freezes
+                playerActionLockedRef.current = false;
             }
         };
 
         const runVfxAndApply = () => {
+            if (sessionId !== combatSessionIdRef.current) {
+                playerActionLockedRef.current = false;
+                return;
+            }
             if (pResult.vfx) {
                 setCurrentVfx(pResult.vfx);
                 const soundTarget = resolveCombatSoundTarget(pResult.vfx, 'player');
                 if (soundTarget.kind === 'spell') audioService.playSpellSound(soundTarget.key);
                 else audioService.playUiSound(soundTarget.key);
                 hapticService.playEffectHaptics(pResult.vfx);
-                setTimeout(() => applyResults(), 120);
+                scheduleCombatTimer(sessionId, () => applyResults(), 120);
             } else {
                 applyResults();
             }
@@ -484,6 +712,7 @@ export const useCombatLogic = ({
 
         const primaryTarget =
             (action.targetId && opMap[action.targetId]) ||
+            (action.targetIds?.[0] && opMap[action.targetIds[0]]) ||
             Object.values(opMap).find(a => a.stats.hp > 0) ||
             Object.values(opMap)[0];
 
@@ -497,6 +726,7 @@ export const useCombatLogic = ({
                 const targetAc = breakdown.targetAc || rollMeta.dc || 10;
                 const missRoll = Math.max(1, Math.min(19, breakdown.hitD20 || 2));
                 setDiceRollRequest({
+                    id: `combat_miss_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
                     title: rollMeta.title,
                     subtitle: `Attack Roll (1-20) vs ${primaryTarget.name} (AC ${targetAc})`,
                     attribute: rollMeta.attribute,
@@ -516,7 +746,6 @@ export const useCombatLogic = ({
                 return;
             }
 
-            // Show the true pre-multiplier base die roll alongside any Crit/Weakness/Resistance/Fortitude scaling
             const dmgMin = rollMeta.damageRange.min;
             const dmgMax = rollMeta.damageRange.max;
             let rawRoll: number | undefined;
@@ -547,6 +776,7 @@ export const useCombatLogic = ({
             }
 
             setDiceRollRequest({
+                id: `combat_dmg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
                 title: rollMeta.title,
                 subtitle: rollMeta.isAttackCheck
                     ? `Hit ${primaryTarget.name}! Rolling Damage (${rollMeta.damageRange.rangeLabel})`
@@ -573,7 +803,15 @@ export const useCombatLogic = ({
     };
 
     const handleCombatFlee = () => {
+        combatSessionIdRef.current += 1;
+        clearAllCombatTimers();
+        playerActionLockedRef.current = false;
+        setDiceRollRequest?.(null);
         addLog("Escaped combat!", 'info');
+        commitAgents(prev => prev[playerAgentId]
+            ? { ...prev, [playerAgentId]: clearAbilityCooldowns(prev[playerAgentId]) }
+            : prev
+        );
         const closedState: CombatState = {
             ...combatStateRef.current,
             isActive: false,
@@ -584,9 +822,28 @@ export const useCombatLogic = ({
         combatStateRef.current = closedState;
         setUiState((prev: any) => ({ ...prev, isCombatOpen: false }));
         setCombatState(closedState);
+
+        const outcomeCtx = pendingCombatOutcomeCtxRef.current;
+        pendingCombatOutcomeCtxRef.current = null;
+        if (outcomeCtx?.outcomes?.fleeOutcome && onResolveCombatOutcome) {
+            onResolveCombatOutcome(
+                'FLEE',
+                outcomeCtx.outcomes.fleeOutcome,
+                outcomeCtx.targetId,
+                outcomeCtx.locationId
+            );
+        }
     };
 
     const handleCombatClose = () => {
+        combatSessionIdRef.current += 1;
+        clearAllCombatTimers();
+        playerActionLockedRef.current = false;
+        setDiceRollRequest?.(null);
+        commitAgents(prev => prev[playerAgentId]
+            ? { ...prev, [playerAgentId]: clearAbilityCooldowns(prev[playerAgentId]) }
+            : prev
+        );
         const hasPendingUpgrades = (agentsRef.current[playerAgentId]?.stats.unspentStatPoints || 0) > 0;
         const closedState: CombatState = {
             ...combatStateRef.current,
@@ -604,6 +861,12 @@ export const useCombatLogic = ({
         }));
         setCombatState(closedState);
         onSaveProgress?.(agentsRef.current);
+
+        const queuedCinematic = pendingPostCombatCinematicRef.current;
+        pendingPostCombatCinematicRef.current = null;
+        if (queuedCinematic && onPlayNarrativeScene) {
+            onPlayNarrativeScene(queuedCinematic);
+        }
     };
 
     const clearCombatVfx = useCallback(() => {

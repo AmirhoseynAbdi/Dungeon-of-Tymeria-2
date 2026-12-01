@@ -94,6 +94,7 @@ const createBlankAbility = (): Ability => ({
   vfx: 'slash',
   costs: { stamina: 2 },
   duration: 0,
+  cooldown: 1,
   effects: {},
   status: []
 });
@@ -123,6 +124,7 @@ export const AbilityEditor: React.FC<AbilityEditorProps> = ({ onBack, initialSel
     if (!copy.costs) copy.costs = {};
     if (!copy.effects) copy.effects = {};
     if (!copy.status) copy.status = [];
+    if (typeof copy.cooldown !== 'number') copy.cooldown = 0;
     setAbility(copy);
 
     if (copy.damage) {
@@ -560,47 +562,93 @@ export const AbilityEditor: React.FC<AbilityEditorProps> = ({ onBack, initialSel
 
           {/* SECTION 3: OUTCOME */}
           <div className="bg-stone-900/50 border border-stone-800 rounded-xl p-4">
-            <div className="flex items-center justify-between mb-4 border-b border-stone-800 pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4 border-b border-stone-800 pb-2">
               <div className="flex items-center gap-2">
                 <Ghost size={16} className="text-purple-400" />
                 <h4 className="text-xs font-bold text-purple-400 uppercase tracking-wider">
                   Effects & Buffs
                 </h4>
               </div>
-              <div className="flex items-center gap-2 bg-stone-950 px-2 py-1 rounded border border-stone-800">
-                <Clock
-                  size={12}
-                  className={ability.duration > 0 ? 'text-purple-400' : 'text-stone-500'}
-                />
-                <span className="text-[10px] uppercase font-bold text-stone-400 mr-1">
-                  Duration:
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setAbility(p => ({ ...p, duration: Math.max(0, p.duration - 1) }))
-                  }
-                  className="p-0.5 hover:bg-white/10 rounded"
-                >
-                  <Minus size={10} />
-                </button>
-                <span className="text-xs font-mono font-bold w-4 text-center">
-                  {ability.duration}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setAbility(p => ({ ...p, duration: p.duration + 1 }))}
-                  className="p-0.5 hover:bg-white/10 rounded"
-                >
-                  <Plus size={10} />
-                </button>
-                <span
-                  className={`text-[9px] font-bold uppercase ml-2 ${
-                    ability.duration === 0 ? 'text-green-400' : 'text-purple-400'
-                  }`}
-                >
-                  {ability.duration === 0 ? 'Instant' : 'Turns'}
-                </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-2 bg-stone-950 px-2 py-1 rounded border border-stone-800">
+                  <Clock
+                    size={12}
+                    className={(ability.cooldown || 0) > 0 ? 'text-amber-400' : 'text-stone-500'}
+                  />
+                  <span className="text-[10px] uppercase font-bold text-stone-400 mr-1">
+                    Cooldown:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAbility(p => ({ ...p, cooldown: Math.max(0, (p.cooldown || 0) - 1) }))
+                    }
+                    className="p-0.5 hover:bg-white/10 rounded"
+                  >
+                    <Minus size={10} />
+                  </button>
+                  <span
+                    data-testid="ability-cooldown-value"
+                    className="text-xs font-mono font-bold w-4 text-center"
+                  >
+                    {ability.cooldown || 0}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAbility(p => ({ ...p, cooldown: (p.cooldown || 0) + 1 }))
+                    }
+                    className="p-0.5 hover:bg-white/10 rounded"
+                  >
+                    <Plus size={10} />
+                  </button>
+                  <span
+                    className={`text-[9px] font-bold uppercase ml-1 ${
+                      (ability.cooldown || 0) === 0 ? 'text-stone-400' : 'text-amber-400'
+                    }`}
+                  >
+                    {(ability.cooldown || 0) === 0
+                      ? 'None'
+                      : (ability.cooldown || 0) === 1
+                        ? '1 Turn'
+                        : 'Turns'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 bg-stone-950 px-2 py-1 rounded border border-stone-800">
+                  <Clock
+                    size={12}
+                    className={ability.duration > 0 ? 'text-purple-400' : 'text-stone-500'}
+                  />
+                  <span className="text-[10px] uppercase font-bold text-stone-400 mr-1">
+                    Duration:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAbility(p => ({ ...p, duration: Math.max(0, p.duration - 1) }))
+                    }
+                    className="p-0.5 hover:bg-white/10 rounded"
+                  >
+                    <Minus size={10} />
+                  </button>
+                  <span className="text-xs font-mono font-bold w-4 text-center">
+                    {ability.duration}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAbility(p => ({ ...p, duration: p.duration + 1 }))}
+                    className="p-0.5 hover:bg-white/10 rounded"
+                  >
+                    <Plus size={10} />
+                  </button>
+                  <span
+                    className={`text-[9px] font-bold uppercase ml-1 ${
+                      ability.duration === 0 ? 'text-green-400' : 'text-purple-400'
+                    }`}
+                  >
+                    {ability.duration === 0 ? 'Instant' : 'Turns'}
+                  </span>
+                </div>
               </div>
             </div>
 

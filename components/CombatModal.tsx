@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { Agent, AgentAction, CombatState, Spell, Ability, VFXType } from '../types';
 import { combatService } from '../services/combatService';
+import { isAbilityOnCooldown } from '../services/abilityCooldownService';
 import { buildCombatCommandSummary } from '../services/combatHudModel';
 import { audioService } from '../services/audioService';
 import { assetService } from '../services/assetService';
@@ -237,6 +238,10 @@ export const CombatModal: React.FC<CombatModalProps> = ({
       }
 
       const def = item as Spell | Ability;
+      if (type === 'ABILITY' && isAbilityOnCooldown(player, def.id)) {
+        audioService.playUiSound('error');
+        return;
+      }
       const fullCosts = { ...def.costs, concentration: 1 };
       if (!combatService.canAfford(player, fullCosts)) {
         audioService.playUiSound('error');
@@ -401,6 +406,10 @@ export const CombatModal: React.FC<CombatModalProps> = ({
   }
 
   const initiateSelection = (type: 'SPELL' | 'ABILITY', item: Spell | Ability) => {
+    if (type === 'ABILITY' && isAbilityOnCooldown(player, item.id)) {
+      audioService.playUiSound('error');
+      return;
+    }
     if (!combatService.canAfford(player, { ...item.costs, concentration: 1 })) {
       audioService.playUiSound('error');
       return;

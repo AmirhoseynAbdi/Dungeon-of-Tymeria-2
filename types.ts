@@ -119,6 +119,7 @@ export interface Spell {
     damageType?: DamageType;
     status?: StatusEffectType[];
     duration: number; // 0 = Instant, >0 = Buff/DoT/HoT
+    cooldown?: number; // Turns before the spell can be used again
 
     // VFX
     vfx?: VFXType;
@@ -142,6 +143,7 @@ export interface Ability {
     damageType?: DamageType;
     status?: StatusEffectType[];
     duration: number;
+    cooldown?: number; // Turns before the ability can be used again
 
     // Advanced Weapon Logic
     reqTags?: string[]; // e.g. ['sword'] or ['shield'] or ['none'] for barehands
@@ -173,6 +175,8 @@ export interface AgentAction {
     // UI State
     disabled?: boolean;
     disabledReason?: string;
+    cooldownTurns?: number;
+    cooldownRemaining?: number;
     
     // Legacy for compatibility during refactor
     manaCost?: number;
@@ -259,6 +263,7 @@ export interface Agent {
   activeBuffs: ActiveBuff[];
   knownSpells: Spell[];
   knownAbilities: string[]; 
+  abilityCooldowns?: Record<string, number>;
   resistances: DamageType[];
   weaknesses: DamageType[];
   factions: string[];
@@ -271,6 +276,10 @@ export interface Agent {
   resourceConfig?: ResourceNpcConfig;
   dialogues?: string[];
   variables?: NpcVariables;
+  /** Card options dynamically attached to this NPC by other card options */
+  attachedOptions?: EventOption[];
+  /** Base event option IDs dynamically hidden/removed on this NPC */
+  removedOptionIds?: string[];
 }
 
 export type EnvironmentThemeId =
@@ -343,6 +352,8 @@ export interface WorldNode {
   producedItemTypes?: ItemType[];
   consumedItemTypes?: ItemType[];
   isUnderSiege?: boolean;
+  /** Arbitrary custom location variables mutated or checked by card options */
+  variables?: Record<string, VariableValue>;
 }
 
 export interface GameLogEntry {
@@ -475,13 +486,86 @@ export interface Condition {
     value: any;
 }
 
-export type ActionTarget = 'PLAYER' | 'TARGET' | 'WORLD' | 'FACTION' | 'STORY' | 'GAME' | 'AGENT';
+export type ActionTarget =
+  | 'PLAYER'
+  | 'TARGET'
+  | 'WORLD'
+  | 'LOCATION_CREATE'
+  | 'FACTION'
+  | 'STORY'
+  | 'GAME'
+  | 'AGENT'
+  | 'AUDIO'
+  | 'CINEMATIC'
+  | 'QUEST';
 export type ActionOp = 'ADD' | 'SUB' | 'SET' | 'MUL' | 'TOGGLE' | 'PUSH' | 'REMOVE';
 export type SystemTrigger = 'TRADE' | 'COMBAT' | 'SIEGE' | 'DEFEND' | 'ALCHEMY' | 'MAP' | 'CLOSE' | 'JOIN_DEFENDERS' | 'JOIN_ATTACKERS';
 
+export interface CreateLocationEffectPayload {
+  id: string;
+  name: string;
+  type?: 'CITY' | 'VILLAGE' | 'LANDMARK' | 'DUNGEON';
+  description?: string;
+  x?: number;
+  y?: number;
+  neighbors?: string[];
+  environmentTheme?: EnvironmentThemeId;
+  backgroundImage?: string;
+  ambientConfig?: LocationAmbientConfig;
+  stability?: number;
+  controllingFaction?: string;
+  presentAgentIds?: string[];
+  resources?: string[];
+  isUnderSiege?: boolean;
+  teleportPlayer?: boolean;
+  variables?: Record<string, VariableValue>;
+}
+
+export interface NpcAttachedOptionPayload {
+  id?: string;
+  label: string;
+  actionId: string;
+  slot?: CardSwipeSlot;
+  priority?: number;
+  action?: ActionDefinition;
+}
+
+export interface InlineCinematicPayload {
+  title: string;
+  subtitle?: string;
+  heading?: string;
+  speaker?: string;
+  text: string;
+  mediaUrl?: string;
+  mediaKind?: NarrativeMediaKind;
+  mediaLayout?: NarrativeMediaLayout;
+  backgroundImage?: string;
+  kind?: NarrativeKind;
+}
+
+export interface AudioEffectDirective {
+  kind: 'PLAY_SFX' | 'PLAY_CUSTOM_AUDIO' | 'SET_AMBIENT_STATE' | 'SET_AMBIENT_CUE' | 'STOP_AMBIENT';
+  value?: string;
+  cadence?: AmbientCadence;
+  volume?: number;
+}
+
+export interface CinematicEffectDirective {
+  kind: 'PLAY_SCENE_ID' | 'PLAY_INLINE';
+  sceneId?: string;
+  inline?: InlineCinematicPayload;
+}
+
+export interface QuestEffectDirective {
+  kind: 'START_QUEST' | 'COMPLETE_QUEST' | 'FAIL_QUEST' | 'ADD_QUEST_FLAG' | 'REMOVE_QUEST_FLAG';
+  questId: string;
+  flag?: string;
+  summary?: string;
+}
+
 export interface ActionEffect {
     target: ActionTarget;
-    targetId?: string; // Optional specific Agent ID, Location ID, or Faction ID
+    targetId?: string; // Optional specific Agent ID, Location ID, Faction ID, or Quest ID
     field: string; 
     op: ActionOp;
     value: any; 
@@ -501,7 +585,24 @@ export interface QuestPathShift {
     worldImpactOverride?: QuestWorldImpact;
 }
 
+export type SkillCheckAltMode = 'BY_MARGIN' | 'RANDOM_CHANCE';
+
+export type SkillCheckOutcomeTier =
+    | 'CRITICAL_SUCCESS'
+    | 'ALT_SUCCESS'
+    | 'SUCCESS'
+    | 'FAILURE'
+    | 'ALT_FAILURE'
+    | 'CRITICAL_FAILURE';
+
+export interface CombatOutcomesPayload {
+    victoryOutcome?: ActionOutcome;
+    defeatOutcome?: ActionOutcome;
+    fleeOutcome?: ActionOutcome;
+}
+
 export interface ActionOutcome {
+    title?: string;
     log?: string;
     effects?: ActionEffect[];
     trigger?: SystemTrigger;
@@ -511,6 +612,10 @@ export interface ActionOutcome {
     activateStoryNodeId?: string;
     worldChanges?: StoryWorldChange[];
     questShift?: QuestPathShift;
+    /** Outcomes executed automatically when a combat triggered by this outcome ends */
+    combatVictoryOutcome?: ActionOutcome;
+    combatDefeatOutcome?: ActionOutcome;
+    combatFleeOutcome?: ActionOutcome;
 }
 
 export interface ActionDefinition {
@@ -523,7 +628,15 @@ export interface ActionDefinition {
   checkAttribute?: Attribute;
   difficultyClass?: number;
   success?: ActionOutcome;
+  successAlt?: ActionOutcome;
+  successAltMode?: SkillCheckAltMode;
+  successAltMargin?: number; // Margin above DC (or Nat 20) to trigger successAlt when mode is BY_MARGIN (default 4)
+  successAltChance?: number; // Percentage 1-99 to trigger successAlt when mode is RANDOM_CHANCE (default 50)
   failure?: ActionOutcome;
+  failureAlt?: ActionOutcome;
+  failureAltMode?: SkillCheckAltMode;
+  failureAltMargin?: number; // Margin below DC (or Nat 1) to trigger failureAlt when mode is BY_MARGIN (default 4)
+  failureAltChance?: number; // Percentage 1-99 to trigger failureAlt when mode is RANDOM_CHANCE (default 50)
   onSuccess?: ActionDefinition;
   onFailure?: ActionDefinition;
   nextActionId?: string;
@@ -631,6 +744,8 @@ export interface DiceRollRequest {
     onComplete: (roll: number, total: number) => void;
 }
 
+export type FontPresetId = 'pixel' | 'fantasy' | 'classic' | 'mono' | 'arcade';
+
 export interface GameSettings {
     controlMode: 'swipe' | 'button' | 'hunter';
     eventMode: 'manual' | 'auto';
@@ -641,10 +756,12 @@ export interface GameSettings {
     ambientVolume?: number; // 0 - 100 (default 70)
     isSfxMuted?: boolean;
     isAmbientMuted?: boolean;
+    ambientEnvironmentsEnabled?: boolean;
     ambientCadence?: 'auto' | AmbientCadence;
     combatDucking?: boolean;
     isVibrationEnabled: boolean;
     fontSize: 'normal' | 'large' | 'huge';
+    fontFamily?: FontPresetId;
 }
 
 export interface Recipe {
@@ -671,10 +788,15 @@ export interface QuestStarterCard {
   title: string;
   description: string;
   npcName: string;
+  targetAgentId?: string;
   locationId?: string;
   icon: string;
   acceptLabel: string;
   refuseLabel: string;
+  /** Universal world/NPC/audio/cinematic/location effects applied when the player accepts this quest. */
+  acceptEffects?: ActionEffect[];
+  /** Universal world/NPC/audio/cinematic/location effects applied when the player refuses this quest. */
+  refuseEffects?: ActionEffect[];
 }
 
 export interface QuestStepOption {
@@ -690,6 +812,16 @@ export interface QuestStepOption {
   failureLog?: string;
   failureHpLoss?: number;
   combatEnemyId?: string;
+  /** Controls when combatEnemyId launches combat during a skill check (defaults to 'ALWAYS'). */
+  combatTriggerOn?: 'ALWAYS' | 'SUCCESS' | 'FAILURE';
+  /** Universal world/NPC/location/audio/cinematic/quest effects applied when this choice succeeds (or always when not a check). */
+  effects?: ActionEffect[];
+  /** Universal world/NPC/location/audio/cinematic/quest effects applied when this choice's skill check fails. */
+  failureEffects?: ActionEffect[];
+  /** Universal outcomes executed when combat triggered by this quest option ends in Victory, Defeat, or Flee. */
+  combatVictoryOutcome?: ActionOutcome;
+  combatDefeatOutcome?: ActionOutcome;
+  combatFleeOutcome?: ActionOutcome;
   goldDelta?: number;
   hpDelta?: number;
   xpDelta?: number;
@@ -716,6 +848,8 @@ export interface QuestStepCard {
   description: string;
   interactionType: 'NPC' | 'LOCATION';
   targetName: string;
+  /** Optional linked NPC agent ID so TARGET universal effects mutate this exact NPC directly. */
+  targetAgentId?: string;
   icon: string;
   backgroundImage?: string;
   pathId?: string;
@@ -791,6 +925,160 @@ export interface PlayerQuestState {
   refusedQuestIdsThisTurn?: string[];
 }
 
+export type NarrativeKind = 'CINEMATIC' | 'WRITING' | 'DIRECTOR';
+
+export type NarrativeTriggerType =
+  | 'MANUAL'
+  | 'ON_NEW_GAME'
+  | 'ON_LOCATION_ENTER'
+  | 'ON_QUEST_ACCEPT'
+  | 'ON_QUEST_COMPLETE'
+  | 'ON_STORY_NODE_COMPLETE';
+
+export interface NarrativeTrigger {
+  type: NarrativeTriggerType;
+  targetId?: string;
+  once?: boolean;
+}
+
+export type NarrativeMediaKind = 'IMAGE' | 'VIDEO';
+export type NarrativeMediaLayout = 'FRAMED' | 'BACKDROP';
+
+export interface NarrativeMediaAttachment {
+  kind: NarrativeMediaKind;
+  /** data:image/..., data:video/..., /src/assets/..., or https://... URL */
+  url: string;
+  /** Optional caption shown beneath a framed photo or video */
+  caption?: string;
+  /** FRAMED shows the photo/video alongside the text; BACKDROP fills the cinematic stage behind the text */
+  layout?: NarrativeMediaLayout;
+  /** Video playback loop toggle (defaults to true) */
+  loop?: boolean;
+  /** Video muted toggle (defaults to true for reliable browser autoplay) */
+  muted?: boolean;
+}
+
+export interface NarrativeBeat {
+  id: string;
+  heading: string;
+  speaker?: string;
+  portrait?: string;
+  backgroundImage?: string;
+  media?: NarrativeMediaAttachment;
+  body: string;
+  caption?: string;
+}
+
+export type DirectorStepType = 'SEGMENT' | 'DELAY' | 'FADE' | 'SHAKE';
+export type DirectorFadeStyle = 'TO_BLACK' | 'FROM_BLACK' | 'TO_AMBER' | 'FLASH';
+export type DirectorShakeIntensity = 'SUBTLE' | 'HEAVY' | 'QUAKE';
+
+export interface NarrativeDirectorStep {
+  id: string;
+  type: DirectorStepType;
+  /** Optional ID of an existing NarrativeScene (Cinematic or Writing) to chain */
+  sceneId?: string;
+  /** Optional inline beat fields when not referencing an existing scene */
+  heading?: string;
+  speaker?: string;
+  portrait?: string;
+  backgroundImage?: string;
+  media?: NarrativeMediaAttachment;
+  body?: string;
+  caption?: string;
+  /** Duration in seconds (0 on SEGMENT means wait for manual Next click) */
+  durationSec: number;
+  fadeStyle?: DirectorFadeStyle;
+  shakeIntensity?: DirectorShakeIntensity;
+  holdCaption?: string;
+}
+
+export interface NarrativeScene {
+  id: string;
+  title: string;
+  subtitle?: string;
+  kind: NarrativeKind;
+  author?: string;
+  eraLabel?: string;
+  icon?: string;
+  backgroundImage?: string;
+  summary: string;
+  trigger: NarrativeTrigger;
+  beats: NarrativeBeat[];
+  directorSteps?: NarrativeDirectorStep[];
+  autoPlay?: boolean;
+}
+
+export type CustomAudioCategory = 'AMBIENT' | 'SFX' | 'MUSIC' | 'VOICE';
+
+export interface CustomAudioAsset {
+  id: string;
+  name: string;
+  category: CustomAudioCategory;
+  /** Optional audio slot override (e.g. 'click', 'clash', 'fire', 'woodland_breeze') */
+  slotKey?: string;
+  mimeType: string;
+  dataUrl: string;
+  durationSec?: number;
+  sizeBytes?: number;
+  createdAt: string;
+}
+
+export type StoryPackAssetKind =
+  | 'portrait'
+  | 'background'
+  | 'map'
+  | 'illustration'
+  | 'video'
+  | 'sfx'
+  | 'ambient'
+  | 'music'
+  | 'voice';
+
+export interface StoryPackAssetEntry {
+  id: string;
+  /** Portable relative path inside the published bundle, e.g. assets/images/backgrounds/forest.jpg */
+  path: string;
+  kind: StoryPackAssetKind;
+  mimeType: string;
+  label: string;
+  origin: 'builtin' | 'custom';
+  slotKey?: string;
+  /** Original runtime URL or data: URI prior to extraction (not written to zip story.json) */
+  sourceUrl?: string;
+  sizeBytes?: number;
+  /** Present when assets are embedded inside a self-contained JSON export */
+  dataUrl?: string;
+}
+
+export interface StoryPackAssetSummary {
+  photos: number;
+  sounds: number;
+  videos?: number;
+  customPhotos: number;
+  customSounds: number;
+  customVideos?: number;
+  totalAssets: number;
+}
+
+export type StoryPackMode = 'COMPLETE_STORY' | 'PATCH';
+
+export interface StoryPackManifest {
+  id: string;
+  name: string;
+  author: string;
+  description: string;
+  version: string;
+  tags: string[];
+  mode: StoryPackMode;
+  exportedAt: string;
+  includesAssets?: boolean;
+  photosCount?: number;
+  soundsCount?: number;
+  videosCount?: number;
+  assetsCount?: number;
+}
+
 export interface SaveData {
   version: 7;
   profileId?: 'slot_1' | 'slot_2' | 'slot_3';
@@ -806,8 +1094,10 @@ export interface SaveData {
   storyTreeState: StoryTreeState;
   factionStandings: Record<string, number>;
   worldVariables?: Record<string, VariableValue>;
+  seenNarrativeIds?: string[];
   realmChronicle: RealmChronicleEntry[];
   resourceNpcLastGatheredTurn: Record<string, number>;
   hasSeenIntro?: boolean;
 }
+
 

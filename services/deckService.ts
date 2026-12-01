@@ -1,4 +1,4 @@
-import { Agent, WorldNode } from '../types';
+import { Agent, EventOption, WorldNode } from '../types';
 
 /**
  * Fisher-Yates shuffle returning a new array.
@@ -96,4 +96,82 @@ export function advanceDeckIndex(
     return { nextIndex: deck.length, isExhausted: true };
   }
   return { nextIndex: resolved.resolvedIndex, isExhausted: false };
+}
+
+/**
+ * Reconciles `currentIndex` when `deckIds` mutates (e.g. a quest starter is prepended
+ * or a defeated/refused card is removed) so the visible card never jumps unexpectedly
+ * or gets stranded out-of-bounds.
+ */
+export function reconcileDeckState(
+  prevDeck: readonly string[],
+  prevIndex: number,
+  nextDeck: readonly string[]
+): number {
+  if (nextDeck.length === 0) return 0;
+  if (prevDeck.length === 0) return 0;
+  if (prevIndex >= prevDeck.length) {
+    // Deck was already exhausted: stay exhausted unless genuinely new unseen cards were added
+    const prevSet = new Set(prevDeck);
+    const firstNewIdx = nextDeck.findIndex((id) => !prevSet.has(id));
+    return firstNewIdx >= 0 ? firstNewIdx : nextDeck.length;
+  }
+
+  const safePrevIdx = Math.max(0, Math.min(prevIndex, prevDeck.length - 1));
+  const activeId = prevDeck[safePrevIdx];
+
+  // 1. If the currently displayed card still exists in nextDeck, stay anchored to it
+  const anchoredIdx = nextDeck.indexOf(activeId);
+  if (anchoredIdx >= 0) {
+    return anchoredIdx;
+  }
+
+  // 2. If the active card was removed (e.g. quest accepted/refused or foe defeated),
+  // move cleanly to the first surviving card that originally appeared after it.
+  for (let i = safePrevIdx + 1; i < prevDeck.length; i++) {
+    const nextIdx = nextDeck.indexOf(prevDeck[i]);
+    if (nextIdx >= 0) {
+      return nextIdx;
+    }
+  }
+
+  // 3. Otherwise, if new unseen cards were added, show the first new card; else mark exhausted.
+  const prevSet = new Set(prevDeck);
+  const firstNewIdx = nextDeck.findIndex((id) => !prevSet.has(id));
+  return firstNewIdx >= 0 ? firstNewIdx : nextDeck.length;
+}
+
+export const MODAL_TRIGGER_ACTION_TYPES = new Set([
+  'COMBAT_START',
+  'SIEGE_START',
+  'DEFEND_START',
+  'TRADE_START',
+  'ALCHEMY_START',
+  'OPEN_MAP',
+  'COMBAT',
+  'SIEGE',
+  'DEFEND',
+  'TRADE',
+  'ALCHEMY',
+  'MAP',
+  'CLOSE',
+  'GATHER_RESOURCE_NPC',
+]);
+
+export function isDirectModalAction(option: EventOption): boolean {
+  if (!option.action) return false;
+  if (option.id === 'opt_resource_leave' || option.action.id === 'act_leave') {
+    return true;
+  }
+  if (option.action.type && MODAL_TRIGGER_ACTION_TYPES.has(option.action.type)) {
+    return true;
+  }
+  if (
+    !option.action.isCheck &&
+    option.action.success?.trigger &&
+    MODAL_TRIGGER_ACTION_TYPES.has(option.action.success.trigger)
+  ) {
+    return true;
+  }
+  return false;
 }

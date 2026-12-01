@@ -30,20 +30,27 @@ export type { ResolvedStageBackground } from './backgroundService';
 const svgDataUri = (svgContent: string): string =>
   `data:image/svg+xml;utf8,${encodeURIComponent(svgContent.trim())}`;
 
-// Generated high-resolution portraits & 6 standalone unstretched biome backgrounds
+// Handmade low-res 8-bit dark-fantasy pixel art portraits, monsters, landmarks & realm vista
 export const GENERATED_ASSETS = {
-  valerius: '/src/assets/images/hero_valerius_1794148425630.jpg',
-  heroVanguard: '/src/assets/images/hero_vanguard_knight_1795369992343.jpg',
-  heroRogue: '/src/assets/images/hero_shadow_rogue_1795369969816.jpg',
-  heroMage: '/src/assets/images/hero_arcane_mage_1795369975125.jpg',
-  heroWarden: '/src/assets/images/hero_warden_druid_1795369972620.jpg',
-  eldric: '/src/assets/images/npc_merchant_eldric_1794148427359.jpg',
-  elara: '/src/assets/images/npc_alchemist_elara_1794148428531.jpg',
-  goblinRaider: '/src/assets/images/mob_goblin_raider_1794148430244.jpg',
-  banditCutthroat: '/src/assets/images/mob_bandit_cutthroat_1794150599244.jpg',
-  direWolf: '/src/assets/images/mob_dire_wolf_1794150598836.jpg',
-  sunShrine: '/src/assets/images/landmark_sun_shrine_1794150601312.jpg',
-  realmBackdrop: '/src/assets/images/bg_dark_fantasy_realm_1794148431105.jpg',
+  valerius: '/assets/images/lowres_hero_spellblade.png',
+  heroVanguard: '/assets/images/lowres_hero_knight.png',
+  heroRogue: '/assets/images/lowres_hero_rogue.png',
+  heroMage: '/assets/images/lowres_hero_mage.png',
+  heroWarden: '/assets/images/lowres_hero_warden.png',
+  eldric: '/assets/images/lowres_npc_eldric.png',
+  elara: '/assets/images/lowres_npc_elara.png',
+  goblinRaider: '/assets/images/lowres_mob_goblin.png',
+  banditCutthroat: '/assets/images/lowres_mob_bandit.png',
+  direWolf: '/assets/images/lowres_mob_wolf.png',
+  sunShrine: '/assets/images/lowres_landmark_shrine.png',
+  realmBackdrop: '/assets/images/lowres_bg_realm.png',
+};
+
+const normalizePublicImagePath = (ref: string): string => {
+  if (ref.startsWith('/src/assets/images/lowres_')) {
+    return ref.replace('/src/assets/images/', '/assets/images/');
+  }
+  return ref;
 };
 
 export const BIOME_URLS: Record<BiomeType, string> = {
@@ -61,44 +68,35 @@ const makePortraitSvg = (
   bgTop: string,
   bgBottom: string,
   accent: string,
-  symbolPath: string,
+  pixelBlocks: string,
   title: string
 ): string =>
   svgDataUri(`
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 280" width="240" height="280">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="${bgTop}" />
-      <stop offset="100%" stop-color="${bgBottom}" />
-    </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="42%" r="45%">
-      <stop offset="0%" stop-color="${accent}" stop-opacity="0.4" />
-      <stop offset="100%" stop-color="${accent}" stop-opacity="0" />
-    </radialGradient>
-  </defs>
-  <rect width="240" height="280" rx="20" fill="url(#bg)" />
-  <circle cx="120" cy="118" r="88" fill="url(#glow)" />
-  <rect x="10" y="10" width="220" height="260" rx="14" fill="none" stroke="${accent}" stroke-opacity="0.35" stroke-width="2" />
-  <g transform="translate(60, 48) scale(5)" fill="none" stroke="${accent}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-    ${symbolPath}
-  </g>
-  <rect x="28" y="218" width="184" height="30" rx="8" fill="#0c0a09" fill-opacity="0.72" stroke="${accent}" stroke-opacity="0.4" />
-  <text x="120" y="238" text-anchor="middle" fill="#f5f5f4" font-family="Georgia, serif" font-weight="bold" font-size="13" letter-spacing="1.5">${title}</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 36" width="256" height="288" shape-rendering="crispEdges">
+  <rect width="32" height="36" fill="${bgBottom}" />
+  <rect x="0" y="0" width="32" height="18" fill="${bgTop}" />
+  <rect x="1" y="1" width="30" height="34" fill="none" stroke="${accent}" stroke-width="1" opacity="0.55" />
+  <rect x="2" y="2" width="2" height="2" fill="${accent}" />
+  <rect x="28" y="2" width="2" height="2" fill="${accent}" />
+  <rect x="2" y="32" width="2" height="2" fill="${accent}" />
+  <rect x="28" y="32" width="2" height="2" fill="${accent}" />
+  ${pixelBlocks}
+  <rect x="3" y="28" width="26" height="5" fill="#090705" />
+  <rect x="4" y="29" width="24" height="3" fill="${accent}" opacity="0.18" />
+  <title>${title}</title>
 </svg>`);
 
-const makeItemSvg = (bg: string, accent: string, path: string): string =>
+// Crisp 16x16 grid pixel-art item sprite builder
+const makePixelItemSvg = (bg: string, border: string, pixels: string): string =>
   svgDataUri(`
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <defs>
-    <radialGradient id="ig" cx="50%" cy="45%" r="50%">
-      <stop offset="0%" stop-color="${accent}" stop-opacity="0.32" />
-      <stop offset="100%" stop-color="${bg}" stop-opacity="0.95" />
-    </radialGradient>
-  </defs>
-  <rect x="4" y="4" width="56" height="56" rx="12" fill="url(#ig)" stroke="${accent}" stroke-opacity="0.6" stroke-width="2" />
-  <g transform="translate(14, 14) scale(1.5)" fill="none" stroke="${accent}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    ${path}
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="64" height="64" shape-rendering="crispEdges">
+  <rect width="16" height="16" fill="#090705" />
+  <rect x="1" y="1" width="14" height="14" fill="${bg}" />
+  <rect x="1" y="1" width="14" height="1" fill="${border}" opacity="0.65" />
+  <rect x="1" y="1" width="1" height="14" fill="${border}" opacity="0.45" />
+  <rect x="1" y="14" width="14" height="1" fill="#000000" opacity="0.6" />
+  <rect x="14" y="1" width="1" height="14" fill="#000000" opacity="0.6" />
+  ${pixels}
 </svg>`);
 
 const AVATAR_MAP: Record<string, string> = {
@@ -114,8 +112,8 @@ const AVATAR_MAP: Record<string, string> = {
   'orc.png': GENERATED_ASSETS.goblinRaider,
   'orc_chief.png': GENERATED_ASSETS.goblinRaider,
   'orc_warlord.png': GENERATED_ASSETS.goblinRaider,
-  'npc_gorim.png': GENERATED_ASSETS.valerius,
-  'king_alaric.png': GENERATED_ASSETS.valerius,
+  'npc_gorim.png': GENERATED_ASSETS.heroVanguard,
+  'king_alaric.png': GENERATED_ASSETS.heroVanguard,
   'wolf.png': GENERATED_ASSETS.direWolf,
   'bandit.png': GENERATED_ASSETS.banditCutthroat,
   'ghost.png': GENERATED_ASSETS.elara,
@@ -133,92 +131,231 @@ const AVATAR_MAP: Record<string, string> = {
   'crest_eldoria.png': GENERATED_ASSETS.sunShrine,
   'elder.png': GENERATED_ASSETS.eldric,
   'merchant.png': GENERATED_ASSETS.eldric,
-  'guard.png': GENERATED_ASSETS.valerius,
+  'guard.png': GENERATED_ASSETS.heroVanguard,
   'alchemist.png': GENERATED_ASSETS.elara,
   'skeleton.png': GENERATED_ASSETS.banditCutthroat,
   'dragon.png': GENERATED_ASSETS.direWolf,
 };
 
+const PIXEL_POTION = (liquid: string, highlight: string) => `
+  <rect x="6" y="3" width="4" height="1" fill="#c28d53" />
+  <rect x="7" y="4" width="2" height="2" fill="#cbd5e1" />
+  <rect x="5" y="6" width="6" height="1" fill="#e2e8f0" />
+  <rect x="4" y="7" width="8" height="5" fill="${liquid}" />
+  <rect x="5" y="12" width="6" height="1" fill="${liquid}" />
+  <rect x="5" y="8" width="2" height="2" fill="${highlight}" />
+  <rect x="4" y="7" width="1" height="5" fill="#090705" opacity="0.3" />
+  <rect x="11" y="7" width="1" height="5" fill="#090705" opacity="0.45" />
+`;
+
+const PIXEL_HERB = (blossom: string, tip: string) => `
+  <rect x="7" y="9" width="2" height="4" fill="#3f8f4e" />
+  <rect x="5" y="8" width="2" height="2" fill="#2e723d" />
+  <rect x="9" y="8" width="2" height="2" fill="#2e723d" />
+  <rect x="6" y="4" width="4" height="4" fill="${blossom}" />
+  <rect x="5" y="5" width="6" height="2" fill="${blossom}" />
+  <rect x="7" y="5" width="2" height="1" fill="${tip}" />
+`;
+
 const ITEM_SVG_MAP: Record<string, string> = {
-  sword: makeItemSvg('#1c1917', '#e7e5e4', '<path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/>'),
-  sword_great: makeItemSvg('#292524', '#fbbf24', '<path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M12 20l8-8"/><path d="M16 16l5 5"/>'),
-  hammer: makeItemSvg('#27272a', '#f97316', '<path d="M15 12l-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9"/><path d="M17.64 15L22 10.64"/><path d="M20.91 11.7l-1.25-1.25c-.6-.6-.93-1.4-.93-2.25v-.86L16.01 4.6a5.56 5.56 0 0 0-3.94-1.64H9l.92.82A6.18 6.18 0 0 1 12 8.4v1.56l2 2h2.47l2.26 1.91"/>'),
-  bow: makeItemSvg('#1c1917', '#a3e635', '<path d="M4 20C14 20 20 14 20 4"/><line x1="4" y1="20" x2="20" y2="4"/><line x1="7" y1="7" x2="17" y2="17"/>'),
-  dagger: makeItemSvg('#18181b', '#38bdf8', '<path d="M4 4l10 10"/><path d="M12 16l6-6"/><path d="M15 15l5 5"/>'),
-  armor_leather: makeItemSvg('#451a03', '#d97706', '<path d="M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>'),
-  shield: makeItemSvg('#1e293b', '#eab308', '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'),
-  potion_red: makeItemSvg('#450a0a', '#f87171', '<path d="M10 2v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-10V2"/><line x1="8.5" y1="2" x2="15.5" y2="2"/>'),
-  potion_red_small: makeItemSvg('#450a0a', '#fca5a5', '<path d="M10 2v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-10V2"/><line x1="8.5" y1="2" x2="15.5" y2="2"/>'),
-  potion_red_large: makeItemSvg('#450a0a', '#ef4444', '<path d="M10 2v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-10V2"/><line x1="8.5" y1="2" x2="15.5" y2="2"/>'),
-  potion_red_epic: makeItemSvg('#450a0a', '#fbbf24', '<path d="M10 2v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-10V2"/><line x1="8.5" y1="2" x2="15.5" y2="2"/>'),
-  potion_blue: makeItemSvg('#172554', '#60a5fa', '<path d="M10 2v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-10V2"/><line x1="8.5" y1="2" x2="15.5" y2="2"/>'),
-  potion_blue_small: makeItemSvg('#172554', '#93c5fd', '<path d="M10 2v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-10V2"/><line x1="8.5" y1="2" x2="15.5" y2="2"/>'),
-  potion_blue_large: makeItemSvg('#172554', '#3b82f6', '<path d="M10 2v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-10V2"/><line x1="8.5" y1="2" x2="15.5" y2="2"/>'),
-  herb_red: makeItemSvg('#14532d', '#f87171', '<path d="M12 22v-9"/><path d="M7 12c-3 0-5-3-5-6 3 0 6 2 6 5"/><path d="M17 12c3 0 5-3 5-6-3 0-6 2-6 5"/><circle cx="12" cy="7" r="3"/>'),
-  herb_blue: makeItemSvg('#0f172a', '#38bdf8', '<path d="M12 22v-9"/><path d="M7 12c-3 0-5-3-5-6 3 0 6 2 6 5"/><path d="M17 12c3 0 5-3 5-6-3 0-6 2-6 5"/><circle cx="12" cy="7" r="3"/>'),
-  ingot_iron: makeItemSvg('#27272a', '#d4d4d8', '<polygon points="4 16 8 9 16 9 20 16 4 16"/>'),
-  grain: makeItemSvg('#422006', '#facc15', '<path d="M12 2v20"/><path d="M8 6l4 4 4-4"/><path d="M8 12l4 4 4-4"/>'),
-  ale: makeItemSvg('#451a03', '#fbbf24', '<rect x="5" y="7" width="11" height="14" rx="2"/><path d="M16 9h3a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-3"/>'),
-  log_wood: makeItemSvg('#2e1a0e', '#c2834b', '<rect x="3" y="8" width="18" height="8" rx="3"/><ellipse cx="6" cy="12" rx="1.5" ry="3.5"/><path d="M10 11h8"/>'),
-  fish: makeItemSvg('#0c2231', '#67e8f9', '<path d="M6.5 12s3.5-5 8-5c2.5 0 4.5 2 6.5 5-2 3-4 5-6.5 5-4.5 0-8-5-8-5z"/><path d="M6.5 12L3 9v6l3.5-3z"/><circle cx="16" cy="11" r="1"/>'),
-  notebook: makeItemSvg('#291d12', '#e2b86b', '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="9" y1="7" x2="16" y2="7"/><line x1="9" y1="11" x2="15" y2="11"/>'),
-  chronicle: makeItemSvg('#1f162b', '#c084fc', '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>'),
-  book_evil: makeItemSvg('#2a0a18', '#f43f5e', '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><circle cx="12" cy="10" r="3"/>'),
+  sword: makePixelItemSvg('#1b1612', '#d4d4d8', `
+    <rect x="11" y="3" width="2" height="2" fill="#f8fafc" />
+    <rect x="10" y="4" width="2" height="2" fill="#e2e8f0" />
+    <rect x="9" y="5" width="2" height="2" fill="#cbd5e1" />
+    <rect x="8" y="6" width="2" height="2" fill="#e2e8f0" />
+    <rect x="7" y="7" width="2" height="2" fill="#94a3b8" />
+    <rect x="5" y="8" width="4" height="1" fill="#dfb563" />
+    <rect x="7" y="9" width="1" height="3" fill="#dfb563" />
+    <rect x="5" y="10" width="2" height="2" fill="#7c4a21" />
+    <rect x="3" y="12" width="2" height="1" fill="#dfb563" />
+  `),
+  sword_great: makePixelItemSvg('#241a12', '#dfb563', `
+    <rect x="11" y="2" width="2" height="3" fill="#fef08a" />
+    <rect x="10" y="3" width="2" height="3" fill="#e2e8f0" />
+    <rect x="9" y="5" width="2" height="2" fill="#f8fafc" />
+    <rect x="8" y="6" width="2" height="2" fill="#cbd5e1" />
+    <rect x="7" y="7" width="2" height="2" fill="#94a3b8" />
+    <rect x="4" y="8" width="6" height="1" fill="#f59e0b" />
+    <rect x="6" y="9" width="2" height="2" fill="#b45309" />
+    <rect x="4" y="11" width="2" height="2" fill="#78350f" />
+    <rect x="3" y="12" width="2" height="2" fill="#fbbf24" />
+  `),
+  hammer: makePixelItemSvg('#1f1a18', '#fb923c', `
+    <rect x="8" y="3" width="5" height="4" fill="#94a3b8" />
+    <rect x="9" y="3" width="3" height="1" fill="#e2e8f0" />
+    <rect x="10" y="7" width="2" height="1" fill="#64748b" />
+    <rect x="7" y="7" width="2" height="2" fill="#8b5a2b" />
+    <rect x="6" y="8" width="2" height="2" fill="#8b5a2b" />
+    <rect x="5" y="9" width="2" height="2" fill="#6e441e" />
+    <rect x="4" y="10" width="2" height="2" fill="#6e441e" />
+    <rect x="3" y="11" width="2" height="2" fill="#dfb563" />
+  `),
+  bow: makePixelItemSvg('#161c12', '#a3e635', `
+    <rect x="10" y="3" width="2" height="1" fill="#b45309" />
+    <rect x="11" y="4" width="1" height="3" fill="#d97706" />
+    <rect x="10" y="7" width="1" height="2" fill="#b45309" />
+    <rect x="8" y="9" width="2" height="1" fill="#d97706" />
+    <rect x="5" y="10" width="3" height="1" fill="#b45309" />
+    <rect x="4" y="11" width="2" height="1" fill="#78350f" />
+    <rect x="5" y="4" width="1" height="7" fill="#e7e5e4" opacity="0.7" />
+    <rect x="4" y="7" width="8" height="1" fill="#facc15" />
+    <rect x="11" y="6" width="2" height="3" fill="#e2e8f0" />
+  `),
+  dagger: makePixelItemSvg('#141b24', '#38bdf8', `
+    <rect x="10" y="4" width="2" height="2" fill="#bae6fd" />
+    <rect x="9" y="5" width="2" height="2" fill="#38bdf8" />
+    <rect x="8" y="6" width="2" height="2" fill="#0284c7" />
+    <rect x="6" y="8" width="3" height="1" fill="#dfb563" />
+    <rect x="5" y="9" width="2" height="2" fill="#78350f" />
+    <rect x="4" y="11" width="2" height="1" fill="#dfb563" />
+  `),
+  armor_leather: makePixelItemSvg('#2b180c', '#d97706', `
+    <rect x="4" y="3" width="3" height="2" fill="#b45309" />
+    <rect x="9" y="3" width="3" height="2" fill="#b45309" />
+    <rect x="5" y="5" width="6" height="7" fill="#92400e" />
+    <rect x="3" y="5" width="2" height="3" fill="#78350f" />
+    <rect x="11" y="5" width="2" height="3" fill="#78350f" />
+    <rect x="6" y="6" width="4" height="1" fill="#dfb563" />
+    <rect x="6" y="9" width="4" height="1" fill="#dfb563" />
+    <rect x="7" y="5" width="2" height="7" fill="#451a03" opacity="0.45" />
+  `),
+  shield: makePixelItemSvg('#161e2e', '#eab308', `
+    <rect x="4" y="3" width="8" height="5" fill="#475569" />
+    <rect x="5" y="8" width="6" height="3" fill="#334155" />
+    <rect x="6" y="11" width="4" height="1" fill="#1e293b" />
+    <rect x="7" y="12" width="2" height="1" fill="#1e293b" />
+    <rect x="4" y="3" width="8" height="1" fill="#dfb563" />
+    <rect x="7" y="4" width="2" height="7" fill="#dfb563" />
+    <rect x="5" y="6" width="6" height="2" fill="#dfb563" />
+  `),
+  potion_red: makePixelItemSvg('#2b0c0c', '#f87171', PIXEL_POTION('#dc2626', '#fca5a5')),
+  potion_red_small: makePixelItemSvg('#2b0c0c', '#fca5a5', PIXEL_POTION('#ef4444', '#fecaca')),
+  potion_red_large: makePixelItemSvg('#330b0b', '#ef4444', PIXEL_POTION('#b91c1c', '#f87171')),
+  potion_red_epic: makePixelItemSvg('#33120b', '#fbbf24', PIXEL_POTION('#dc2626', '#fde047')),
+  potion_blue: makePixelItemSvg('#101d38', '#60a5fa', PIXEL_POTION('#2563eb', '#93c5fd')),
+  potion_blue_small: makePixelItemSvg('#101d38', '#93c5fd', PIXEL_POTION('#3b82f6', '#bfdbfe')),
+  potion_blue_large: makePixelItemSvg('#0c1733', '#3b82f6', PIXEL_POTION('#1d4ed8', '#60a5fa')),
+  herb_red: makePixelItemSvg('#0f2918', '#f87171', PIXEL_HERB('#ef4444', '#fca5a5')),
+  herb_blue: makePixelItemSvg('#0d1c2e', '#38bdf8', PIXEL_HERB('#38bdf8', '#e0f2fe')),
+  ingot_iron: makePixelItemSvg('#1e1e22', '#d4d4d8', `
+    <rect x="5" y="6" width="6" height="2" fill="#e2e8f0" />
+    <rect x="4" y="8" width="8" height="3" fill="#94a3b8" />
+    <rect x="3" y="11" width="10" height="2" fill="#64748b" />
+    <rect x="5" y="7" width="4" height="1" fill="#ffffff" />
+  `),
+  grain: makePixelItemSvg('#291907', '#facc15', `
+    <rect x="7" y="4" width="2" height="9" fill="#eab308" />
+    <rect x="5" y="4" width="2" height="2" fill="#fde047" />
+    <rect x="9" y="5" width="2" height="2" fill="#fde047" />
+    <rect x="5" y="7" width="2" height="2" fill="#facc15" />
+    <rect x="9" y="8" width="2" height="2" fill="#facc15" />
+  `),
+  ale: makePixelItemSvg('#2b1507', '#fbbf24', `
+    <rect x="4" y="4" width="7" height="2" fill="#fef3c7" />
+    <rect x="4" y="6" width="7" height="7" fill="#b45309" />
+    <rect x="5" y="7" width="5" height="5" fill="#d97706" />
+    <rect x="11" y="7" width="2" height="4" fill="#92400e" />
+    <rect x="11" y="8" width="1" height="2" fill="#2b1507" />
+  `),
+  log_wood: makePixelItemSvg('#21130a', '#c2834b', `
+    <rect x="3" y="6" width="10" height="5" fill="#7c4a21" />
+    <rect x="4" y="6" width="8" height="2" fill="#a1622e" />
+    <rect x="3" y="7" width="2" height="3" fill="#d6a56e" />
+    <rect x="6" y="8" width="5" height="1" fill="#4f2c11" />
+  `),
+  fish: makePixelItemSvg('#0b1e2b', '#67e8f9', `
+    <rect x="5" y="6" width="6" height="4" fill="#38bdf8" />
+    <rect x="6" y="5" width="4" height="1" fill="#7dd3fc" />
+    <rect x="11" y="7" width="2" height="2" fill="#7dd3fc" />
+    <rect x="3" y="6" width="2" height="1" fill="#0284c7" />
+    <rect x="3" y="9" width="2" height="1" fill="#0284c7" />
+    <rect x="4" y="7" width="1" height="2" fill="#0284c7" />
+    <rect x="10" y="7" width="1" height="1" fill="#090705" />
+  `),
+  notebook: makePixelItemSvg('#24180d', '#e2b86b', `
+    <rect x="4" y="3" width="8" height="10" fill="#8b5a2b" />
+    <rect x="5" y="4" width="6" height="8" fill="#f4ead5" />
+    <rect x="4" y="3" width="2" height="10" fill="#5c3615" />
+    <rect x="6" y="6" width="4" height="1" fill="#7c4a21" />
+    <rect x="6" y="8" width="3" height="1" fill="#7c4a21" />
+  `),
+  chronicle: makePixelItemSvg('#1d1329', '#c084fc', `
+    <rect x="3" y="4" width="5" height="9" fill="#581c87" />
+    <rect x="8" y="4" width="5" height="9" fill="#6b21a8" />
+    <rect x="4" y="5" width="3" height="7" fill="#f3e8ff" />
+    <rect x="9" y="5" width="3" height="7" fill="#e9d5ff" />
+    <rect x="7" y="4" width="2" height="9" fill="#dfb563" />
+  `),
+  book_evil: makePixelItemSvg('#290a14', '#f43f5e', `
+    <rect x="4" y="3" width="8" height="10" fill="#4c0519" />
+    <rect x="5" y="4" width="6" height="8" fill="#881337" />
+    <rect x="7" y="6" width="2" height="2" fill="#fda4af" />
+    <rect x="6" y="9" width="4" height="1" fill="#f43f5e" />
+  `),
 };
 
 export const LORE_DRAWING_REALM_SKETCH = svgDataUri(`
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 240" width="480" height="240">
-  <defs>
-    <linearGradient id="parch" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#271f16" />
-      <stop offset="50%" stop-color="#1e1710" />
-      <stop offset="100%" stop-color="#15100b" />
-    </linearGradient>
-  </defs>
-  <rect width="480" height="240" rx="14" fill="url(#parch)" stroke="#d9b664" stroke-opacity="0.45" stroke-width="2"/>
-  <rect x="10" y="10" width="460" height="220" rx="10" fill="none" stroke="#d9b664" stroke-opacity="0.2" stroke-dasharray="4 4"/>
-  <!-- Mountain Range Sketch -->
-  <path d="M40 175 L95 85 L145 175 Z" fill="#2c2218" stroke="#d9b664" stroke-width="1.8" stroke-opacity="0.75"/>
-  <path d="M115 175 L180 62 L245 175 Z" fill="#33271b" stroke="#d9b664" stroke-width="2" stroke-opacity="0.85"/>
-  <path d="M210 175 L265 95 L320 175 Z" fill="#2c2218" stroke="#d9b664" stroke-width="1.8" stroke-opacity="0.7"/>
-  <!-- Sun / Compass Rose -->
-  <circle cx="385" cy="78" r="28" fill="none" stroke="#d9b664" stroke-width="1.6" stroke-opacity="0.8"/>
-  <circle cx="385" cy="78" r="6" fill="#d9b664" fill-opacity="0.7"/>
-  <path d="M385 40 L385 116 M347 78 L423 78 M360 53 L410 103 M410 53 L360 103" stroke="#d9b664" stroke-width="1.2" stroke-opacity="0.6"/>
-  <!-- Wayfarer Trail -->
-  <path d="M55 195 Q165 155 255 188 T435 168" fill="none" stroke="#e7cfa0" stroke-width="2.2" stroke-dasharray="6 5"/>
-  <circle cx="180" cy="62" r="4" fill="#ef4444"/>
-  <text x="180" y="48" text-anchor="middle" fill="#f3efe7" font-family="Georgia, serif" font-size="11" letter-spacing="1.5">OBSIDIAN GATE</text>
-  <text x="240" y="218" text-anchor="middle" fill="#d9b664" font-family="Georgia, serif" font-style="italic" font-size="12" letter-spacing="1">Cartographer's Charcoal Sketch — Northern March</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 48" width="480" height="240" shape-rendering="crispEdges">
+  <rect width="96" height="48" fill="#17120c" />
+  <rect x="1" y="1" width="94" height="46" fill="none" stroke="#dfb563" stroke-width="1" />
+  <rect x="3" y="3" width="90" height="42" fill="#211911" />
+  <!-- Pixel Mountains -->
+  <rect x="10" y="32" width="16" height="4" fill="#3a2e22" />
+  <rect x="13" y="28" width="10" height="4" fill="#473828" />
+  <rect x="16" y="24" width="4" height="4" fill="#dfb563" opacity="0.65" />
+  <rect x="26" y="30" width="22" height="6" fill="#33271b" />
+  <rect x="30" y="24" width="14" height="6" fill="#4b3a29" />
+  <rect x="34" y="18" width="6" height="6" fill="#634d36" />
+  <rect x="36" y="14" width="2" height="4" fill="#ef4444" />
+  <!-- Pixel Compass -->
+  <rect x="74" y="10" width="2" height="14" fill="#dfb563" />
+  <rect x="68" y="16" width="14" height="2" fill="#dfb563" />
+  <rect x="73" y="15" width="4" height="4" fill="#f4ead5" />
+  <!-- Pixel Dotted Trail -->
+  <rect x="10" y="39" width="6" height="2" fill="#e7cfa0" />
+  <rect x="20" y="37" width="6" height="2" fill="#e7cfa0" />
+  <rect x="30" y="39" width="6" height="2" fill="#e7cfa0" />
+  <rect x="42" y="37" width="6" height="2" fill="#e7cfa0" />
+  <rect x="54" y="38" width="6" height="2" fill="#e7cfa0" />
+  <rect x="66" y="36" width="6" height="2" fill="#e7cfa0" />
+  <rect x="78" y="35" width="8" height="2" fill="#dfb563" />
 </svg>`);
 
 export const LORE_DRAWING_SUN_SEAL = svgDataUri(`
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 240" width="480" height="240">
-  <rect width="480" height="240" rx="14" fill="#17131d" stroke="#c084fc" stroke-opacity="0.45" stroke-width="2"/>
-  <circle cx="240" cy="112" r="68" fill="none" stroke="#d9b664" stroke-width="2" stroke-opacity="0.8"/>
-  <circle cx="240" cy="112" r="52" fill="none" stroke="#c084fc" stroke-width="1.5" stroke-dasharray="5 4" stroke-opacity="0.75"/>
-  <polygon points="240,52 256,94 300,94 264,120 278,162 240,136 202,162 216,120 180,94 224,94" fill="#d9b664" fill-opacity="0.18" stroke="#d9b664" stroke-width="1.8"/>
-  <text x="240" y="212" text-anchor="middle" fill="#e9d5ff" font-family="Georgia, serif" font-size="12" letter-spacing="2">ROYAL SIGIL OF THE SUN-CROWN</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 48" width="480" height="240" shape-rendering="crispEdges">
+  <rect width="96" height="48" fill="#15101c" />
+  <rect x="1" y="1" width="94" height="46" fill="none" stroke="#c084fc" stroke-width="1" />
+  <rect x="36" y="12" width="24" height="24" fill="none" stroke="#dfb563" stroke-width="2" />
+  <rect x="42" y="18" width="12" height="12" fill="#dfb563" opacity="0.3" />
+  <rect x="47" y="8" width="2" height="32" fill="#dfb563" />
+  <rect x="32" y="23" width="32" height="2" fill="#dfb563" />
+  <rect x="45" y="21" width="6" height="6" fill="#fef08a" />
 </svg>`);
 
 export const PRESET_LORE_DRAWINGS = [
-  { id: 'realm_sketch', label: 'Northern March Map Sketch', url: LORE_DRAWING_REALM_SKETCH },
-  { id: 'sun_seal', label: 'Sun-Crown Astral Seal', url: LORE_DRAWING_SUN_SEAL },
-  { id: 'sun_shrine', label: 'Shrine of the Sun Illustration', url: GENERATED_ASSETS.sunShrine },
-  { id: 'realm_vista', label: 'Dark Fantasy Realm Painting', url: GENERATED_ASSETS.realmBackdrop },
+  { id: 'realm_sketch', label: 'Northern March Pixel Map', url: LORE_DRAWING_REALM_SKETCH },
+  { id: 'sun_seal', label: 'Sun-Crown Pixel Sigil', url: LORE_DRAWING_SUN_SEAL },
+  { id: 'sun_shrine', label: 'Shrine of the Sun Pixel Art', url: GENERATED_ASSETS.sunShrine },
+  { id: 'realm_vista', label: 'Dark Fantasy Pixel Vista', url: GENERATED_ASSETS.realmBackdrop },
 ];
 
-const DEFAULT_ITEM_SVG = makeItemSvg(
-  '#1c1917',
-  '#dbbc7f',
-  '<polygon points="12 2 15 9 22 9 16.5 14 18.5 21 12 17 5.5 21 7.5 14 2 9 9 9 12 2"/>'
-);
+const DEFAULT_ITEM_SVG = makePixelItemSvg('#1b1612', '#dfb563', `
+  <rect x="7" y="3" width="2" height="10" fill="#dfb563" />
+  <rect x="3" y="7" width="10" height="2" fill="#dfb563" />
+  <rect x="6" y="6" width="4" height="4" fill="#fef08a" />
+`);
 
 const DEFAULT_AVATAR_SVG = makePortraitSvg(
-  '#1c1917',
-  '#0c0a09',
-  '#dbbc7f',
-  '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2"/>',
+  '#241d17',
+  '#120f0c',
+  '#dfb563',
+  `
+    <rect x="12" y="7" width="8" height="8" fill="#dfb563" />
+    <rect x="13" y="9" width="2" height="2" fill="#120f0c" />
+    <rect x="17" y="9" width="2" height="2" fill="#120f0c" />
+    <rect x="9" y="16" width="14" height="10" fill="#8b6b38" />
+    <rect x="11" y="17" width="10" height="8" fill="#dfb563" opacity="0.5" />
+  `,
   'ADVENTURER'
 );
 
@@ -271,8 +408,13 @@ class AssetService {
 
   public getAvatarUrl(filename: string = 'default.png'): string {
     if (!filename) return DEFAULT_AVATAR_SVG;
-    if (filename.startsWith('http') || filename.startsWith('data:') || filename.startsWith('/src/')) {
-      return filename;
+    if (
+      filename.startsWith('http') ||
+      filename.startsWith('data:') ||
+      filename.startsWith('/assets/') ||
+      filename.startsWith('/src/')
+    ) {
+      return normalizePublicImagePath(filename);
     }
     const clean = filename.split('/').pop() || filename;
     const key = clean.includes('.') ? clean : `${clean}.png`;
@@ -330,20 +472,22 @@ class AssetService {
   }
 
   public getWorldMapUrl(): string {
-    return this.customMapImage || GENERATED_ASSETS.realmBackdrop;
+    return this.customMapImage ? normalizePublicImagePath(this.customMapImage) : GENERATED_ASSETS.realmBackdrop;
   }
 
   public getItemUrl(filename: string): string {
     if (!filename) return DEFAULT_ITEM_SVG;
-    if (filename.startsWith('data:') || filename.startsWith('/src/')) return filename;
+    if (filename.startsWith('data:') || filename.startsWith('/assets/') || filename.startsWith('/src/')) {
+      return normalizePublicImagePath(filename);
+    }
     const key = filename.replace(/\.png$/i, '');
     return ITEM_SVG_MAP[key] || DEFAULT_ITEM_SVG;
   }
 
   public getLoreImageUrl(ref?: string): string | null {
     if (!ref || !ref.trim()) return null;
-    if (ref.startsWith('data:') || ref.startsWith('http') || ref.startsWith('/src/')) {
-      return ref;
+    if (ref.startsWith('data:') || ref.startsWith('http') || ref.startsWith('/assets/') || ref.startsWith('/src/')) {
+      return normalizePublicImagePath(ref);
     }
     const preset = PRESET_LORE_DRAWINGS.find((p) => p.id === ref);
     if (preset) return preset.url;

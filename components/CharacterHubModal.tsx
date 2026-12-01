@@ -334,9 +334,9 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                               {val} / {max}
                             </span>
                           </div>
-                          <div className="h-1.5 rounded-full bg-[#120f0c] overflow-hidden">
+                          <div className="h-3 pixel-bar-track overflow-hidden">
                             <div
-                              className={`h-full rounded-full ${color} transition-all duration-200`}
+                              className={`h-full ${color} pixel-bar-fill transition-all duration-200`}
                               style={{ width: `${Math.min(100, (val / Math.max(1, max)) * 100)}%` }}
                             />
                           </div>

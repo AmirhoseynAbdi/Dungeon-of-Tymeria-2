@@ -1,9 +1,14 @@
 import {
   ActionDefinition,
   Agent,
+  AudioEffectDirective,
+  CinematicEffectDirective,
+  CombatOutcomesPayload,
   WorldNode,
   ActionOutcome,
+  QuestEffectDirective,
   QuestPathShift,
+  SkillCheckOutcomeTier,
   StoryWorldChange,
   VariableValue,
 } from '../types';
@@ -13,6 +18,136 @@ import {
   normalizeAgentVariables,
 } from './variableEngine';
 
+export type SkillCheckBranchKey = 'success' | 'successAlt' | 'failure' | 'failureAlt';
+
+export interface ResolvedSkillCheckBranch {
+  passed: boolean;
+  branch: SkillCheckBranchKey;
+  outcome?: ActionOutcome;
+  outcomeTitle?: string;
+  outcomeTier: SkillCheckOutcomeTier;
+  isCriticalSuccess: boolean;
+  isCriticalFailure: boolean;
+}
+
+export const hasConfiguredOutcome = (outcome?: ActionOutcome): boolean => {
+  if (!outcome) return false;
+  return Boolean(
+    (outcome.title && outcome.title.trim()) ||
+      (outcome.log && outcome.log.trim()) ||
+      outcome.trigger ||
+      (outcome.effects && outcome.effects.length > 0) ||
+      (outcome.nextDialogues && outcome.nextDialogues.length > 0) ||
+      (outcome.setStoryFlags && outcome.setStoryFlags.length > 0) ||
+      (outcome.worldChanges && outcome.worldChanges.length > 0) ||
+      outcome.completeStoryNodeId ||
+      outcome.activateStoryNodeId ||
+      outcome.questShift ||
+      hasConfiguredOutcome(outcome.combatVictoryOutcome) ||
+      hasConfiguredOutcome(outcome.combatDefeatOutcome) ||
+      hasConfiguredOutcome(outcome.combatFleeOutcome)
+  );
+};
+
+export const resolveSkillCheckBranch = (
+  action: ActionDefinition,
+  roll: number,
+  total: number,
+  rng: () => number = Math.random
+): ResolvedSkillCheckBranch => {
+  const dc = action.difficultyClass ?? 10;
+  const isCriticalSuccess = roll === 20;
+  const isCriticalFailure = roll === 1;
+  const passed = isCriticalSuccess || (!isCriticalFailure && total >= dc);
+
+  if (passed) {
+    const hasAlt = hasConfiguredOutcome(action.successAlt);
+    if (hasAlt) {
+      const mode = action.successAltMode || 'BY_MARGIN';
+      if (mode === 'RANDOM_CHANCE') {
+        const chance = Math.max(1, Math.min(99, action.successAltChance ?? 50));
+        if (rng() * 100 < chance) {
+          return {
+            passed: true,
+            branch: 'successAlt',
+            outcome: action.successAlt,
+            outcomeTitle: action.successAlt?.title,
+            outcomeTier: isCriticalSuccess ? 'CRITICAL_SUCCESS' : 'ALT_SUCCESS',
+            isCriticalSuccess,
+            isCriticalFailure: false,
+          };
+        }
+      } else {
+        const margin = Math.max(1, action.successAltMargin ?? 4);
+        if (isCriticalSuccess || total - dc >= margin) {
+          return {
+            passed: true,
+            branch: 'successAlt',
+            outcome: action.successAlt,
+            outcomeTitle: action.successAlt?.title,
+            outcomeTier: 'CRITICAL_SUCCESS',
+            isCriticalSuccess,
+            isCriticalFailure: false,
+          };
+        }
+      }
+    }
+
+    return {
+      passed: true,
+      branch: 'success',
+      outcome: action.success,
+      outcomeTitle: action.success?.title,
+      outcomeTier: isCriticalSuccess ? 'CRITICAL_SUCCESS' : 'SUCCESS',
+      isCriticalSuccess,
+      isCriticalFailure: false,
+    };
+  }
+
+  // Failure path
+  const hasFailAlt = hasConfiguredOutcome(action.failureAlt);
+  if (hasFailAlt) {
+    const mode = action.failureAltMode || 'BY_MARGIN';
+    if (mode === 'RANDOM_CHANCE') {
+      const chance = Math.max(1, Math.min(99, action.failureAltChance ?? 50));
+      if (rng() * 100 < chance) {
+        return {
+          passed: false,
+          branch: 'failureAlt',
+          outcome: action.failureAlt,
+          outcomeTitle: action.failureAlt?.title,
+          outcomeTier: isCriticalFailure ? 'CRITICAL_FAILURE' : 'ALT_FAILURE',
+          isCriticalSuccess: false,
+          isCriticalFailure,
+        };
+      }
+    } else {
+      const margin = Math.max(1, action.failureAltMargin ?? 4);
+      if (isCriticalFailure || dc - total >= margin) {
+        return {
+          passed: false,
+          branch: 'failureAlt',
+          outcome: action.failureAlt,
+          outcomeTitle: action.failureAlt?.title,
+          outcomeTier: 'CRITICAL_FAILURE',
+          isCriticalSuccess: false,
+          isCriticalFailure,
+        };
+      }
+    }
+  }
+
+  return {
+    passed: false,
+    branch: 'failure',
+    outcome: action.failure,
+    outcomeTitle: action.failure?.title,
+    outcomeTier: isCriticalFailure ? 'CRITICAL_FAILURE' : 'FAILURE',
+    isCriticalSuccess: false,
+    isCriticalFailure,
+  };
+};
+
 export interface ActionExecutionContext {
   agents?: Record<string, Agent>;
   worldNodes?: Record<string, WorldNode>;
@@ -20,16 +155,24 @@ export interface ActionExecutionContext {
   worldVariables?: Record<string, VariableValue>;
   storyFlags?: string[];
   turnCount?: number;
+  rng?: () => number;
 }
 
 export interface ActionResult {
   success: boolean;
   logs: string[];
+  outcomeBranch?: SkillCheckBranchKey;
+  outcomeTitle?: string;
+  outcomeTier?: SkillCheckOutcomeTier;
   updatedPlayer?: Agent;
   updatedTarget?: Agent;
   updatedLocation?: WorldNode;
   updatedOtherAgents?: Record<string, Agent>;
   updatedOtherLocations?: Record<string, WorldNode>;
+  createdLocations?: Record<string, WorldNode>;
+  spawnedAgents?: Record<string, Agent>;
+  despawnedAgentIds?: string[];
+  playerTeleportLocationId?: string;
   factionChanges?: Record<string, { op: 'ADD' | 'SUB' | 'SET'; value: number }>;
   worldVariables?: Record<string, VariableValue>;
   worldVariablesChanged?: boolean;
@@ -37,6 +180,10 @@ export interface ActionResult {
   storyFlagsRemoved?: string[];
   turnDelta?: number;
   turnSet?: number;
+  audioDirectives?: AudioEffectDirective[];
+  cinematicDirectives?: CinematicEffectDirective[];
+  questDirectives?: QuestEffectDirective[];
+  combatOutcomes?: CombatOutcomesPayload;
   effectNotes?: string[];
   triggerUi?: string;
   nextActionId?: string;
@@ -119,6 +266,92 @@ class ActionService {
     };
   }
 
+  /**
+   * Executes a single ActionOutcome directly (reused for Combat Victory / Defeat / Flee outcomes).
+   */
+  public executeOutcome(
+    outcome: ActionOutcome,
+    player: Agent,
+    target: Agent,
+    location?: WorldNode,
+    extraCtx: ActionExecutionContext = {},
+    isSuccess = true
+  ): ActionResult {
+    const result: ActionResult = {
+      success: isSuccess,
+      logs: [],
+      outcomeTitle: outcome.title,
+    };
+    const tempPlayer = JSON.parse(JSON.stringify(player)) as Agent;
+    const outcomeRes = this.processOutcome(outcome, tempPlayer, target, location, extraCtx);
+    this.populateResultFromOutcome(result, outcome, outcomeRes);
+    return result;
+  }
+
+  private populateResultFromOutcome(
+    result: ActionResult,
+    activeOutcome: ActionOutcome,
+    outcomeRes: ReturnType<ActionService['processOutcome']>
+  ) {
+    result.updatedPlayer = outcomeRes.player;
+    result.updatedTarget = outcomeRes.target;
+    result.updatedLocation = outcomeRes.location;
+    result.updatedOtherAgents = outcomeRes.updatedOtherAgents;
+    result.updatedOtherLocations = outcomeRes.updatedOtherLocations;
+    result.createdLocations = outcomeRes.createdLocations;
+    result.spawnedAgents = outcomeRes.spawnedAgents;
+    result.despawnedAgentIds = outcomeRes.despawnedAgentIds;
+    result.playerTeleportLocationId = outcomeRes.playerTeleportLocationId;
+    result.factionChanges = outcomeRes.factionChanges;
+    result.worldVariables = outcomeRes.worldVariables;
+    result.worldVariablesChanged = outcomeRes.worldVariablesChanged;
+    result.storyFlagsAdded = outcomeRes.storyFlagsAdded;
+    result.storyFlagsRemoved = outcomeRes.storyFlagsRemoved;
+    result.turnDelta = outcomeRes.turnDelta;
+    result.turnSet = outcomeRes.turnSet;
+    result.audioDirectives = outcomeRes.audioDirectives;
+    result.cinematicDirectives = outcomeRes.cinematicDirectives;
+    result.questDirectives = outcomeRes.questDirectives;
+    result.effectNotes = outcomeRes.effectNotes;
+    result.logs.push(...outcomeRes.logs);
+
+    if (activeOutcome.trigger) {
+      result.triggerUi = activeOutcome.trigger;
+    }
+    if (
+      hasConfiguredOutcome(activeOutcome.combatVictoryOutcome) ||
+      hasConfiguredOutcome(activeOutcome.combatDefeatOutcome) ||
+      hasConfiguredOutcome(activeOutcome.combatFleeOutcome)
+    ) {
+      result.combatOutcomes = {
+        victoryOutcome: activeOutcome.combatVictoryOutcome,
+        defeatOutcome: activeOutcome.combatDefeatOutcome,
+        fleeOutcome: activeOutcome.combatFleeOutcome,
+      };
+    }
+    if (activeOutcome.completeStoryNodeId || outcomeRes.completeStoryNodeId) {
+      result.completeStoryNodeId =
+        activeOutcome.completeStoryNodeId || outcomeRes.completeStoryNodeId;
+    }
+    if (activeOutcome.activateStoryNodeId || outcomeRes.activateStoryNodeId) {
+      result.activateStoryNodeId =
+        activeOutcome.activateStoryNodeId || outcomeRes.activateStoryNodeId;
+    }
+
+    const mergedStoryFlags = Array.from(
+      new Set([...(activeOutcome.setStoryFlags || []), ...(outcomeRes.storyFlagsAdded || [])])
+    );
+    if (mergedStoryFlags.length > 0) {
+      result.setStoryFlags = mergedStoryFlags;
+    }
+    if (Array.isArray(activeOutcome.worldChanges) && activeOutcome.worldChanges.length > 0) {
+      result.worldChanges = activeOutcome.worldChanges;
+    }
+    if (activeOutcome.questShift) {
+      result.questShift = activeOutcome.questShift;
+    }
+  }
+
   public executeAction(
     action: ActionDefinition,
     player: Agent,
@@ -129,6 +362,7 @@ class ActionService {
   ): ActionResult {
     const result: ActionResult = { success: true, logs: [] };
     const tempPlayer = JSON.parse(JSON.stringify(player)) as Agent;
+    const rng = extraCtx.rng || Math.random;
 
     // 1. Costs
     if (action.reqGold && tempPlayer.gold < action.reqGold) {
@@ -149,32 +383,36 @@ class ActionService {
       if (!hasItem) return { success: false, logs: ['Missing required item.'] };
     }
 
-    // 2. Resolve Check
+    // 2. Resolve Check (including dual success/failure outcomes + Nat 20 / Nat 1 rules)
     let activeOutcome: ActionOutcome | undefined;
     let isSuccess = true;
 
     if (action.isCheck) {
-      const dc = action.difficultyClass || 10;
-      let total = 0;
+      const dc = action.difficultyClass ?? 10;
+      let roll = 10;
+      let total = 10;
 
       if (dieResult) {
+        roll = dieResult.roll;
         total = dieResult.total;
       } else {
         const attr = action.checkAttribute || 'str';
         const mod = Math.floor(((tempPlayer.stats[attr] || 10) - 10) / 2);
-        const roll = Math.floor(Math.random() * 20) + 1;
+        roll = Math.floor(rng() * 20) + 1;
         total = roll + mod;
-        result.logs.push(`[${attr.toUpperCase()}] Rolled ${total} (DC ${dc})`);
+        result.logs.push(`[${attr.toUpperCase()}] Rolled ${roll} -> ${total} (DC ${dc})`);
       }
 
-      if (total >= dc) {
-        activeOutcome = action.success;
-      } else {
-        activeOutcome = action.failure;
-        isSuccess = false;
-      }
+      const resolved = resolveSkillCheckBranch(action, roll, total, rng);
+      activeOutcome = resolved.outcome;
+      isSuccess = resolved.passed;
+      result.outcomeBranch = resolved.branch;
+      result.outcomeTitle = resolved.outcomeTitle;
+      result.outcomeTier = resolved.outcomeTier;
     } else {
       activeOutcome = action.success;
+      result.outcomeBranch = 'success';
+      result.outcomeTitle = action.success?.title;
     }
 
     // 3. Process Outcome
@@ -186,45 +424,7 @@ class ActionService {
         location,
         extraCtx
       );
-      result.updatedPlayer = outcomeRes.player;
-      result.updatedTarget = outcomeRes.target;
-      result.updatedLocation = outcomeRes.location;
-      result.updatedOtherAgents = outcomeRes.updatedOtherAgents;
-      result.updatedOtherLocations = outcomeRes.updatedOtherLocations;
-      result.factionChanges = outcomeRes.factionChanges;
-      result.worldVariables = outcomeRes.worldVariables;
-      result.worldVariablesChanged = outcomeRes.worldVariablesChanged;
-      result.storyFlagsAdded = outcomeRes.storyFlagsAdded;
-      result.storyFlagsRemoved = outcomeRes.storyFlagsRemoved;
-      result.turnDelta = outcomeRes.turnDelta;
-      result.turnSet = outcomeRes.turnSet;
-      result.effectNotes = outcomeRes.effectNotes;
-      result.logs.push(...outcomeRes.logs);
-
-      if (activeOutcome.trigger) {
-        result.triggerUi = activeOutcome.trigger;
-      }
-      if (activeOutcome.completeStoryNodeId || outcomeRes.completeStoryNodeId) {
-        result.completeStoryNodeId =
-          activeOutcome.completeStoryNodeId || outcomeRes.completeStoryNodeId;
-      }
-      if (activeOutcome.activateStoryNodeId || outcomeRes.activateStoryNodeId) {
-        result.activateStoryNodeId =
-          activeOutcome.activateStoryNodeId || outcomeRes.activateStoryNodeId;
-      }
-
-      const mergedStoryFlags = Array.from(
-        new Set([...(activeOutcome.setStoryFlags || []), ...(outcomeRes.storyFlagsAdded || [])])
-      );
-      if (mergedStoryFlags.length > 0) {
-        result.setStoryFlags = mergedStoryFlags;
-      }
-      if (Array.isArray(activeOutcome.worldChanges) && activeOutcome.worldChanges.length > 0) {
-        result.worldChanges = activeOutcome.worldChanges;
-      }
-      if (activeOutcome.questShift) {
-        result.questShift = activeOutcome.questShift;
-      }
+      this.populateResultFromOutcome(result, activeOutcome, outcomeRes);
     }
 
     result.success = isSuccess;

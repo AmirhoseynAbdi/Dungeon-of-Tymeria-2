@@ -1,6 +1,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import {
+  ActionOutcome,
   Agent,
   Attribute,
   WorldNode,
@@ -24,8 +25,12 @@ import {
   CustomBackgroundAsset,
   AmbientSoundCueId,
   VariableValue,
+  NarrativeScene,
+  NarrativeTriggerType,
+  StoryPackManifest,
 } from '../types';
 import { normalizeAgentVariables } from '../services/variableEngine';
+import { hasConfiguredOutcome } from '../services/actionService';
 import { INITIAL_PLAYER } from '../static/agentData';
 import { INITIAL_WORLD_NODES } from '../static/worldData';
 import { ENVIRONMENT_THEMES } from '../static/backgroundData';
@@ -37,7 +42,9 @@ import {
 } from '../services/storageService';
 import { statService } from '../services/statService';
 import { audioService } from '../services/audioService';
+import { AmbientGameState } from '../services/AmbientAudioManager';
 import { modService } from '../services/modService';
+import { storyPackLibraryService } from '../services/storyPackLibraryService';
 import { populateAgentInventoryWithChance } from '../services/spawnService';
 import {
   resolveCurrentQuestStep,
@@ -58,6 +65,7 @@ import {
   createInitialRealmChronicle,
   normalizeFactionStandings,
 } from '../services/realmService';
+import { findTriggeredNarrative } from '../services/narrativeService';
 import {
   EncounterOutcomeReport,
   buildEncounterOutcomeReport,
@@ -90,6 +98,9 @@ interface GameState {
   factionStandings: Record<string, number>;
   worldVariables: Record<string, VariableValue>;
   realmChronicle: RealmChronicleEntry[];
+  narratives: NarrativeScene[];
+  seenNarrativeIds: string[];
+  activeNarrative: NarrativeScene | null;
   focusedMapLocationId: string | null;
   logs: GameLogEntry[];
   isLoading: boolean;
@@ -123,7 +134,11 @@ interface GameState {
   activeAmbientTheme: EnvironmentThemeId;
   activeAmbientCue: Exclude<AmbientSoundCueId, 'auto'>;
   activeAmbientLabel: string;
+  activeAmbientState: AmbientGameState;
+  activeAmbientLoopLabel: string;
   activeProfileId: SaveProfileId;
+  activeStoryPack: StoryPackManifest;
+  packVersion: number;
 }
 
 interface GameContextType {
@@ -135,6 +150,8 @@ interface GameContextType {
     selectProfileAndLoad: (profileId: SaveProfileId) => boolean;
     deleteProfileSave: (profileId: SaveProfileId) => void;
     reloadMods: () => void;
+    switchStoryPack: (packId: string) => Promise<void>;
+    syncActiveStoryPackState: () => void;
     setCurrentVfx: (vfx: any) => void;
     handleAgentClick: (agentId: string) => void;
     handlePassTurn: (skipEvent?: boolean) => void;
@@ -148,6 +165,7 @@ interface GameContextType {
     handleCastSpell: (spell: Spell) => void;
     setGameSettings: React.Dispatch<React.SetStateAction<GameSettings>>;
     handleEventAction: (option: EventOption, event: GameEvent) => void;
+    dismissActiveEvent: () => void;
     clearEncounterOutcome: () => void;
     handleAlchemyBrew: (ingredients: string[]) => void;
     setActiveTradePartnerId: (id: string | null) => void;
@@ -168,6 +186,8 @@ interface GameContextType {
     clearFocusedMapLocation: () => void;
     handleUpgradeStat: (attribute: Attribute) => void;
     completeIntro: () => void;
+    openNarrative: (sceneOrId: NarrativeScene | string) => void;
+    closeNarrative: () => void;
   };
 }
 
@@ -189,6 +209,7 @@ export const useGame = () => {
 };
 
 const buildHydratedInitialAgents = (): Record<string, Agent> => {
+  storyPackLibraryService.bootstrapSync();
   modService.syncRuntimeRegistries();
   const merged = modService.getAllAgentsAndMobs();
   const itemsCatalog = modService.getMergedItems();
@@ -222,6 +243,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [realmChronicle, setRealmChronicle] = useState<RealmChronicleEntry[]>(() =>
     createInitialRealmChronicle()
   );
+  const [narratives, setNarratives] = useState<NarrativeScene[]>(() => modService.getMergedNarratives());
+  const [seenNarrativeIds, setSeenNarrativeIds] = useState<string[]>([]);
+  const [activeNarrative, setActiveNarrative] = useState<NarrativeScene | null>(null);
   const [focusedMapLocationId, setFocusedMapLocationId] = useState<string | null>(null);
   const [logs, setLogs] = useState<GameLogEntry[]>(() => [
     { id: 'init_welcome', timestamp: Date.now(), message: 'Welcome to Dungeon Agent. Swipe or click cards to explore.', type: 'system' }
@@ -243,7 +267,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
   const [currentVfx, setCurrentVfx] = useState<any | null>(null);
   const [diceRollRequest, setDiceRollRequest] = useState<any | null>(null);
-  const [gameSettings, setGameSettings] = useState<GameSettings>({
+  const [gameSettings, setGameSettings] = useState<GameSettings>(() => ({
     controlMode: 'swipe',
     eventMode: 'manual',
     diceSpeed: 'normal',
@@ -253,11 +277,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     ambientVolume: 70,
     isSfxMuted: false,
     isAmbientMuted: false,
+    ambientEnvironmentsEnabled: true,
     ambientCadence: 'auto',
     combatDucking: true,
     isVibrationEnabled: true,
     fontSize: 'normal',
-  });
+    fontFamily: 'pixel',
+    ...(storageService.loadGlobalSettings() || {}),
+  }));
   const [uiState, setUiState] = useState(() => {
     const hasTradeParam = typeof window !== 'undefined' && Boolean(new URLSearchParams(window.location.search).get('trade'));
     return {
@@ -278,7 +305,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
   const [turnCount, setTurnCount] = useState(0);
   const [resourceNpcLastGatheredTurn, setResourceNpcLastGatheredTurn] = useState<Record<string, number>>({});
-  const [activeProfileId, setActiveProfileId] = useState<SaveProfileId>(() => storageService.getActiveProfileId());
+  const [activeProfileId, setActiveProfileId] = useState<SaveProfileId>(() => {
+    storyPackLibraryService.bootstrapSync();
+    return storageService.getActiveProfileId();
+  });
+  const [activeStoryPack, setActiveStoryPack] = useState<StoryPackManifest>(() =>
+    storyPackLibraryService.bootstrapSync().manifest
+  );
+  const [packVersion, setPackVersion] = useState(0);
 
   // Derived
   const playerAgent = agents[playerAgentId];
@@ -301,11 +335,16 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const factionStandingsRef = useRef(factionStandings);
   const worldVariablesRef = useRef(worldVariables);
   const realmChronicleRef = useRef(realmChronicle);
+  const narrativesRef = useRef(narratives);
+  const seenNarrativeIdsRef = useRef(seenNarrativeIds);
   const logsRef = useRef(logs);
   const hasSeenIntroRef = useRef<boolean>(true);
   useEffect(() => { agentsRef.current = agents; }, [agents]);
   useEffect(() => { worldNodesRef.current = worldNodes; }, [worldNodes]);
-  useEffect(() => { gameSettingsRef.current = gameSettings; }, [gameSettings]);
+  useEffect(() => {
+    gameSettingsRef.current = gameSettings;
+    storageService.saveGlobalSettings(gameSettings);
+  }, [gameSettings]);
   useEffect(() => { activeProfileIdRef.current = activeProfileId; }, [activeProfileId]);
   useEffect(() => { turnCountRef.current = turnCount; }, [turnCount]);
   useEffect(() => { resourceNpcLastGatheredTurnRef.current = resourceNpcLastGatheredTurn; }, [resourceNpcLastGatheredTurn]);
@@ -315,6 +354,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => { factionStandingsRef.current = factionStandings; }, [factionStandings]);
   useEffect(() => { worldVariablesRef.current = worldVariables; }, [worldVariables]);
   useEffect(() => { realmChronicleRef.current = realmChronicle; }, [realmChronicle]);
+  useEffect(() => { narrativesRef.current = narratives; }, [narratives]);
+  useEffect(() => { seenNarrativeIdsRef.current = seenNarrativeIds; }, [seenNarrativeIds]);
   useEffect(() => { logsRef.current = logs; }, [logs]);
 
   // Helpers
@@ -345,7 +386,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     nextStoryTreeState?: StoryTreeState,
     nextFactionStandings?: Record<string, number>,
     nextChronicle?: RealmChronicleEntry[],
-    nextWorldVariables?: Record<string, VariableValue>
+    nextWorldVariables?: Record<string, VariableValue>,
+    nextSeenNarratives?: string[]
   ) => {
     const resolvedPlayer = currentAgents[playerAgentId] || playerAgent;
     if (!resolvedPlayer) return;
@@ -375,6 +417,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (nextWorldVariables) {
       worldVariablesRef.current = nextWorldVariables;
     }
+    const resolvedSeenNarratives = nextSeenNarratives || seenNarrativeIdsRef.current;
+    if (nextSeenNarratives) {
+      seenNarrativeIdsRef.current = nextSeenNarratives;
+    }
     const saveData: SaveData = {
       version: SAVE_SCHEMA_VERSION,
       profileId: targetProfileId,
@@ -390,12 +436,74 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       storyTreeState: resolvedStoryTreeState,
       factionStandings: resolvedStandings,
       worldVariables: resolvedWorldVariables,
+      seenNarrativeIds: resolvedSeenNarratives,
       realmChronicle: resolvedChronicle,
       resourceNpcLastGatheredTurn: resolvedLastGathered,
       hasSeenIntro: hasSeenIntroRef.current,
     };
     storageService.saveGame(saveData, targetProfileId);
   }, [playerAgentId, combatState, playerAgent]);
+
+  const markNarrativeSeenAndOpen = useCallback((scene: NarrativeScene) => {
+    setActiveNarrative(scene);
+    const alreadySeen = seenNarrativeIdsRef.current.includes(scene.id);
+    if (!alreadySeen) {
+      const nextSeen = [...seenNarrativeIdsRef.current, scene.id];
+      seenNarrativeIdsRef.current = nextSeen;
+      setSeenNarrativeIds(nextSeen);
+      autoSave(
+        agentsRef.current,
+        worldNodesRef.current,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        nextSeen
+      );
+    }
+  }, [autoSave]);
+
+  const openNarrative = useCallback((sceneOrId: NarrativeScene | string) => {
+    const scene =
+      typeof sceneOrId === 'string'
+        ? narrativesRef.current.find((n) => n.id === sceneOrId) || null
+        : sceneOrId;
+    if (!scene) return;
+    markNarrativeSeenAndOpen(scene);
+  }, [markNarrativeSeenAndOpen]);
+
+  const closeNarrative = useCallback(() => {
+    setActiveNarrative(null);
+  }, []);
+
+  const triggerNarrativeIfMatching = useCallback(
+    (triggerType: NarrativeTriggerType, targetId?: string) => {
+      const match = findTriggeredNarrative(
+        narrativesRef.current,
+        triggerType,
+        targetId,
+        seenNarrativeIdsRef.current
+      );
+      if (match) {
+        markNarrativeSeenAndOpen(match);
+        addLog(
+          `${
+            match.kind === 'DIRECTOR'
+              ? 'Director sequence'
+              : match.kind === 'CINEMATIC'
+                ? 'Cinematic'
+                : 'Writing'
+          } unlocked: "${match.title}".`,
+          'system'
+        );
+      }
+      return match;
+    },
+    [markNarrativeSeenAndOpen, addLog]
+  );
 
   const handleWorldChronicleEntries = useCallback((entries: RealmChronicleEntry[]) => {
     if (!entries.length) return;
@@ -494,8 +602,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setRealmChronicle(nextChronicle);
     }
 
+    if (payload.completedNode) {
+      triggerNarrativeIfMatching('ON_STORY_NODE_COMPLETE', payload.completedNode.id);
+    }
+
     return factionRes.logs;
-  }, []);
+  }, [triggerNarrativeIfMatching]);
 
   // --- MODULAR HOOKS ---
 
@@ -511,11 +623,24 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setAgents, setCombatState, setCurrentVfx, addLog
   });
 
+  const executeCombatOutcomeRef = useRef<
+    | ((
+        kind: 'VICTORY' | 'DEFEAT' | 'FLEE',
+        outcome: ActionOutcome,
+        targetId: string,
+        locationId: string
+      ) => { revivedPlayer?: boolean; pendingCinematic?: NarrativeScene | null } | void)
+    | null
+  >(null);
+
   const combatLogic = useCombatLogic({
       agents, playerAgentId, combatState, gameSettings,
       setAgents, setCombatState, setUiState, setCurrentVfx, setDiceRollRequest, addLog,
       agentsRef, gameSettingsRef, setWorldNodes, currentLocationId: currentLocation?.id,
       onCombatVictory: handleCombatVictory,
+      onResolveCombatOutcome: (kind, outcome, targetId, locationId) =>
+        executeCombatOutcomeRef.current?.(kind, outcome, targetId, locationId),
+      onPlayNarrativeScene: markNarrativeSeenAndOpen,
       onSaveProgress: (nextAgents, nextNodes) => autoSave(nextAgents, nextNodes)
   });
 
@@ -535,7 +660,17 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       worldVariables,
       setWorldVariables,
       setTurnCount,
-      setAgents, setWorldNodes, setActiveEvent, setActiveTradePartnerId, setUiState,
+      narratives,
+      onPlayNarrativeScene: markNarrativeSeenAndOpen,
+      setAgents,
+      agentsRef,
+      worldNodesRef,
+      questStateRef,
+      storyTreeStateRef,
+      factionStandingsRef,
+      worldVariablesRef,
+      turnCountRef,
+      setWorldNodes, setActiveEvent, setActiveTradePartnerId, setUiState,
       setDiceRollRequest,
       setActiveEncounterOutcome,
       addLog,
@@ -564,7 +699,15 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         )
   });
 
-  const { activeAmbientTheme, activeAmbientCue, activeAmbientProfile } = useEnvironmentAmbientAudio({
+  executeCombatOutcomeRef.current = interactionLogic.executeCombatOutcome;
+
+  const {
+    activeAmbientTheme,
+    activeAmbientCue,
+    activeAmbientProfile,
+    activeAmbientState,
+    activeAmbientLoop,
+  } = useEnvironmentAmbientAudio({
     currentLocation,
     environmentThemes,
     isMuted: gameSettings.isMuted,
@@ -573,6 +716,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     ambientVolume: gameSettings.ambientVolume,
     isSfxMuted: gameSettings.isSfxMuted,
     isAmbientMuted: gameSettings.isAmbientMuted,
+    ambientEnvironmentsEnabled: gameSettings.ambientEnvironmentsEnabled ?? true,
     ambientCadence: gameSettings.ambientCadence,
     combatDucking: gameSettings.combatDucking,
     isCombatOpen: uiState.isCombatOpen,
@@ -580,52 +724,95 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // --- QUEST ACTIONS ---
 
+  const resolveQuestNpcTargetId = useCallback(
+    (explicitId?: string, nameHint?: string): string => {
+      if (explicitId && agentsRef.current[explicitId]) return explicitId;
+      const trimmed = (nameHint || '').trim().toLowerCase();
+      if (trimmed) {
+        const matched = (Object.values(agentsRef.current) as Agent[]).find(
+          (a) => a.id !== playerAgentId && a.name.trim().toLowerCase() === trimmed
+        );
+        if (matched) return matched.id;
+      }
+      return playerAgentId;
+    },
+    [playerAgentId]
+  );
+
   const acceptQuest = useCallback((questId: string) => {
     const quest = quests.find(q => q.id === questId);
     if (!quest) return;
     const firstStep = quest.steps[0];
 
-    setQuestState(prev => {
-      const existing = prev.activeQuests[questId];
-      const nextState: PlayerQuestState = {
-        ...prev,
-        activeQuests: {
-          ...prev.activeQuests,
-          [questId]: existing || {
-            questId,
-            currentStepIndex: 0,
-            currentStepId: firstStep?.id,
-            activePathId: firstStep?.pathId,
-            activePathLabel: firstStep?.pathLabel,
-            visitedStepIds: firstStep?.id ? [firstStep.id] : [],
-            completedObjectives: [],
-            questFlags: [],
-            branchHistory: [],
-            startedAt: Date.now(),
-            lastOutcomeLog: `Quest started: "${quest.title}"`,
-            isCompleted: false,
-          },
+    const prevQuestState = questStateRef.current;
+    const existing = prevQuestState.activeQuests[questId];
+    const nextState: PlayerQuestState = {
+      ...prevQuestState,
+      activeQuests: {
+        ...prevQuestState.activeQuests,
+        [questId]: existing || {
+          questId,
+          currentStepIndex: 0,
+          currentStepId: firstStep?.id,
+          activePathId: firstStep?.pathId,
+          activePathLabel: firstStep?.pathLabel,
+          visitedStepIds: firstStep?.id ? [firstStep.id] : [],
+          completedObjectives: [],
+          questFlags: [],
+          branchHistory: [],
+          startedAt: Date.now(),
+          lastOutcomeLog: `Quest started: "${quest.title}"`,
+          isCompleted: false,
         },
-        activeTheaterQuestId: questId,
-        refusedQuestIdsThisTurn: (prev.refusedQuestIdsThisTurn || []).filter(id => id !== questId),
-      };
-      autoSave(agentsRef.current, worldNodes, nextState);
-      return nextState;
-    });
+      },
+      activeTheaterQuestId: questId,
+      refusedQuestIdsThisTurn: (prevQuestState.refusedQuestIdsThisTurn || []).filter(id => id !== questId),
+    };
+    questStateRef.current = nextState;
+    setQuestState(nextState);
+    autoSave(agentsRef.current, worldNodesRef.current, nextState);
 
     addLog(`Quest Accepted: "${quest.title}" — ${firstStep?.objective || ''}`, 'system');
-  }, [quests, addLog, autoSave, worldNodes]);
+    if (quest.starterCard.acceptEffects && quest.starterCard.acceptEffects.length > 0) {
+      const targetId = resolveQuestNpcTargetId(
+        quest.starterCard.targetAgentId,
+        quest.starterCard.npcName
+      );
+      interactionLogic.executeUniversalOutcome(
+        { effects: quest.starterCard.acceptEffects },
+        targetId,
+        quest.starterCard.locationId || currentLocation.id,
+        true
+      );
+    }
+    triggerNarrativeIfMatching('ON_QUEST_ACCEPT', quest.id);
+  }, [quests, addLog, autoSave, currentLocation.id, resolveQuestNpcTargetId, interactionLogic, triggerNarrativeIfMatching]);
 
   const refuseQuest = useCallback((questId: string) => {
     const quest = quests.find(q => q.id === questId);
-    setQuestState(prev => ({
-      ...prev,
-      refusedQuestIdsThisTurn: Array.from(new Set([...(prev.refusedQuestIdsThisTurn || []), questId])),
-    }));
+    const prevQuestState = questStateRef.current;
+    const nextState: PlayerQuestState = {
+      ...prevQuestState,
+      refusedQuestIdsThisTurn: Array.from(new Set([...(prevQuestState.refusedQuestIdsThisTurn || []), questId])),
+    };
+    questStateRef.current = nextState;
+    setQuestState(nextState);
     if (quest) {
       addLog(`You declined "${quest.title}" for now.`, 'info');
+      if (quest.starterCard.refuseEffects && quest.starterCard.refuseEffects.length > 0) {
+        const targetId = resolveQuestNpcTargetId(
+          quest.starterCard.targetAgentId,
+          quest.starterCard.npcName
+        );
+        interactionLogic.executeUniversalOutcome(
+          { effects: quest.starterCard.refuseEffects },
+          targetId,
+          quest.starterCard.locationId || currentLocation.id,
+          false
+        );
+      }
     }
-  }, [quests, addLog]);
+  }, [quests, addLog, currentLocation.id, resolveQuestNpcTargetId, interactionLogic]);
 
   const openQuestTheater = useCallback((questId: string) => {
     setQuestState(prev => ({
@@ -717,12 +904,20 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       agentsRef.current = nextMap;
       setAgents(nextMap);
 
+      const shouldTriggerCombat =
+        Boolean(option.combatEnemyId) &&
+        (option.combatTriggerOn === 'FAILURE'
+          ? !checkPassed
+          : option.combatTriggerOn === 'SUCCESS'
+            ? checkPassed
+            : true);
+
       if (levelsGained > 0) {
         addLog(
           `Level Up! Reached Level ${leveledPlayer.level} (+${pointsGained} Stat Points).`,
           'loot'
         );
-        if (!option.combatEnemyId) {
+        if (!shouldTriggerCombat) {
           setUiState((prevUi) => ({ ...prevUi, isLevelUpOpen: true }));
         }
       }
@@ -777,110 +972,135 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setFactionStandings(nextStandingsAfterQuest);
       setRealmChronicle(nextChronicleAfterQuest);
       impactRes.logs.forEach((l) => addLog(l, 'system'));
+      triggerNarrativeIfMatching('ON_QUEST_COMPLETE', quest.id);
     }
 
-    setQuestState(prev => {
-      const prevProgress = prev.activeQuests[quest.id];
-      const nextActiveQuests = { ...prev.activeQuests };
-      const completedObjectives = [...(prevProgress?.completedObjectives || [])];
-      if (currentStep?.objective && !completedObjectives.includes(currentStep.objective)) {
-        completedObjectives.push(currentStep.objective);
-      }
+    const prevQuestSnapshot = questStateRef.current;
+    const prevProgress = prevQuestSnapshot.activeQuests[quest.id];
+    const nextActiveQuests = { ...prevQuestSnapshot.activeQuests };
+    const completedObjectives = [...(prevProgress?.completedObjectives || [])];
+    if (currentStep?.objective && !completedObjectives.includes(currentStep.objective)) {
+      completedObjectives.push(currentStep.objective);
+    }
 
-      const visitedStepIds = [...(prevProgress?.visitedStepIds || [])];
-      if (currentStep?.id && !visitedStepIds.includes(currentStep.id)) {
-        visitedStepIds.push(currentStep.id);
-      }
-      if (nextStep?.id && !visitedStepIds.includes(nextStep.id)) {
-        visitedStepIds.push(nextStep.id);
-      }
+    const visitedStepIds = [...(prevProgress?.visitedStepIds || [])];
+    if (currentStep?.id && !visitedStepIds.includes(currentStep.id)) {
+      visitedStepIds.push(currentStep.id);
+    }
+    if (nextStep?.id && !visitedStepIds.includes(nextStep.id)) {
+      visitedStepIds.push(nextStep.id);
+    }
 
-      const nextFlags = Array.from(
-        new Set([
-          ...(prevProgress?.questFlags || []),
-          ...(checkPassed && option.setsQuestFlags ? option.setsQuestFlags : []),
-        ])
-      );
+    const nextFlags = Array.from(
+      new Set([
+        ...(prevProgress?.questFlags || []),
+        ...(checkPassed && option.setsQuestFlags ? option.setsQuestFlags : []),
+      ])
+    );
 
-      const resolvedPathId =
-        (checkPassed ? option.pathId : undefined) ||
-        nextStep?.pathId ||
-        prevProgress?.activePathId;
-      const resolvedPathLabel =
-        (checkPassed ? option.pathLabel : undefined) ||
-        nextStep?.pathLabel ||
-        prevProgress?.activePathLabel;
+    const resolvedPathId =
+      (checkPassed ? option.pathId : undefined) ||
+      nextStep?.pathId ||
+      prevProgress?.activePathId;
+    const resolvedPathLabel =
+      (checkPassed ? option.pathLabel : undefined) ||
+      nextStep?.pathLabel ||
+      prevProgress?.activePathLabel;
 
-      const branchHistory = [...(prevProgress?.branchHistory || [])];
-      const didBranchShift =
-        Boolean(checkPassed && (option.branchTag || option.pathLabel)) &&
-        (option.pathLabel !== prevProgress?.activePathLabel || Boolean(option.branchTag));
-      if (didBranchShift) {
-        branchHistory.push({
-          turn: turnCountRef.current,
-          source: currentStep?.title || quest.title,
-          summary: logText,
-          pathLabel: resolvedPathLabel || option.branchTag,
-        });
-      }
+    const branchHistory = [...(prevProgress?.branchHistory || [])];
+    const didBranchShift =
+      Boolean(checkPassed && (option.branchTag || option.pathLabel)) &&
+      (option.pathLabel !== prevProgress?.activePathLabel || Boolean(option.branchTag));
+    if (didBranchShift) {
+      branchHistory.push({
+        turn: turnCountRef.current,
+        source: currentStep?.title || quest.title,
+        summary: logText,
+        pathLabel: resolvedPathLabel || option.branchTag,
+      });
+    }
 
-      if (isNowComplete) {
-        nextActiveQuests[quest.id] = {
-          ...(prevProgress || { questId: quest.id, startedAt: Date.now() }),
-          currentStepIndex: currentStepIdx,
-          currentStepId: currentStep?.id,
-          activePathId: resolvedPathId,
-          activePathLabel: resolvedPathLabel,
-          visitedStepIds,
-          completedObjectives,
-          questFlags: nextFlags,
-          branchHistory,
-          endingTitle: (checkPassed ? option.endingTitle : undefined) || prevProgress?.endingTitle,
-          endingSummary:
-            (checkPassed ? option.endingSummary : undefined) || logText,
-          lastOutcomeLog: fullLog,
-          isCompleted: true,
-        };
-      } else {
-        nextActiveQuests[quest.id] = {
-          ...(prevProgress || { questId: quest.id, startedAt: Date.now() }),
-          currentStepIndex: resolution.nextStepIndex,
-          currentStepId: resolution.nextStepId || undefined,
-          activePathId: resolvedPathId,
-          activePathLabel: resolvedPathLabel,
-          visitedStepIds,
-          completedObjectives,
-          questFlags: nextFlags,
-          branchHistory,
-          lastOutcomeLog: fullLog,
-          isCompleted: false,
-        };
-      }
-
-      const nextCompletedIds = isNowComplete
-        ? Array.from(new Set([...prev.completedQuestIds, quest.id]))
-        : prev.completedQuestIds;
-
-      const nextState: PlayerQuestState = {
-        ...prev,
-        activeQuests: nextActiveQuests,
-        completedQuestIds: nextCompletedIds,
+    if (isNowComplete) {
+      nextActiveQuests[quest.id] = {
+        ...(prevProgress || { questId: quest.id, startedAt: Date.now() }),
+        currentStepIndex: currentStepIdx,
+        currentStepId: currentStep?.id,
+        activePathId: resolvedPathId,
+        activePathLabel: resolvedPathLabel,
+        visitedStepIds,
+        completedObjectives,
+        questFlags: nextFlags,
+        branchHistory,
+        endingTitle: (checkPassed ? option.endingTitle : undefined) || prevProgress?.endingTitle,
+        endingSummary:
+          (checkPassed ? option.endingSummary : undefined) || logText,
+        lastOutcomeLog: fullLog,
+        isCompleted: true,
       };
-      autoSave(
-        agentsRef.current,
-        nextWorldNodesSnapshot,
-        nextState,
-        undefined,
-        undefined,
-        nextStoryStateAfterQuest,
-        nextStandingsAfterQuest,
-        nextChronicleAfterQuest
-      );
-      return nextState;
-    });
+    } else {
+      nextActiveQuests[quest.id] = {
+        ...(prevProgress || { questId: quest.id, startedAt: Date.now() }),
+        currentStepIndex: resolution.nextStepIndex,
+        currentStepId: resolution.nextStepId || undefined,
+        activePathId: resolvedPathId,
+        activePathLabel: resolvedPathLabel,
+        visitedStepIds,
+        completedObjectives,
+        questFlags: nextFlags,
+        branchHistory,
+        lastOutcomeLog: fullLog,
+        isCompleted: false,
+      };
+    }
 
-    // Trigger inline combat if specified on option
-    if (option.combatEnemyId) {
+    const nextCompletedIds = isNowComplete
+      ? Array.from(new Set([...prevQuestSnapshot.completedQuestIds, quest.id]))
+      : prevQuestSnapshot.completedQuestIds;
+
+    const nextQuestState: PlayerQuestState = {
+      ...prevQuestSnapshot,
+      activeQuests: nextActiveQuests,
+      completedQuestIds: nextCompletedIds,
+    };
+    questStateRef.current = nextQuestState;
+    setQuestState(nextQuestState);
+    autoSave(
+      agentsRef.current,
+      nextWorldNodesSnapshot,
+      nextQuestState,
+      undefined,
+      undefined,
+      nextStoryStateAfterQuest,
+      nextStandingsAfterQuest,
+      nextChronicleAfterQuest
+    );
+
+    // Execute universal world/NPC/location/audio/cinematic/quest effects for this quest choice branch (success or failure)
+    const stepTargetId = resolveQuestNpcTargetId(
+      currentStep?.targetAgentId,
+      currentStep?.interactionType === 'NPC' ? currentStep?.targetName : undefined
+    );
+    const stepLocId = currentStep?.locationId || currentLocation.id;
+    const branchEffects = checkPassed ? option.effects : option.failureEffects;
+    if (branchEffects && branchEffects.length > 0) {
+      interactionLogic.executeUniversalOutcome(
+        { effects: branchEffects },
+        stepTargetId,
+        stepLocId,
+        checkPassed
+      );
+    }
+
+    // Trigger inline combat if specified on option (respecting combatTriggerOn)
+    const shouldTriggerCombat =
+      Boolean(option.combatEnemyId) &&
+      (option.combatTriggerOn === 'FAILURE'
+        ? !checkPassed
+        : option.combatTriggerOn === 'SUCCESS'
+          ? checkPassed
+          : true);
+
+    if (shouldTriggerCombat && option.combatEnemyId) {
       const enemyTemplateId = option.combatEnemyId;
       const allKnown = modService.getAllAgentsAndMobs();
       const baseEnemy =
@@ -905,10 +1125,37 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         };
         agentsRef.current = nextAgents;
         setAgents(nextAgents);
-        combatLogic.startCombat([combatInstanceId], []);
+
+        const hasCombatOutcomes =
+          hasConfiguredOutcome(option.combatVictoryOutcome) ||
+          hasConfiguredOutcome(option.combatDefeatOutcome) ||
+          hasConfiguredOutcome(option.combatFleeOutcome);
+        const combatOutcomeTargetId =
+          stepTargetId !== playerAgentId
+            ? stepTargetId
+            : agentsRef.current[enemyTemplateId]
+              ? enemyTemplateId
+              : combatInstanceId;
+
+        combatLogic.startCombat(
+          [combatInstanceId],
+          [],
+          undefined,
+          hasCombatOutcomes
+            ? {
+                targetId: combatOutcomeTargetId,
+                locationId: stepLocId,
+                outcomes: {
+                  victoryOutcome: option.combatVictoryOutcome,
+                  defeatOutcome: option.combatDefeatOutcome,
+                  fleeOutcome: option.combatFleeOutcome,
+                },
+              }
+            : undefined
+        );
       }
     }
-  }, [playerAgentId, addLog, autoSave, worldNodes, currentLocation, combatLogic]);
+  }, [playerAgentId, addLog, autoSave, currentLocation, combatLogic, interactionLogic, resolveQuestNpcTargetId, triggerNarrativeIfMatching]);
 
   const handleQuestStepOption = useCallback((questId: string, option: QuestStepOption) => {
     const quest = quests.find(q => q.id === questId);
@@ -924,6 +1171,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const sign = mod >= 0 ? `+${mod}` : `${mod}`;
 
       setDiceRollRequest({
+        id: `quest_${questId}_${option.id}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         title: `${option.label} · ${attrKey.toUpperCase()} Check`,
         subtitle: quest.title,
         attribute: attrKey.toUpperCase(),
@@ -1085,6 +1333,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const mergedQuests = modService.getMergedQuests();
       const mergedStoryNodes = modService.getMergedStoryNodes();
       const mergedFactions = modService.getMergedFactions();
+      const mergedNarratives = modService.getMergedNarratives();
       let initialStandings = createInitialFactionStandings(mergedFactions);
 
       if (characterDraft) {
@@ -1112,6 +1361,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       factionStandingsRef.current = initialStandings;
       worldVariablesRef.current = {};
       realmChronicleRef.current = initialChronicle;
+      narrativesRef.current = mergedNarratives;
+      seenNarrativeIdsRef.current = [];
       setAgents(hydratedAgents);
       setWorldNodes(mergedNodes);
       setQuests(mergedQuests);
@@ -1120,6 +1371,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setFactionStandings(initialStandings);
       setWorldVariables({});
       setRealmChronicle(initialChronicle);
+      setNarratives(mergedNarratives);
+      setSeenNarrativeIds([]);
+      setActiveNarrative(null);
       setQuestState({ ...DEFAULT_QUEST_STATE });
       const freshStory = createInitialStoryTreeState();
       storyTreeStateRef.current = freshStory;
@@ -1146,10 +1400,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const mergedQuests = modService.getMergedQuests();
       const mergedStoryNodes = modService.getMergedStoryNodes();
       const mergedFactions = modService.getMergedFactions();
+      const mergedNarratives = modService.getMergedNarratives();
       const syncedStandings = normalizeFactionStandings(factionStandingsRef.current, mergedFactions);
 
       factionsRef.current = mergedFactions;
       factionStandingsRef.current = syncedStandings;
+      narrativesRef.current = mergedNarratives;
       setAgents(hydratedAgents);
       setWorldNodes(mergedNodes);
       setCustomBackgrounds(modService.getCustomBackgrounds());
@@ -1157,6 +1413,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setStoryNodes(mergedStoryNodes);
       setFactions(mergedFactions);
       setFactionStandings(syncedStandings);
+      setNarratives(mergedNarratives);
   }, []);
 
   const applyLoadedSave = useCallback((saved: SaveData, targetProfileId: SaveProfileId) => {
@@ -1206,6 +1463,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       Array.isArray(saved.realmChronicle) && saved.realmChronicle.length > 0
         ? saved.realmChronicle
         : createInitialRealmChronicle();
+    const mergedNarratives = modService.getMergedNarratives();
+    const nextSeenNarratives = Array.isArray(saved.seenNarrativeIds) ? [...saved.seenNarrativeIds] : [];
     const nextTurnCount = saved.turnCount || 0;
     const nextLastGathered = { ...(saved.resourceNpcLastGatheredTurn || {}) };
     agentsRef.current = normalizedAgents;
@@ -1216,6 +1475,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     factionStandingsRef.current = nextStandings;
     worldVariablesRef.current = nextWorldVars;
     realmChronicleRef.current = nextChronicle;
+    narrativesRef.current = mergedNarratives;
+    seenNarrativeIdsRef.current = nextSeenNarratives;
     logsRef.current = saved.logs;
     turnCountRef.current = nextTurnCount;
     resourceNpcLastGatheredTurnRef.current = nextLastGathered;
@@ -1227,6 +1488,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLogs(saved.logs);
     setPlayerAgentId(saved.playerAgentId);
     setCombatState(saved.combatState);
+    const persistedGlobal = storageService.loadGlobalSettings();
     setGameSettings((prev) => ({
       ...prev,
       diceSpeed: 'normal',
@@ -1235,14 +1497,18 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ambientVolume: 70,
       isSfxMuted: false,
       isAmbientMuted: false,
+      ambientEnvironmentsEnabled: true,
       ambientCadence: 'auto',
       combatDucking: true,
+      fontFamily: 'pixel',
       ...(saved.gameSettings || {}),
+      ...(persistedGlobal || {}),
     }));
     setTurnCount(nextTurnCount);
     setResourceNpcLastGatheredTurn(nextLastGathered);
     setActiveEvent(null);
     setActiveEncounterOutcome(null);
+    setActiveNarrative(null);
     setActiveTradePartnerId(null);
     setQuests(modService.getMergedQuests());
     setStoryNodes(mergedStoryNodes);
@@ -1250,9 +1516,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setFactionStandings(nextStandings);
     setWorldVariables(nextWorldVars);
     setRealmChronicle(nextChronicle);
-    const isAutostart =
-      typeof window !== 'undefined' &&
-      new URLSearchParams(window.location.search).get('autostart') === '1';
+    setNarratives(mergedNarratives);
+    setSeenNarrativeIds(nextSeenNarratives);
     const hasSeenIntro = saved.hasSeenIntro !== false;
     hasSeenIntroRef.current = hasSeenIntro;
     setQuestState(nextQuestState);
@@ -1276,6 +1541,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
+    const activeEntry = storyPackLibraryService.bootstrapSync();
+    setActiveStoryPack(activeEntry.manifest);
     modService.syncRuntimeRegistries();
     const initialProfileId = storageService.getActiveProfileId();
     setActiveProfileId(initialProfileId);
@@ -1295,7 +1562,78 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     }
     setIsLoading(false);
+    return storyPackLibraryService.subscribe(() => {
+      setActiveStoryPack(storyPackLibraryService.getActivePack().manifest);
+      setPackVersion((v) => v + 1);
+    });
   }, [initGame, applyLoadedSave]);
+
+  const hydrateCurrentPackState = useCallback(() => {
+    modService.syncRuntimeRegistries();
+    const nextEntry = storyPackLibraryService.getActivePack();
+    setActiveStoryPack(nextEntry.manifest);
+    const nextProfileId = storageService.getActiveProfileId();
+    setActiveProfileId(nextProfileId);
+    activeProfileIdRef.current = nextProfileId;
+
+    const saved = storageService.loadGame(nextProfileId);
+    if (saved && saved.agents && Object.keys(saved.agents).length > 0) {
+      applyLoadedSave(saved, nextProfileId);
+    } else {
+      initGame();
+      const emptyCombat: CombatState = {
+        isActive: false,
+        opponentIds: [],
+        allyIds: [],
+        thinkingAgentId: undefined,
+        turnCount: 0,
+        combatLog: [],
+        vfxQueue: [],
+        vfxTimestamp: 0,
+        floatingTexts: {},
+        screenShake: false,
+        turnQueue: [],
+        currentTurnIndex: 0,
+      };
+      turnCountRef.current = 0;
+      resourceNpcLastGatheredTurnRef.current = {};
+      questStateRef.current = { ...DEFAULT_QUEST_STATE };
+      setCombatState(emptyCombat);
+      setTurnCount(0);
+      setResourceNpcLastGatheredTurn({});
+      setActiveEvent(null);
+      setActiveEncounterOutcome(null);
+      setActiveTradePartnerId(null);
+      setActiveNarrative(null);
+      setQuestState({ ...DEFAULT_QUEST_STATE });
+      setUiState({
+        isMapOpen: false,
+        isInventoryOpen: false,
+        isHeroOpen: false,
+        isSettingsOpen: false,
+        isSpellBookOpen: false,
+        isTradeOpen: false,
+        isCombatOpen: false,
+        isAlchemyOpen: false,
+        isQuestJournalOpen: false,
+        isChronicleOpen: false,
+        isLevelUpOpen: false,
+        isTutorialsOpen: false,
+        isIntroOpen: false,
+      });
+    }
+    setPackVersion((v) => v + 1);
+  }, [applyLoadedSave, initGame]);
+
+  const switchStoryPack = useCallback(async (packId: string) => {
+    await storyPackLibraryService.selectPack(packId);
+    hydrateCurrentPackState();
+  }, [hydrateCurrentPackState]);
+
+  const syncActiveStoryPackState = useCallback(() => {
+    reloadMods();
+    hydrateCurrentPackState();
+  }, [reloadMods, hydrateCurrentPackState]);
 
   const handleReset = useCallback((profileId?: SaveProfileId) => {
     const targetId = profileId || activeProfileIdRef.current;
@@ -1388,10 +1726,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       storyTreeState: createInitialStoryTreeState(),
       factionStandings: initialStandings,
       realmChronicle: initialChronicle,
+      seenNarrativeIds: [],
       resourceNpcLastGatheredTurn: {},
       hasSeenIntro: true,
     }, profileId);
-  }, [initGame]);
+    triggerNarrativeIfMatching('ON_NEW_GAME');
+  }, [initGame, triggerNarrativeIfMatching]);
 
   const handleLoadGame = useCallback((profileId?: SaveProfileId) => {
     const targetId = profileId || activeProfileIdRef.current;
@@ -1435,7 +1775,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const handleTravelWithClear = useCallback((toNodeId: string) => {
     setActiveEncounterOutcome(null);
     turnLogic.handleTravel(toNodeId);
-  }, [turnLogic]);
+    triggerNarrativeIfMatching('ON_LOCATION_ENTER', toNodeId);
+  }, [turnLogic, triggerNarrativeIfMatching]);
 
   const contextValue: GameContextType = {
     state: {
@@ -1451,6 +1792,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       factionStandings,
       worldVariables,
       realmChronicle,
+      narratives,
+      seenNarrativeIds,
+      activeNarrative,
       focusedMapLocationId,
       logs,
       isLoading,
@@ -1470,7 +1814,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       activeAmbientTheme,
       activeAmbientCue,
       activeAmbientLabel: activeAmbientProfile.label,
+      activeAmbientState,
+      activeAmbientLoopLabel: activeAmbientLoop.label,
       activeProfileId,
+      activeStoryPack,
+      packVersion,
     },
     actions: {
       handleReset,
@@ -1479,6 +1827,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       selectProfileAndLoad,
       deleteProfileSave,
       reloadMods,
+      switchStoryPack,
+      syncActiveStoryPackState,
       setCurrentVfx,
       setUiState,
       setGameSettings,
@@ -1500,6 +1850,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       clearCombatVfx: combatLogic.clearCombatVfx,
       handleAgentClick: interactionLogic.handleAgentClick,
       handleEventAction: interactionLogic.handleEventAction,
+      dismissActiveEvent: () => setActiveEvent(null),
       clearEncounterOutcome,
       updateAgentsAfterTrade: interactionLogic.updateAgentsAfterTrade,
       handleRevive,
@@ -1513,6 +1864,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       clearFocusedMapLocation,
       handleUpgradeStat,
       completeIntro,
+      openNarrative,
+      closeNarrative,
     }
   };
 

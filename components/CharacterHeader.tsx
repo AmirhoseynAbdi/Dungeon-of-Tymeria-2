@@ -104,60 +104,60 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
           onClick={onOpenHero}
           title="Open Character Hub (Stats, Inventory & Grimoire)"
           aria-label="Open Character Hub"
-          className="text-left cursor-pointer group flex items-center gap-2.5 p-2 sm:p-2.5 rounded-xl bg-[#1b1612]/92 hover:bg-[#241d17]/95 border border-[#e8ce9e]/16 hover:border-[#dfb563]/55 shadow-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#dfb563]"
+          className="text-left cursor-pointer group flex items-center gap-2.5 p-2 sm:p-2.5 pixel-panel bg-[#1b1612]/95 hover:bg-[#241d17] hover:border-[#dfb563] transition-colors"
         >
-          <div className="relative w-10 h-10 sm:w-12 sm:h-12 rounded-lg border border-[#e8ce9e]/18 bg-[#120f0c] overflow-hidden shrink-0">
+          <div className="relative w-11 h-11 sm:w-12 sm:h-12 border-2 border-[#dfb563]/60 bg-[#120f0c] overflow-hidden shrink-0">
             <img
               src={assetService.getAvatarUrl(agent.icon)}
               alt={agent.name}
               referrerPolicy="no-referrer"
-              className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-200"
+              className="w-full h-full object-cover object-top"
             />
           </div>
 
-          <div className="flex flex-col min-w-[96px] sm:w-36 gap-1">
+          <div className="flex flex-col min-w-[100px] sm:w-40 gap-1">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="font-serif font-semibold text-xs sm:text-sm text-[#f4ead5] truncate max-w-[90px] sm:max-w-none">
+              <span className="font-serif font-bold text-[11px] sm:text-xs text-[#f4ead5] truncate max-w-[90px] sm:max-w-none">
                 {agent.name}
               </span>
-              <span className="font-mono text-[10px] text-[#dfb563] shrink-0 tabular-nums">
+              <span className="font-mono text-[10px] font-bold text-[#dfb563] shrink-0 tabular-nums">
                 Lv.{agent.level}
               </span>
             </div>
 
             <div className="space-y-1">
               <div className="flex items-center gap-1.5">
-                <div className="flex-1 h-1.5 rounded-full bg-[#120f0c] overflow-hidden">
+                <div className="flex-1 h-2.5 pixel-bar-track overflow-hidden">
                   <div
-                    className="h-full bg-[#cf564e] transition-all duration-200"
+                    className="h-full bg-[#cf564e] pixel-bar-fill transition-all duration-200"
                     style={{ width: `${hpPct}%` }}
                   />
                 </div>
-                <span className="hidden sm:inline font-mono text-[9px] text-[#f4ead5] w-10 text-right tabular-nums">
+                <span className="hidden sm:inline font-mono text-[10px] text-[#f4ead5] w-11 text-right tabular-nums">
                   {stats.hp}/{stats.maxHp}
                 </span>
               </div>
 
               <div className="flex items-center gap-1.5">
-                <div className="flex-1 h-1 rounded-full bg-[#120f0c] overflow-hidden">
+                <div className="flex-1 h-2 pixel-bar-track overflow-hidden">
                   <div
-                    className="h-full bg-[#6c9be8] transition-all duration-200"
+                    className="h-full bg-[#6c9be8] pixel-bar-fill transition-all duration-200"
                     style={{ width: `${mpPct}%` }}
                   />
                 </div>
-                <span className="hidden sm:inline font-mono text-[9px] text-[#b6a68d] w-10 text-right tabular-nums">
+                <span className="hidden sm:inline font-mono text-[10px] text-[#b6a68d] w-11 text-right tabular-nums">
                   {stats.mana}mp
                 </span>
               </div>
 
               <div className="flex items-center gap-1.5">
-                <div className="flex-1 h-1 rounded-full bg-[#120f0c] overflow-hidden">
+                <div className="flex-1 h-2 pixel-bar-track overflow-hidden">
                   <div
-                    className="h-full bg-[#dfb563] transition-all duration-200"
+                    className="h-full bg-[#dfb563] pixel-bar-fill transition-all duration-200"
                     style={{ width: `${staPct}%` }}
                   />
                 </div>
-                <span className="hidden sm:inline font-mono text-[9px] text-[#b6a68d] w-10 text-right tabular-nums">
+                <span className="hidden sm:inline font-mono text-[10px] text-[#b6a68d] w-11 text-right tabular-nums">
                   {stats.stamina}st
                 </span>
               </div>

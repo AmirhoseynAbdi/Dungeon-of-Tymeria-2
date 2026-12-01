@@ -1,4 +1,4 @@
-import { AmbientCadence, AmbientSoundCueId, EnvironmentThemeId } from '../types';
+import { AmbientCadence, AmbientSoundCueId, CustomAudioAsset, EnvironmentThemeId } from '../types';
 import {
   AMBIENT_CUE_LIBRARY,
   AmbientCuePresetId,
@@ -6,6 +6,33 @@ import {
   getDefaultCueForTheme,
   resolveSpellSoundKey,
 } from './ambientAudioConfig';
+import {
+  AUDIO_ASSET_MANIFEST,
+  AudioAssetCategory,
+  AudioAssetLoadStatus,
+  AudioAssetPreloader,
+  AudioManifestEntry,
+  AudioManifestOverallStatus,
+  AudioPreloadOptions,
+  AudioPreloadReport,
+  PreloadedAudioAsset,
+  audioAssetPreloader,
+} from './audioManifest';
+
+export {
+  AUDIO_ASSET_MANIFEST,
+  AudioAssetPreloader,
+  audioAssetPreloader,
+};
+export type {
+  AudioAssetCategory,
+  AudioAssetLoadStatus,
+  AudioManifestEntry,
+  AudioManifestOverallStatus,
+  AudioPreloadOptions,
+  AudioPreloadReport,
+  PreloadedAudioAsset,
+};
 
 export type UiSoundKey =
   | 'click'
@@ -44,7 +71,242 @@ class AudioService {
   private isCombatDucked: boolean = false;
   private targetAmbient: AmbientPlaybackTarget | null = null;
   private ambientTimerId: number | null = null;
+  private isAmbientSuppressed: boolean = false;
   private unlockListenersBound: boolean = false;
+  private customAudioAssets: CustomAudioAsset[] = [];
+  private activePreviewAudio: HTMLAudioElement | null = null;
+  private decodedManifestBuffers: Map<string, AudioBuffer> = new Map();
+  private decodingManifestIds: Set<string> = new Set();
+  private unlockCallbacks: Set<(ctx: AudioContext) => void> = new Set();
+
+  public getSharedAudioContext(): AudioContext | null {
+    return this.getContext();
+  }
+
+  public onContextUnlocked(callback: (ctx: AudioContext) => void): () => void {
+    this.unlockCallbacks.add(callback);
+    this.bindUnlockListeners();
+    if (this.audioContext && this.audioContext.state === 'running') {
+      try {
+        callback(this.audioContext);
+      } catch {
+        // Ignore subscriber error
+      }
+    }
+    return () => {
+      this.unlockCallbacks.delete(callback);
+    };
+  }
+
+  private notifyContextUnlocked(ctx: AudioContext): void {
+    this.warmDecodedSfxBuffers();
+    this.unlockCallbacks.forEach((cb) => {
+      try {
+        cb(ctx);
+      } catch {
+        // Ignore subscriber error
+      }
+    });
+  }
+
+  public async unlockAudio(): Promise<boolean> {
+    const ctx = this.getContext();
+    if (!ctx) return false;
+    if (ctx.state === 'suspended') {
+      try {
+        await ctx.resume();
+      } catch {
+        return false;
+      }
+    }
+    if (ctx.state === 'running') {
+      this.notifyContextUnlocked(ctx);
+      if (this.targetAmbient && this.targetAmbient.cueId !== 'silent' && this.ambientTimerId === null) {
+        this.scheduleNextAmbientCue(true);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  public getAudioDiagnostics(): {
+    hasContext: boolean;
+    contextState: string;
+    isMuted: boolean;
+    isSfxMuted: boolean;
+    isAmbientMuted: boolean;
+    isAmbientSuppressed: boolean;
+    masterVolume: number;
+    sfxVolume: number;
+    ambientVolume: number;
+    decodedSfxCount: number;
+  } {
+    return {
+      hasContext: Boolean(this.audioContext),
+      contextState: this.audioContext?.state || 'uninitialized',
+      isMuted: this.isMuted,
+      isSfxMuted: this.isSfxMuted,
+      isAmbientMuted: this.isAmbientMuted,
+      isAmbientSuppressed: this.isAmbientSuppressed,
+      masterVolume: this.masterVolume,
+      sfxVolume: this.sfxVolume,
+      ambientVolume: this.ambientVolume,
+      decodedSfxCount: this.decodedManifestBuffers.size,
+    };
+  }
+
+  public async preloadManifest(options?: AudioPreloadOptions): Promise<AudioPreloadReport> {
+    const report = await audioAssetPreloader.preloadAll(options);
+    this.warmDecodedSfxBuffers();
+    return report;
+  }
+
+  public preloadAsset(id: string): Promise<PreloadedAudioAsset | null> {
+    return audioAssetPreloader.preloadAsset(id);
+  }
+
+  public registerManifestEntry(entry: AudioManifestEntry): void {
+    audioAssetPreloader.registerEntry(entry);
+  }
+
+  public getPreloadedAudioUrl(id: string): string | null {
+    return audioAssetPreloader.getResolvedUrl(id);
+  }
+
+  public getManifestReport(): AudioPreloadReport {
+    return audioAssetPreloader.getReport();
+  }
+
+  public subscribeManifest(listener: (report: AudioPreloadReport) => void): () => void {
+    return audioAssetPreloader.subscribe(listener);
+  }
+
+  private warmDecodedSfxBuffers(): void {
+    const ctx = this.audioContext;
+    if (!ctx) return;
+    audioAssetPreloader.getManifestEntries().forEach((entry) => {
+      if (entry.category === 'sfx') {
+        this.ensureDecodedManifestBuffer(ctx, entry.id);
+      }
+    });
+  }
+
+  private ensureDecodedManifestBuffer(ctx: AudioContext, id: string): AudioBuffer | null {
+    const cached = this.decodedManifestBuffers.get(id);
+    if (cached) return cached;
+    if (this.decodingManifestIds.has(id)) return null;
+
+    const raw = audioAssetPreloader.getRawArrayBuffer(id);
+    if (!raw || typeof ctx.decodeAudioData !== 'function') return null;
+
+    this.decodingManifestIds.add(id);
+    try {
+      const cloned = raw.slice(0);
+      ctx
+        .decodeAudioData(cloned)
+        .then((decoded) => {
+          this.decodedManifestBuffers.set(id, decoded);
+        })
+        .catch(() => {
+          // Keep synth fallback active if browser cannot decode buffer
+        })
+        .finally(() => {
+          this.decodingManifestIds.delete(id);
+        });
+    } catch {
+      this.decodingManifestIds.delete(id);
+    }
+    return null;
+  }
+
+  private playDecodedManifestBuffer(ctx: AudioContext, buffer: AudioBuffer, volume: number): boolean {
+    try {
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(Math.max(0.01, Math.min(1, volume)), ctx.currentTime);
+      source.connect(gain);
+      gain.connect(this.getOutputNode(ctx));
+      source.start(ctx.currentTime);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  public setCustomAudioAssets(list: CustomAudioAsset[] = []): void {
+    this.customAudioAssets = Array.isArray(list) ? [...list] : [];
+    this.customAudioAssets.forEach((asset) => {
+      if (asset.slotKey && asset.dataUrl) {
+        audioAssetPreloader.registerEntry({
+          id: `custom_${asset.slotKey.toLowerCase().trim()}`,
+          url: asset.dataUrl,
+          category: 'sfx',
+          preload: 'lazy',
+        });
+      }
+    });
+  }
+
+  public getCustomAudioAssets(): CustomAudioAsset[] {
+    return this.customAudioAssets;
+  }
+
+  private findCustomAudioForSlot(slotKey: string): CustomAudioAsset | null {
+    if (!slotKey || this.customAudioAssets.length === 0) return null;
+    const normalized = slotKey.toLowerCase().trim();
+    return (
+      this.customAudioAssets.find(
+        (a) => a.slotKey && a.slotKey.toLowerCase().trim() === normalized && a.dataUrl
+      ) || null
+    );
+  }
+
+  private playCustomAudioClip(dataUrl: string, volume: number): boolean {
+    if (typeof window === 'undefined' || typeof Audio === 'undefined') return false;
+    try {
+      const clip = new Audio(dataUrl);
+      clip.volume = Math.max(0, Math.min(1, volume * this.masterVolume));
+      const playPromise = clip.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {});
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  public previewAudioDataUrl(dataUrl: string, volume = 0.85): void {
+    this.stopPreviewAudio();
+    if (typeof window === 'undefined' || typeof Audio === 'undefined' || !dataUrl) return;
+    try {
+      const clip = new Audio(dataUrl);
+      clip.volume = Math.max(0.05, Math.min(1, volume));
+      this.activePreviewAudio = clip;
+      clip.onended = () => {
+        if (this.activePreviewAudio === clip) this.activePreviewAudio = null;
+      };
+      const playPromise = clip.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {});
+      }
+    } catch {
+      // Ignore audio autoplay rejections in headless/restricted environments
+    }
+  }
+
+  public stopPreviewAudio(): void {
+    if (this.activePreviewAudio) {
+      try {
+        this.activePreviewAudio.pause();
+        this.activePreviewAudio.currentTime = 0;
+      } catch {
+        // Ignore
+      }
+      this.activePreviewAudio = null;
+    }
+  }
 
   private getContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -79,7 +341,7 @@ class AudioService {
   }
 
   private getAmbientBusTargetLevel(): number {
-    if (this.isMuted || this.isAmbientMuted || this.ambientVolume <= 0) return 0;
+    if (this.isMuted || this.isAmbientMuted || this.isAmbientSuppressed || this.ambientVolume <= 0) return 0;
     const base = (this.targetAmbient?.volume ?? 0.65) * (this.ambientVolume / 0.7);
     const clampedBase = Math.max(0, Math.min(1.2, base));
     return this.isCombatDucked && this.combatDuckingEnabled ? clampedBase * 0.45 : clampedBase;
@@ -100,22 +362,42 @@ class AudioService {
     const handleUserGesture = () => {
       const ctx = this.getContext();
       if (!ctx) return;
-      if (ctx.state === 'suspended' && !this.isMuted) {
+      if (ctx.state === 'suspended') {
         ctx
           .resume()
           .then(() => {
-            if (this.targetAmbient && this.ambientTimerId === null) {
+            this.notifyContextUnlocked(ctx);
+            if (
+              this.targetAmbient &&
+              this.targetAmbient.cueId !== 'silent' &&
+              this.ambientTimerId === null &&
+              !this.isMuted &&
+              !this.isAmbientMuted &&
+              !this.isAmbientSuppressed
+            ) {
               this.scheduleNextAmbientCue(true);
             }
           })
           .catch(() => {});
-      } else if (this.targetAmbient && this.ambientTimerId === null && !this.isMuted) {
-        this.scheduleNextAmbientCue(true);
+      } else if (ctx.state === 'running') {
+        this.notifyContextUnlocked(ctx);
+        if (
+          this.targetAmbient &&
+          this.targetAmbient.cueId !== 'silent' &&
+          this.ambientTimerId === null &&
+          !this.isMuted &&
+          !this.isAmbientMuted &&
+          !this.isAmbientSuppressed
+        ) {
+          this.scheduleNextAmbientCue(true);
+        }
       }
     };
 
-    window.addEventListener('pointerdown', handleUserGesture, { passive: true });
-    window.addEventListener('keydown', handleUserGesture, { passive: true });
+    const events = ['pointerdown', 'mousedown', 'click', 'keydown', 'touchstart', 'touchend'] as const;
+    events.forEach((evt) => {
+      window.addEventListener(evt, handleUserGesture, { capture: true, passive: true });
+    });
   }
 
   private getNoiseBuffer(ctx: AudioContext, color: NoiseColor): AudioBuffer {
@@ -726,6 +1008,10 @@ class AudioService {
 
   private triggerNaturalAmbientCue(ctx: AudioContext, cueId: AmbientCuePresetId, volumeScale = 1): void {
     if (cueId === 'silent') return;
+    const customAmbient = this.findCustomAudioForSlot(cueId);
+    if (customAmbient && this.playCustomAudioClip(customAmbient.dataUrl, this.ambientVolume * volumeScale)) {
+      return;
+    }
     const dest = this.getAmbientBusNode(ctx);
     const now = ctx.currentTime;
     const scale = Math.max(0.1, Math.min(1.3, volumeScale));
@@ -966,6 +1252,7 @@ class AudioService {
       this.targetAmbient.cueId === 'silent' ||
       this.isMuted ||
       this.isAmbientMuted ||
+      this.isAmbientSuppressed ||
       this.ambientVolume <= 0
     ) {
       return;
@@ -991,6 +1278,7 @@ class AudioService {
         ctx.state === 'running' &&
         !this.isMuted &&
         !this.isAmbientMuted &&
+        !this.isAmbientSuppressed &&
         this.ambientVolume > 0
       ) {
         this.triggerNaturalAmbientCue(ctx, scheduledTarget.cueId);
@@ -1038,22 +1326,26 @@ class AudioService {
     if (typeof settings.isMuted === 'boolean') {
       this.setMuted(settings.isMuted);
     } else if (this.audioContext && this.masterGain) {
-      this.masterGain.gain.setTargetAtTime(
-        this.getMasterGainTargetLevel(),
-        this.audioContext.currentTime,
-        0.04
-      );
+      const now = this.audioContext.currentTime;
+      try {
+        this.masterGain.gain.cancelScheduledValues(now);
+        this.masterGain.gain.setTargetAtTime(this.getMasterGainTargetLevel(), now, 0.025);
+      } catch {
+        this.masterGain.gain.value = this.getMasterGainTargetLevel();
+      }
     }
 
     if (this.audioContext && this.ambientBusGain) {
-      this.ambientBusGain.gain.setTargetAtTime(
-        this.getAmbientBusTargetLevel(),
-        this.audioContext.currentTime,
-        0.08
-      );
+      const now = this.audioContext.currentTime;
+      try {
+        this.ambientBusGain.gain.cancelScheduledValues(now);
+        this.ambientBusGain.gain.setTargetAtTime(this.getAmbientBusTargetLevel(), now, 0.05);
+      } catch {
+        this.ambientBusGain.gain.value = this.getAmbientBusTargetLevel();
+      }
     }
 
-    if (this.isAmbientMuted || this.ambientVolume <= 0) {
+    if (this.isAmbientMuted || this.isAmbientSuppressed || this.ambientVolume <= 0) {
       this.clearAmbientTimer();
     } else if (
       !this.isMuted &&
@@ -1075,24 +1367,46 @@ class AudioService {
     const ctx = this.audioContext;
     if (ctx && this.masterGain) {
       const now = ctx.currentTime;
-      this.masterGain.gain.setValueAtTime(this.getMasterGainTargetLevel(), now);
+      try {
+        this.masterGain.gain.cancelScheduledValues(now);
+        this.masterGain.gain.setValueAtTime(this.getMasterGainTargetLevel(), now);
+      } catch {
+        this.masterGain.gain.value = this.getMasterGainTargetLevel();
+      }
+    }
+    if (ctx && this.ambientBusGain) {
+      const now = ctx.currentTime;
+      try {
+        this.ambientBusGain.gain.cancelScheduledValues(now);
+        this.ambientBusGain.gain.setValueAtTime(this.getAmbientBusTargetLevel(), now);
+      } catch {
+        this.ambientBusGain.gain.value = this.getAmbientBusTargetLevel();
+      }
     }
     if (muted) {
       this.clearAmbientTimer();
-      if (ctx && ctx.state === 'running') {
-        ctx.suspend().catch(() => {});
-      }
     } else {
       if (ctx && ctx.state === 'suspended') {
         ctx
           .resume()
           .then(() => {
-            if (this.targetAmbient && this.targetAmbient.cueId !== 'silent') {
+            this.notifyContextUnlocked(ctx);
+            if (
+              this.targetAmbient &&
+              this.targetAmbient.cueId !== 'silent' &&
+              !this.isAmbientMuted &&
+              !this.isAmbientSuppressed
+            ) {
               this.scheduleNextAmbientCue(true);
             }
           })
           .catch(() => {});
-      } else if (this.targetAmbient && this.targetAmbient.cueId !== 'silent') {
+      } else if (
+        this.targetAmbient &&
+        this.targetAmbient.cueId !== 'silent' &&
+        !this.isAmbientMuted &&
+        !this.isAmbientSuppressed
+      ) {
         this.scheduleNextAmbientCue(true);
       }
     }
@@ -1117,7 +1431,7 @@ class AudioService {
 
     this.bindUnlockListeners();
     const ctx = this.audioContext;
-    if (!ctx || ctx.state !== 'running' || this.isMuted) return;
+    if (!ctx || ctx.state !== 'running' || this.isMuted || this.isAmbientSuppressed) return;
 
     const changedCueOrCadence =
       !prev ||
@@ -1199,6 +1513,34 @@ class AudioService {
     };
   }
 
+  public setAmbientSuppressed(suppressed: boolean): void {
+    const next = Boolean(suppressed);
+    this.isAmbientSuppressed = next;
+    if (this.ambientBusGain && this.audioContext) {
+      try {
+        this.ambientBusGain.gain.setTargetAtTime(
+          this.getAmbientBusTargetLevel(),
+          this.audioContext.currentTime,
+          0.12
+        );
+      } catch {
+        // Ignore Web Audio ramp error if context closed
+      }
+    }
+    if (next) {
+      this.clearAmbientTimer();
+    } else if (
+      this.targetAmbient &&
+      this.targetAmbient.cueId !== 'silent' &&
+      this.audioContext &&
+      this.audioContext.state === 'running' &&
+      !this.isMuted &&
+      !this.isAmbientMuted
+    ) {
+      this.scheduleNextAmbientCue(true);
+    }
+  }
+
   public stopAllAmbient(): void {
     this.targetAmbient = null;
     this.clearAmbientTimer();
@@ -1209,23 +1551,43 @@ class AudioService {
     const ctx = this.getContext();
     if (!ctx) return;
 
+    const customSfx = this.findCustomAudioForSlot(type);
+    if (customSfx) {
+      this.playCustomAudioClip(customSfx.dataUrl, this.sfxVolume);
+      return;
+    }
+
     const sfxScale = this.sfxVolume / 0.8;
+    const manifestId = `sfx_${type}`;
     const trigger = () => {
       let vol = 0.55;
       if (type === 'error') vol = 0.45;
       if (type === 'clash') vol = 0.72;
       if (type === 'hurt') vol = 0.75;
       if (type === 'miss') vol = 0.5;
-      this.synthesizeSoundEffect(type, Math.min(1, vol * sfxScale));
+      const finalVol = Math.min(1, vol * sfxScale);
+
+      const decoded = this.ensureDecodedManifestBuffer(ctx, manifestId);
+      if (decoded && this.playDecodedManifestBuffer(ctx, decoded, finalVol)) {
+        return;
+      }
+      this.synthesizeSoundEffect(type, finalVol);
     };
 
     if (ctx.state === 'suspended') {
       ctx
         .resume()
         .then(() => {
+          this.notifyContextUnlocked(ctx);
           if (!this.isMuted && !this.isSfxMuted && this.sfxVolume > 0) {
             trigger();
-            if (this.targetAmbient && this.targetAmbient.cueId !== 'silent' && this.ambientTimerId === null) {
+            if (
+              this.targetAmbient &&
+              this.targetAmbient.cueId !== 'silent' &&
+              this.ambientTimerId === null &&
+              !this.isAmbientMuted &&
+              !this.isAmbientSuppressed
+            ) {
               this.scheduleNextAmbientCue(true);
             }
           }
@@ -1242,6 +1604,11 @@ class AudioService {
     if (!ctx) return;
 
     const soundKey = resolveSpellSoundKey(type);
+    const customSpell = this.findCustomAudioForSlot(soundKey);
+    if (customSpell) {
+      this.playCustomAudioClip(customSpell.dataUrl, this.sfxVolume);
+      return;
+    }
     const sfxScale = this.sfxVolume / 0.8;
     const trigger = () => this.synthesizeSoundEffect(soundKey, Math.min(1, 0.65 * sfxScale));
 
@@ -1249,9 +1616,16 @@ class AudioService {
       ctx
         .resume()
         .then(() => {
+          this.notifyContextUnlocked(ctx);
           if (!this.isMuted && !this.isSfxMuted && this.sfxVolume > 0) {
             trigger();
-            if (this.targetAmbient && this.targetAmbient.cueId !== 'silent' && this.ambientTimerId === null) {
+            if (
+              this.targetAmbient &&
+              this.targetAmbient.cueId !== 'silent' &&
+              this.ambientTimerId === null &&
+              !this.isAmbientMuted &&
+              !this.isAmbientSuppressed
+            ) {
               this.scheduleNextAmbientCue(true);
             }
           }
