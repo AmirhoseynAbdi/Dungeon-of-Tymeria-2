@@ -30,7 +30,7 @@ import {
   Type as TypeIcon
 } from 'lucide-react';
 import { modService } from '../../services/modService';
-import { assetService, PRESET_LORE_DRAWINGS } from '../../services/assetService';
+import { assetService } from '../../services/assetService';
 import { LORE_FONT_META, LoreModal } from '../LoreModal';
 import {
   RARITY_SPAWN_WEIGHTS,
@@ -1225,7 +1225,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({ onBack, initialSelectedI
                       <select
                         data-testid="item-editor-lore-preset-select"
                         value={
-                          PRESET_LORE_DRAWINGS.some((p) => p.id === item.loreImage)
+                          assetService.getPresetLoreDrawings().some((p) => p.id === item.loreImage)
                             ? item.loreImage
                             : ''
                         }
@@ -1238,7 +1238,7 @@ export const ItemEditor: React.FC<ItemEditorProps> = ({ onBack, initialSelectedI
                         className="bg-stone-950 border border-stone-700 rounded-lg px-2.5 py-2 text-xs text-stone-300"
                       >
                         <option value="">Or pick preset illustration...</option>
-                        {PRESET_LORE_DRAWINGS.map((preset) => (
+                        {assetService.getPresetLoreDrawings().map((preset) => (
                           <option key={preset.id} value={preset.id}>
                             {preset.label}
                           </option>

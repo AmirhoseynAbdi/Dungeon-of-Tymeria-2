@@ -100,6 +100,70 @@ const STAT_CONFIG: Record<string, { icon: React.ReactNode; label: string; color:
 const COST_KEYS = ['mana', 'hp', 'stamina', 'gold', 'xp'];
 const EFFECT_KEYS = ['hp', 'mana', 'stamina', 'ac', 'str', 'dex', 'con', 'int', 'wis', 'cha'];
 
+interface SpellStatGridProps {
+  type: 'costs' | 'effects';
+  keys: string[];
+  data: Partial<CharacterStats>;
+  onAdjust: (target: 'costs' | 'effects', key: keyof CharacterStats, delta: number) => void;
+}
+
+const StatGrid: React.FC<SpellStatGridProps> = ({ type, keys, data, onAdjust }) => (
+  <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+    {keys.map(key => {
+      const conf = STAT_CONFIG[key] || {
+        icon: <Activity size={14} />,
+        label: key,
+        color: 'text-gray-400'
+      };
+      // @ts-ignore
+      const val = data[key] || 0;
+      const isActive = val !== 0;
+
+      return (
+        <div
+          key={key}
+          className={`relative flex items-center justify-between p-2 rounded-lg border transition-all ${
+            isActive
+              ? `bg-slate-900 border-opacity-100 ${conf.color}`
+              : 'bg-slate-950 border-slate-800 border-dashed opacity-60 hover:opacity-100'
+          }`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            {conf.icon}
+            <span className="text-[10px] font-bold uppercase tracking-wide">{conf.label}</span>
+          </div>
+
+          <div className="flex items-center gap-1">
+            {isActive && (
+              <button
+                type="button"
+                onClick={() => onAdjust(type, key as keyof CharacterStats, -1)}
+                className="p-1 hover:bg-white/10 rounded"
+              >
+                <Minus size={10} />
+              </button>
+            )}
+            <span
+              className={`text-sm font-mono font-bold w-6 text-center ${
+                val < 0 ? 'text-red-400' : 'text-white'
+              }`}
+            >
+              {isActive ? val : '-'}
+            </span>
+            <button
+              type="button"
+              onClick={() => onAdjust(type, key as keyof CharacterStats, 1)}
+              className="p-1 hover:bg-white/10 rounded"
+            >
+              <Plus size={10} />
+            </button>
+          </div>
+        </div>
+      );
+    })}
+  </div>
+);
+
 const createBlankSpell = (): Spell => ({
   id: `spell_${Date.now()}`,
   name: 'New Arcane Spell',
@@ -271,71 +335,6 @@ export const SpellEditor: React.FC<SpellEditorProps> = ({ onBack, initialSelecte
         s.id.toLowerCase().includes(searchTerm.toLowerCase())
     );
   }, [spellsMap, searchTerm]);
-
-  const StatGrid = ({
-    type,
-    keys,
-    data
-  }: {
-    type: 'costs' | 'effects';
-    keys: string[];
-    data: Partial<CharacterStats>;
-  }) => (
-    <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-      {keys.map(key => {
-        const conf = STAT_CONFIG[key] || {
-          icon: <Activity size={14} />,
-          label: key,
-          color: 'text-gray-400'
-        };
-        // @ts-ignore
-        const val = data[key] || 0;
-        const isActive = val !== 0;
-
-        return (
-          <div
-            key={key}
-            className={`relative flex items-center justify-between p-2 rounded-lg border transition-all ${
-              isActive
-                ? `bg-slate-900 border-opacity-100 ${conf.color}`
-                : 'bg-slate-950 border-slate-800 border-dashed opacity-60 hover:opacity-100'
-            }`}
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              {conf.icon}
-              <span className="text-[10px] font-bold uppercase tracking-wide">{conf.label}</span>
-            </div>
-
-            <div className="flex items-center gap-1">
-              {isActive && (
-                <button
-                  type="button"
-                  onClick={() => updateMapValue(type, key as keyof CharacterStats, -1)}
-                  className="p-1 hover:bg-white/10 rounded"
-                >
-                  <Minus size={10} />
-                </button>
-              )}
-              <span
-                className={`text-sm font-mono font-bold w-6 text-center ${
-                  val < 0 ? 'text-red-400' : 'text-white'
-                }`}
-              >
-                {isActive ? val : '-'}
-              </span>
-              <button
-                type="button"
-                onClick={() => updateMapValue(type, key as keyof CharacterStats, 1)}
-                className="p-1 hover:bg-white/10 rounded"
-              >
-                <Plus size={10} />
-              </button>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
 
   return (
     <div className="flex flex-col h-full bg-slate-950 text-slate-200 overflow-hidden relative">
@@ -554,7 +553,7 @@ export const SpellEditor: React.FC<SpellEditorProps> = ({ onBack, initialSelecte
                 Casting Costs
               </h4>
             </div>
-            <StatGrid type="costs" keys={COST_KEYS} data={spell.costs} />
+            <StatGrid type="costs" keys={COST_KEYS} data={spell.costs} onAdjust={updateMapValue} />
           </div>
 
           {/* SECTION 3: OUTCOME */}
@@ -601,7 +600,7 @@ export const SpellEditor: React.FC<SpellEditorProps> = ({ onBack, initialSelecte
               </div>
             </div>
 
-            <StatGrid type="effects" keys={EFFECT_KEYS} data={spell.effects || {}} />
+            <StatGrid type="effects" keys={EFFECT_KEYS} data={spell.effects || {}} onAdjust={updateMapValue} />
 
             <div className="mt-4 pt-4 border-t border-slate-800">
               <label className="block text-[10px] font-bold text-slate-500 uppercase mb-2">

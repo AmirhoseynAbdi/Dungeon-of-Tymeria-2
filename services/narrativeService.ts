@@ -5,6 +5,7 @@ import {
   NarrativeTriggerType,
 } from '../types';
 import { assetService, BiomeType } from './assetService';
+import { normalizeCutsceneBeatFields } from './cutsceneService';
 import { normalizeDirectorStep } from './directorService';
 import { normalizeNarrativeMedia } from './narrativeMediaService';
 
@@ -16,7 +17,9 @@ export function normalizeNarrativeScene(scene: Partial<NarrativeScene>, fallback
       ? 'WRITING'
       : scene.kind === 'DIRECTOR'
         ? 'DIRECTOR'
-        : 'CINEMATIC';
+        : scene.kind === 'CINEMATIC'
+          ? 'CINEMATIC'
+          : 'CUTSCENE';
 
   const safeBeats: NarrativeBeat[] =
     Array.isArray(scene.beats) && scene.beats.length > 0
@@ -29,12 +32,14 @@ export function normalizeNarrativeScene(scene: Partial<NarrativeScene>, fallback
           media: normalizeNarrativeMedia(b?.media),
           body: (b?.body || '').trim() || 'An unwritten passage awaits your chronicle.',
           caption: b?.caption || undefined,
+          ...normalizeCutsceneBeatFields(b || {}),
         }))
       : [
           {
             id: `${scene.id || fallbackId}_beat_1`,
             heading: scene.title || 'Opening Beat',
             body: scene.summary || 'An unwritten passage awaits your chronicle.',
+            ...normalizeCutsceneBeatFields({}),
           },
         ];
 
@@ -47,7 +52,7 @@ export function normalizeNarrativeScene(scene: Partial<NarrativeScene>, fallback
 
   return {
     id: (scene.id || fallbackId).trim(),
-    title: (scene.title || 'Untitled Chronicle').trim(),
+    title: (scene.title || 'Untitled Cutscene').trim(),
     subtitle: scene.subtitle?.trim() || undefined,
     kind,
     author: scene.author?.trim() || undefined,

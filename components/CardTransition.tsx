@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { motion, useMotionValue, useTransform, animate, AnimationPlaybackControls } from 'framer-motion';
-import { Agent, EventOption, GameEvent, WorldNode } from '../types';
+import { Agent, EventOption, GameEvent, ScreenBackdropId, WorldNode } from '../types';
 import { assetService, BiomeType } from '../services/assetService';
 import { isResourceNpc, normalizeResourceConfig, canGatherFromResourceNpc } from '../services/resourceService';
 import { evaluateCardSwipe, SwipeDirection, TAP_MAX_DISTANCE_PX } from '../services/cardSwipeRules';
@@ -14,7 +14,14 @@ import { ITEM_DEFINITIONS } from '../static/itemData';
 import { ABILITIES } from '../static/abilityData';
 import { hapticService } from '../services/hapticService';
 import { audioService } from '../services/audioService';
-import { buildVisibleCardActionItems } from '../services/hubNavigationService';
+import {
+  buildVisibleCardActionItems,
+  resolveDirectionalCardSlots,
+} from '../services/hubNavigationService';
+import {
+  computeTypewriterReveal,
+  resolveScreenBackdrop,
+} from '../services/cardVisualService';
 import {
   Heart,
   Shield,
@@ -24,12 +31,13 @@ import {
   ChevronUp,
   ChevronDown,
   Dices,
-  MessageSquare,
   RotateCw,
   Swords,
   Sparkles,
+  X,
+  MapPin,
 } from 'lucide-react';
-import { PopupBiomeStage } from './PopupBiomeStage';
+import { CharacterCutoutImg } from './CharacterCutoutImg';
 
 interface CardTransitionProps {
   event: GameEvent;
@@ -43,6 +51,8 @@ interface CardTransitionProps {
   onAction: (option: EventOption) => void;
   deckPositionLabel?: string;
   remainingCards?: number;
+  screenBackdrop?: ScreenBackdropId;
+  customScreenBackdropUrl?: string;
 }
 
 const MotionDiv = motion.div as any;
@@ -68,8 +78,8 @@ function getDialogueLines(event: GameEvent, agent: Agent, biome: BiomeType): str
     if (customLines.length > 0) return customLines;
   }
 
-  const dblMatch = event.description.match(/"([^"]{8,95})"/);
-  const sglMatch = event.description.match(/'([^']{8,95})'/);
+  const dblMatch = event.description.match(/"([^"]{8,360})"/);
+  const sglMatch = event.description.match(/'([^']{8,360})'/);
   const extractedQuote = dblMatch ? dblMatch[1] : sglMatch ? sglMatch[1] : null;
 
   if (agent.type === 'MONSTER' || agent.role === 'BOSS') {
@@ -140,6 +150,8 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
   onAction,
   deckPositionLabel,
   remainingCards = 0,
+  screenBackdrop,
+  customScreenBackdropUrl,
 }) => {
   const x = useMotionValue(0);
   const y = useMotionValue(0);
@@ -156,11 +168,16 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
   const [isExiting, setIsExiting] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [isFlipped, setIsFlipped] = useState(false);
+  const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [activeDragDir, setActiveDragDir] = useState<SwipeDirection | null>(null);
   const [isCommitReady, setIsCommitReady] = useState(false);
   const [revealOpacity, setRevealOpacity] = useState(0);
   const [selectedLabel, setSelectedLabel] = useState<string | null>(null);
   const [dialogueIndex, setDialogueIndex] = useState(0);
+  const [typedText, setTypedText] = useState('');
+  const [isTypingComplete, setIsTypingComplete] = useState(false);
+  const [infoTypedText, setInfoTypedText] = useState('');
+  const [isInfoTypingComplete, setIsInfoTypingComplete] = useState(false);
 
   const pointerDownRef = useRef<{ x: number; y: number } | null>(null);
   const didDragRef = useRef(false);
@@ -179,10 +196,14 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
     animRevealRef.current = null;
   }, []);
 
-  const optLeft = event.options[0];
-  const optRight = event.options[1] || event.options[0];
-  const optUp = event.options[2];
-  const optDown = event.options[3];
+  const directionalSlots = useMemo(
+    () => resolveDirectionalCardSlots(event.options),
+    [event.options]
+  );
+  const optLeft = directionalSlots.LEFT;
+  const optRight = directionalSlots.RIGHT;
+  const optUp = directionalSlots.UP;
+  const optDown = directionalSlots.DOWN;
 
   const availableDirs = useMemo(
     () => ({
@@ -208,11 +229,80 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
   const biome = assetService.resolveBiome(
     `${location.backgroundImage || ''} ${location.name || ''} ${location.type || ''}`
   );
+  const cardLocationStage = useMemo(
+    () =>
+      assetService.resolveStageBackground(
+        location.backgroundImage,
+        location.name,
+        undefined,
+        location.environmentTheme
+      ),
+    [location.backgroundImage, location.name, location.environmentTheme]
+  );
+  const resolvedScreenBackdrop = useMemo(
+    () => resolveScreenBackdrop(screenBackdrop, customScreenBackdropUrl),
+    [screenBackdrop, customScreenBackdropUrl]
+  );
+
   const dialogueLines = useMemo(
     () => getDialogueLines(event, agent, biome),
     [event, agent, biome]
   );
   const dialogueLine = dialogueLines[dialogueIndex % dialogueLines.length] || dialogueLines[0] || '';
+
+  // Letter-by-letter cinematic typewriter animation for NPC spoken dialogue
+  useEffect(() => {
+    if (!dialogueLine) {
+      setTypedText('');
+      setIsTypingComplete(true);
+      return;
+    }
+
+    let rafId = 0;
+    const startTs = performance.now();
+    setTypedText('');
+    setIsTypingComplete(false);
+
+    const tick = (now: number) => {
+      const reveal = computeTypewriterReveal(dialogueLine, now - startTs, 36);
+      setTypedText(reveal.visibleText);
+      if (reveal.isComplete) {
+        setIsTypingComplete(true);
+      } else {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [dialogueLine, event.id, agent.id]);
+
+  // Fast typewriter write-in for the expandable "!" encounter explanation alert
+  useEffect(() => {
+    if (!isInfoOpen) {
+      setInfoTypedText('');
+      setIsInfoTypingComplete(false);
+      return;
+    }
+    const text = (event.description || '').trim() || `You encounter ${agent.name} in ${location.name}.`;
+    let rafId = 0;
+    const startTs = performance.now();
+    setInfoTypedText('');
+    setIsInfoTypingComplete(false);
+
+    const tick = (now: number) => {
+      const reveal = computeTypewriterReveal(text, now - startTs, 78);
+      setInfoTypedText(reveal.visibleText);
+      if (reveal.isComplete) {
+        setIsInfoTypingComplete(true);
+      } else {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [isInfoOpen, event.description, agent.name, location.name]);
 
   useEffect(() => {
     if (exitTimeoutRef.current !== null) {
@@ -226,6 +316,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
     setIsExiting(false);
     setIsDragging(false);
     setIsFlipped(false);
+    setIsInfoOpen(false);
     setActiveDragDir(null);
     setIsCommitReady(false);
     setRevealOpacity(0);
@@ -261,16 +352,29 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
     }
   }, [isOverlayBlocked, isExiting, x, y, revealOpacityMV, stopAllAnimations]);
 
-  const handleNextDialogue = useCallback(
+  const handleDialogueTap = useCallback(
     (e?: React.MouseEvent) => {
       if (e) e.stopPropagation();
+      if (!isTypingComplete) {
+        setTypedText(dialogueLine);
+        setIsTypingComplete(true);
+        audioService.playUiSound('click');
+        return;
+      }
       if (dialogueLines.length <= 1) return;
       audioService.playUiSound('click');
       hapticService.impactLight();
       setDialogueIndex((prev) => (prev + 1) % dialogueLines.length);
     },
-    [dialogueLines.length]
+    [isTypingComplete, dialogueLine, dialogueLines.length]
   );
+
+  const handleToggleInfoAlert = useCallback((e: React.MouseEvent) => {
+    e.stopPropagation();
+    audioService.playUiSound('click');
+    hapticService.impactLight();
+    setIsInfoOpen((prev) => !prev);
+  }, []);
 
   const cleanArrowLabel = (opt?: EventOption) => {
     if (!opt) return '';
@@ -506,7 +610,10 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
   const isResourceStation = isResourceNpc(agent);
   const isHostile = agent.type === 'MONSTER' || agent.role === 'BOSS';
   const isFacility = isResourceStation || ['TEMPLE', 'MINE', 'FARM', 'TOWER'].includes(agent.role);
-  const avatarUrl = assetService.getAvatarUrl(agent.icon);
+  const avatarUrl = assetService.getAvatarUrl(
+    agent.icon,
+    `${agent.name || ''} ${agent.role || ''} ${agent.type || ''}`
+  );
 
   const cardBorderAccent = event.storyNodeTitle || isQuestStarter
     ? 'border-[#dfb563]/70 shadow-[0_24px_60px_rgba(8,6,4,0.82),0_0_24px_rgba(223,181,99,0.18)]'
@@ -574,21 +681,36 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
 
   return (
     <div
-      className="relative w-full h-full overflow-hidden select-none flex flex-col items-center justify-center bg-[#120f0c]"
-      style={{ perspective: '1400px' }}
+      className="relative w-full h-full overflow-hidden select-none flex flex-col items-center justify-center"
+      style={{ perspective: '1400px', backgroundColor: resolvedScreenBackdrop.baseColor }}
     >
-      {/* ENGINE STAGE BACKDROP */}
-      <PopupBiomeStage
-        biome={biome}
-        environmentTheme={location.environmentTheme}
-        backgroundImage={location.backgroundImage}
-        locationName={location.name}
-        dragX={x}
-        dragY={y}
-      />
+      {/* INDEPENDENT WHOLE-SCREEN BACKDROP (DECOUPLED FROM CARD LOCATION SCENE) */}
+      <div
+        data-testid="independent-screen-backdrop"
+        data-backdrop-id={resolvedScreenBackdrop.id}
+        className="absolute inset-0 pointer-events-none z-0 overflow-hidden"
+        style={{ backgroundColor: resolvedScreenBackdrop.baseColor }}
+      >
+        {resolvedScreenBackdrop.customImageUrl && (
+          <img
+            src={resolvedScreenBackdrop.customImageUrl}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-70 scale-[1.03]"
+          />
+        )}
+        <div
+          className="absolute inset-0"
+          style={{ background: resolvedScreenBackdrop.backgroundCss }}
+        />
+        <div
+          className="absolute inset-0"
+          style={{ background: resolvedScreenBackdrop.accentGlowCss }}
+        />
+      </div>
 
-      {/* Subtle Warm Vignette */}
-      <div className="absolute inset-0 bg-gradient-to-b from-[#0c0a08]/55 via-[#120f0c]/20 to-[#0c0a08]/80 pointer-events-none z-10" />
+      {/* Subtle Edge Framing Vignette */}
+      <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/75 pointer-events-none z-10" />
 
       {/* Brief Transition Feedback Banner right after releasing a swipe */}
       {selectedLabel && (
@@ -614,10 +736,10 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
           <div
             className={`px-3.5 py-2 rounded-xl border shadow-2xl flex items-center gap-2 text-xs font-medium whitespace-nowrap transition-colors duration-200 ${
               activeSwipeAvail.disabled
-                ? 'bg-[#251515]/95 border-[#cf564e]/55 text-[#f4c0bc]'
+                ? 'bg-[#251515]/95 text-[#f4c0bc] shadow-lg'
                 : isCommitReady
-                  ? 'bg-[#dfb563] border-[#f4ead5] text-[#120f0c] font-semibold'
-                  : 'bg-[#1b1612]/95 border-[#dfb563]/55 text-[#f4ead5]'
+                  ? 'bg-[#dfb563] text-[#120f0c] font-semibold shadow-lg'
+                  : 'bg-[#1b1612]/95 text-[#f4ead5] shadow-lg'
             }`}
           >
             {activeDragDir !== 'RIGHT' && renderDirectionArrow(activeDragDir)}
@@ -661,14 +783,14 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
           {remainingCards > 1 && (
             <div
               aria-hidden="true"
-              className="absolute inset-0 rounded-2xl bg-[#16120e] border border-[#e8ce9e]/10 translate-y-4 scale-[0.92] opacity-55 pointer-events-none"
+              className="absolute inset-0 bg-[#15110e] translate-y-4 scale-[0.92] opacity-55 pointer-events-none shadow-lg"
             />
           )}
           {remainingCards > 0 && (
             <MotionDiv
               aria-hidden="true"
               style={{ scale: nextCardScale, y: nextCardY }}
-              className="absolute inset-0 rounded-2xl bg-[#1b1612] border border-[#e8ce9e]/14 opacity-75 pointer-events-none shadow-xl"
+              className="absolute inset-0 bg-[#1a1511] opacity-80 pointer-events-none shadow-xl"
             />
           )}
 
@@ -705,11 +827,11 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
               style={{ transformStyle: 'preserve-3d' }}
               className="relative w-full h-full"
             >
-              {/* ================= FRONT FACE (PORTRAIT + BRIGHT READABLE EXPLANATION ON CARD) ================= */}
+              {/* ================= FRONT FACE (HYBRID LOCATION BACKDROP + TRANSPARENT CHARACTER CUTOUT + NAME & TYPEWRITER DIALOGUE ONLY) ================= */}
               <div
                 data-testid="npc-card-front"
                 style={{ backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }}
-                className={`absolute inset-0 overflow-hidden bg-[#1e1813] border-2 ${cardBorderAccent} shadow-[inset_0_0_0_2px_rgba(244,234,213,0.08),6px_6px_0_0_#0b0907] flex flex-col`}
+                className={`absolute inset-0 overflow-hidden bg-[#14100d] rpg-card-frame ${cardBorderAccent} flex flex-col`}
               >
                 {/* 16-Bit Pixel Gold Corner Rivets */}
                 <span aria-hidden="true" className="absolute top-1 left-1 z-30 w-1.5 h-1.5 bg-[#dfb563] shadow-[1px_1px_0_#0b0907] pointer-events-none" />
@@ -717,164 +839,225 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
                 <span aria-hidden="true" className="absolute bottom-1 left-1 z-30 w-1.5 h-1.5 bg-[#dfb563] shadow-[1px_1px_0_#0b0907] pointer-events-none" />
                 <span aria-hidden="true" className="absolute bottom-1 right-1 z-30 w-1.5 h-1.5 bg-[#dfb563] shadow-[1px_1px_0_#0b0907] pointer-events-none" />
 
-                {/* UPPER HALF: ILLUSTRATED CHARACTER PORTRAIT */}
-                <div className="relative h-[51%] w-full shrink-0 overflow-hidden bg-[#14100d]">
+                {/* HYBRID CARD LAYER 1: LOCATION SCENE BACKGROUND INSIDE THE CARD */}
+                <div
+                  data-testid="card-location-backdrop"
+                  data-location-name={location.name}
+                  className="absolute inset-0 z-0 pointer-events-none overflow-hidden"
+                >
                   <img
-                    src={avatarUrl}
-                    alt={agent.name}
+                    src={cardLocationStage.imageUrl}
+                    alt=""
+                    aria-hidden="true"
                     draggable={false}
                     referrerPolicy="no-referrer"
-                    className="absolute inset-0 w-full h-full object-cover object-[50%_18%] pointer-events-none select-none"
+                    className="w-full h-full object-cover object-center scale-[1.06] brightness-[0.82] saturate-[1.06] select-none"
                   />
-
-                  {/* Crisp Top & Bottom Seam Gradients */}
-                  <div className="absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-[#0c0a08]/90 via-[#120f0c]/45 to-transparent pointer-events-none" />
-                  <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#1e1813] via-[#1e1813]/80 to-transparent pointer-events-none" />
-
-                  {/* Top Unboxed Metadata Bar */}
-                  <div
-                    className={`relative z-10 px-4 pt-2.5 flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums transition-opacity duration-150 ${
-                      isDragging && activeDragDir && revealOpacity > 0.2 ? 'opacity-0' : 'opacity-100'
-                    }`}
-                  >
-                    <span
-                      className={`font-semibold truncate ${
-                        event.storyNodeTitle || isQuestStarter
-                          ? 'text-[#ecc981]'
-                          : isHostile
-                            ? 'text-[#f2a6a0]'
-                            : isResourceStation
-                              ? 'text-[#89c99f]'
-                              : 'text-[#e5d7be]'
-                      }`}
-                    >
-                      {cardRoleLabel}
-                    </span>
-                    <span className="text-[#e5d7be] shrink-0">
-                      {!isFacility ? `Lv.${agent.level}` : 'Site'}
-                      {deckPositionLabel ? ` · ${deckPositionLabel}` : ''}
-                    </span>
-                  </div>
-
-                  {/* PROGRESSIVELY FADING IN-CARD SWIPE ACTION OVERLAY */}
-                  {isDragging && !isExiting && activeDragDir && activeSwipeOption && activeSwipeAvail && (
-                    <MotionDiv
-                      data-testid="card-swipe-overlay"
-                      data-direction={activeDragDir}
-                      data-reveal-opacity={revealOpacity.toFixed(2)}
-                      style={{ opacity: revealOpacityMV, y: overlaySlideY }}
-                      className={`absolute inset-x-0 top-0 z-20 px-4 pt-4 pb-5 border-b-2 transition-colors duration-200 pointer-events-none ${
-                        activeSwipeAvail.disabled
-                          ? 'bg-[#261515]/95 border-[#cf564e]/75'
-                          : isCommitReady
-                            ? 'bg-[#231b11]/96 border-[#dfb563]'
-                            : 'bg-[#1b1612]/94 border-[#e8ce9e]/35'
-                      }`}
-                    >
-                      <div className="flex items-center justify-center gap-1.5 text-center">
-                        <span
-                          className={
-                            activeSwipeAvail.disabled
-                              ? 'text-[#cf564e]'
-                              : isCommitReady
-                                ? 'text-[#ecc981]'
-                                : 'text-[#e5d7be]'
-                          }
-                        >
-                          {renderDirectionArrow(activeDragDir)}
-                        </span>
-                        <span
-                          className={`font-serif font-bold text-sm sm:text-base tracking-tight ${
-                            activeSwipeAvail.disabled
-                              ? 'text-[#f4c0bc]'
-                              : isCommitReady
-                                ? 'text-[#f4ead5]'
-                                : 'text-[#f4ead5]'
-                          }`}
-                        >
-                          {cleanArrowLabel(activeSwipeOption)}
-                        </span>
-                      </div>
-
-                      <div className="mt-1 flex items-center justify-center gap-2 text-[11px] font-mono text-[#e5d7be] tabular-nums">
-                        {activeSwipeAvail.disabled ? (
-                          <span className="text-[#f2a6a0]">{activeSwipeAvail.reason}</span>
-                        ) : (
-                          <>
-                            {activeSwipeAvail.costBadge && (
-                              <span className="text-[#dfb563]">{activeSwipeAvail.costBadge}</span>
-                            )}
-                            {activeSwipeRollHint && (
-                              <span className="inline-flex items-center gap-1 text-[#ecc981]">
-                                <Dices size={11} />
-                                {activeSwipeRollHint}
-                              </span>
-                            )}
-                            <span className={isCommitReady ? 'text-[#ecc981]' : 'text-[#b6a68d]'}>
-                              {isCommitReady ? 'Release to confirm' : 'Drag further…'}
-                            </span>
-                          </>
-                        )}
-                      </div>
-                    </MotionDiv>
-                  )}
-
-                  {/* Character Title Anchored on the Portrait Seam */}
-                  <div className="absolute inset-x-0 bottom-1.5 z-10 px-3.5">
-                    {event.storyNodeTitle && (
-                      <div className="text-[11px] font-mono text-[#ecc981] truncate">
-                        {event.storyNodeTitle}
-                      </div>
-                    )}
-                    <h2 className="font-serif font-bold text-base sm:text-lg text-[#f4ead5] leading-tight truncate pixel-title-shadow">
-                      {agent.name}
-                    </h2>
-                  </div>
+                  {/* Soft atmospheric top vignette + deeper bottom scrim so name & dialogue stay effortlessly legible */}
+                  <div className="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-black/55 via-black/15 to-transparent" />
+                  <div className="absolute inset-x-0 bottom-0 h-[56%] bg-gradient-to-t from-[#0c0907] via-[#0f0c09]/88 to-transparent" />
                 </div>
 
-                {/* LOWER HALF: WARM CANDLELIGHT NARRATIVE PANEL */}
-                <div className="relative z-10 flex-1 min-h-0 px-3.5 pt-2 pb-2.5 bg-[#1e1813] border-t-2 border-[#dfb563]/35 flex flex-col justify-between gap-1.5">
-                  <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-0.5">
-                    {/* Spoken Line (Warm Candlelight Gold) */}
-                    {dialogueLine && (
-                      <div
-                        onPointerDown={(e) => e.stopPropagation()}
-                        onClick={handleNextDialogue}
-                        className={`text-[13px] text-[#ecc981] font-sans font-medium leading-snug ${
-                          dialogueLines.length > 1 ? 'cursor-pointer hover:text-[#f6dfb0]' : ''
-                        }`}
-                      >
-                        <p data-testid="npc-dialogue-text" className="line-clamp-2">
-                          &ldquo;{dialogueLine}&rdquo;
-                        </p>
-                        {dialogueLines.length > 1 && (
-                          <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-mono text-[#dfb563]">
-                            <MessageSquare size={9} />
-                            {dialogueIndex + 1}/{dialogueLines.length} · Next ▸
-                          </span>
+                {/* HYBRID CARD LAYER 2: CHARACTER PNG CUTOUT (NO BACKGROUND) STANDING OVER LOCATION */}
+                <div className="relative z-10 flex-1 min-h-0 w-full flex items-end justify-center pt-5 px-3 -mb-6 overflow-hidden pointer-events-none">
+                  <CharacterCutoutImg
+                    data-testid="card-character-cutout"
+                    src={avatarUrl}
+                    alt={agent.name}
+                    className="w-[92%] h-[98%] object-contain object-bottom select-none pointer-events-none"
+                  />
+                </div>
+
+                {/* SIMPLE ALERT "!" BUTTON TO EXPAND CARD & ENCOUNTER EXPLANATION */}
+                <button
+                  type="button"
+                  data-testid="card-info-alert-btn"
+                  aria-label="Toggle encounter explanation"
+                  aria-expanded={isInfoOpen}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={handleToggleInfoAlert}
+                  className={`absolute top-3 right-3 z-30 w-8 h-8 rounded-full border-2 font-serif font-black text-base leading-none flex items-center justify-center shadow-[0_4px_14px_rgba(0,0,0,0.75)] transition-all cursor-pointer active:scale-95 ${
+                    isInfoOpen
+                      ? 'bg-[#dfb563] border-[#fff0cb] text-[#14100b] scale-105'
+                      : 'bg-[#17120d]/92 border-[#dfb563]/85 text-[#f6d68b] hover:bg-[#2a2015] hover:border-[#f6d68b]'
+                  } ${isDragging && activeDragDir && revealOpacity > 0.2 ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
+                >
+                  !
+                </button>
+
+                {/* EXPANDABLE ENCOUNTER EXPLANATION PANEL (ONLY VISIBLE WHEN "!" IS CLICKED) */}
+                {isInfoOpen && (
+                  <MotionDiv
+                    data-testid="card-explanation-popover"
+                    initial={{ opacity: 0, y: -8, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                    onPointerDown={(e: React.PointerEvent) => e.stopPropagation()}
+                    onClick={(e: React.MouseEvent) => {
+                      e.stopPropagation();
+                      if (!isInfoTypingComplete) {
+                        setInfoTypedText(
+                          (event.description || '').trim() || `You encounter ${agent.name} in ${location.name}.`
+                        );
+                        setIsInfoTypingComplete(true);
+                      }
+                    }}
+                    className="absolute inset-x-3 top-12 z-30 rounded-xl bg-[#14100d]/96 border border-[#dfb563]/65 shadow-[0_20px_50px_rgba(0,0,0,0.92)] p-3.5 text-left backdrop-blur-md"
+                  >
+                    <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#e8ce9e]/15">
+                      <div className="min-w-0">
+                        <div className="text-[10px] font-mono uppercase tracking-wider text-[#dfb563] flex items-center gap-1 truncate">
+                          <MapPin size={10} className="shrink-0" />
+                          <span className="truncate">{location.name}</span>
+                          <span>·</span>
+                          <span>{cardRoleLabel}</span>
+                          {!isFacility && <span>· Lv.{agent.level}</span>}
+                        </div>
+                        {event.storyNodeTitle && (
+                          <div className="text-xs font-serif font-semibold text-[#f4ead5] truncate mt-0.5">
+                            {event.storyNodeTitle}
+                          </div>
                         )}
                       </div>
-                    )}
+                      <button
+                        type="button"
+                        data-testid="card-explanation-close-btn"
+                        aria-label="Close encounter explanation"
+                        onClick={handleToggleInfoAlert}
+                        className="p-1 rounded-md text-[#cbbca3] hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
 
-                    {/* High-Contrast Explanation Directly on the Card */}
                     <p
                       data-testid="card-explanation"
-                      className="text-xs sm:text-[13px] text-[#f4ead5] leading-snug font-normal"
+                      className="mt-2.5 text-xs sm:text-[13px] text-[#f4ead5] leading-relaxed font-normal max-h-[170px] overflow-y-auto pr-0.5"
                     >
-                      {event.description}
+                      {infoTypedText}
+                      {!isInfoTypingComplete && (
+                        <span className="inline-block w-1.5 h-3.5 ml-0.5 bg-[#dfb563] align-middle animate-pulse" />
+                      )}
                     </p>
-                  </div>
 
-                  {/* Card Footer Micro-Cue */}
-                  <div className="pt-1.5 border-t border-[#e8ce9e]/14 flex items-center justify-between text-[10px] font-mono text-[#b6a68d] shrink-0">
-                    <span className="inline-flex items-center gap-1 text-[#dfb563]">
-                      <RotateCw size={10} />
-                      Tap card for stats
-                    </span>
-                    <span className="tabular-nums text-[#ddd0b8]">
-                      {!isFacility ? `HP ${agent.stats.hp} · AC ${agent.stats.ac}` : 'Swipe or choose'}
-                    </span>
-                  </div>
+                    <div className="mt-2.5 pt-2 border-t border-[#e8ce9e]/12 flex items-center justify-between text-[10px] font-mono text-[#b6a68d] tabular-nums">
+                      <span>
+                        {!isFacility ? `HP ${agent.stats.hp}/${agent.stats.maxHp} · AC ${agent.stats.ac}` : 'Location Site'}
+                      </span>
+                      {deckPositionLabel && <span>Card {deckPositionLabel}</span>}
+                    </div>
+                  </MotionDiv>
+                )}
+
+                {/* PROGRESSIVELY FADING IN-CARD SWIPE ACTION OVERLAY (ONLY WHILE DRAGGING) */}
+                {isDragging && !isExiting && activeDragDir && activeSwipeOption && activeSwipeAvail && (
+                  <MotionDiv
+                    data-testid="card-swipe-overlay"
+                    data-direction={activeDragDir}
+                    data-reveal-opacity={revealOpacity.toFixed(2)}
+                    style={{ opacity: revealOpacityMV, y: overlaySlideY }}
+                    className={`absolute inset-x-0 top-0 z-20 px-4 pt-4 pb-5 border-b-2 transition-colors duration-200 pointer-events-none ${
+                      activeSwipeAvail.disabled
+                        ? 'bg-[#261515]/95 border-[#cf564e]/75'
+                        : isCommitReady
+                          ? 'bg-[#231b11]/96 border-[#dfb563]'
+                          : 'bg-[#1b1612]/94 border-[#e8ce9e]/35'
+                    }`}
+                  >
+                    <div className="flex items-center justify-center gap-1.5 text-center">
+                      <span
+                        className={
+                          activeSwipeAvail.disabled
+                            ? 'text-[#cf564e]'
+                            : isCommitReady
+                              ? 'text-[#ecc981]'
+                              : 'text-[#e5d7be]'
+                        }
+                      >
+                        {renderDirectionArrow(activeDragDir)}
+                      </span>
+                      <span
+                        className={`font-serif font-bold text-sm sm:text-base tracking-tight ${
+                          activeSwipeAvail.disabled
+                            ? 'text-[#f4c0bc]'
+                            : 'text-[#f4ead5]'
+                        }`}
+                      >
+                        {cleanArrowLabel(activeSwipeOption)}
+                      </span>
+                    </div>
+
+                    <div className="mt-1 flex items-center justify-center gap-2 text-[11px] font-mono text-[#e5d7be] tabular-nums">
+                      {activeSwipeAvail.disabled ? (
+                        <span className="text-[#f2a6a0]">{activeSwipeAvail.reason}</span>
+                      ) : (
+                        <>
+                          {activeSwipeAvail.costBadge && (
+                            <span className="text-[#dfb563]">{activeSwipeAvail.costBadge}</span>
+                          )}
+                          {activeSwipeRollHint && (
+                            <span className="inline-flex items-center gap-1 text-[#ecc981]">
+                              <Dices size={11} />
+                              {activeSwipeRollHint}
+                            </span>
+                          )}
+                          <span className={isCommitReady ? 'text-[#ecc981]' : 'text-[#b6a68d]'}>
+                            {isCommitReady ? 'Release to confirm' : 'Drag further…'}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </MotionDiv>
+                )}
+
+                {/* ONLY TEXT ON THE CARD FRONT FACE: CHARACTER NAME + TYPEWRITER NPC DIALOGUE */}
+                <div className="relative z-20 shrink-0 px-4 pt-6 pb-4 bg-gradient-to-t from-[#0d0a08] via-[#0f0c09]/92 to-transparent flex flex-col gap-1.5">
+                  <h2
+                    data-testid="npc-card-name"
+                    className="font-serif font-bold text-sm sm:text-base text-[#f7ecd6] leading-snug line-clamp-2 pixel-title-shadow"
+                  >
+                    {agent.name}
+                  </h2>
+
+                  {dialogueLine && (
+                    <div
+                      data-testid="npc-dialogue-box"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={handleDialogueTap}
+                      className="min-h-[3.2rem] cursor-pointer group"
+                    >
+                      <p
+                        data-testid="npc-dialogue-text"
+                        data-typing-complete={isTypingComplete ? 'true' : 'false'}
+                        className="text-[13px] sm:text-sm text-[#f3d48c] group-hover:text-[#fbe4ae] font-sans font-medium leading-snug drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]"
+                      >
+                        &ldquo;{typedText}
+                        {!isTypingComplete ? (
+                          <span
+                            aria-hidden="true"
+                            className="inline-block w-1.5 h-3.5 ml-0.5 bg-[#f3d48c] align-middle animate-pulse"
+                          />
+                        ) : (
+                          <>&rdquo;</>
+                        )}
+                      </p>
+
+                      {dialogueLines.length > 1 && (
+                        <div className="mt-1.5 flex items-center gap-1" aria-hidden="true">
+                          {dialogueLines.map((_, idx) => (
+                            <span
+                              key={idx}
+                              className={`h-1 rounded-full transition-all ${
+                                idx === dialogueIndex % dialogueLines.length
+                                  ? 'w-4 bg-[#dfb563]'
+                                  : 'w-1.5 bg-[#e8ce9e]/30'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -1205,14 +1388,14 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
               const isHighlighted = tone === 'quest' || tone === 'story';
 
               const toneClass = avail.disabled
-                ? 'bg-[#17120f]/95 border-[#e8ce9e]/12 text-[#85755e] opacity-70 cursor-not-allowed'
+                ? 'bg-[#15110e]/85 text-[#85755e] opacity-65 cursor-not-allowed'
                 : isHighlighted
-                  ? 'bg-[#2c2113] hover:bg-[#382917] border-[#dfb563]/75 text-[#f4ead5] hover:text-[#ecc981] shadow-[0_6px_20px_rgba(223,181,99,0.16)] cursor-pointer active:scale-[0.98]'
+                  ? 'bg-[#2c2113]/95 hover:bg-[#3a2b18] text-[#f4ead5] hover:text-[#ecc981] shadow-[0_8px_22px_rgba(223,181,99,0.16)] cursor-pointer active:scale-[0.98]'
                   : tone === 'combat'
-                    ? 'bg-[#2a1715] hover:bg-[#361d1a] border-[#cf564e]/55 text-[#f4ead5] hover:text-[#f2a6a0] cursor-pointer active:scale-[0.98]'
+                    ? 'bg-[#2a1614]/95 hover:bg-[#381d1a] text-[#f4ead5] hover:text-[#f2a6a0] cursor-pointer active:scale-[0.98]'
                     : tone === 'leave'
-                      ? 'bg-[#1c1611] hover:bg-[#271f18] border-[#e8ce9e]/20 text-[#cbbca3] hover:text-[#f4ead5] cursor-pointer active:scale-[0.98]'
-                      : 'bg-[#231c16] hover:bg-[#2d241c] border-[#e8ce9e]/28 text-[#f4ead5] hover:border-[#dfb563]/60 cursor-pointer active:scale-[0.98]';
+                      ? 'bg-[#18130f]/90 hover:bg-[#241d17] text-[#cbbca3] hover:text-[#f4ead5] cursor-pointer active:scale-[0.98]'
+                      : 'bg-[#201914]/92 hover:bg-[#2c231b] text-[#f4ead5] hover:text-[#ecc981] cursor-pointer active:scale-[0.98]';
 
               return (
                 <button
@@ -1226,7 +1409,7 @@ export const CardTransition: React.FC<CardTransitionProps> = ({
                     e.stopPropagation();
                     triggerChoice(opt, dir);
                   }}
-                  className={`min-h-[42px] px-2.5 py-2 rounded-xl border text-xs font-medium flex items-center justify-between gap-1.5 backdrop-blur-md shadow-lg transition-colors ${
+                  className={`min-h-[42px] px-3 py-2 text-xs font-medium flex items-center justify-between gap-1.5 shadow-md transition-colors ${
                     visibleActionItems.length === 3 && idx === 2 ? 'col-span-2' : ''
                   } ${toneClass}`}
                 >

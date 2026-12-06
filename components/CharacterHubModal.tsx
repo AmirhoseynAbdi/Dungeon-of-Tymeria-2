@@ -86,12 +86,12 @@ const RARITY_COLOR: Record<string, string> = {
   legendary: 'text-[#dfb563]',
 };
 
-const RARITY_TILE_BORDER: Record<string, string> = {
-  common: 'border-[#e8ce9e]/16 hover:border-[#e8ce9e]/38',
-  uncommon: 'border-[#59a976]/35 hover:border-[#59a976]/70',
-  rare: 'border-[#6c9be8]/40 hover:border-[#6c9be8]/75',
-  epic: 'border-[#b489eb]/45 hover:border-[#b489eb]/80',
-  legendary: 'border-[#dfb563]/55 hover:border-[#ecc981]',
+const RARITY_ACCENT_BAR: Record<string, string> = {
+  common: 'bg-[#8f806b]/45',
+  uncommon: 'bg-[#59a976]',
+  rare: 'bg-[#6c9be8]',
+  epic: 'bg-[#b489eb]',
+  legendary: 'bg-[#dfb563]',
 };
 
 export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
@@ -192,16 +192,16 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
     <div className="fixed inset-0 z-[150] bg-black/80 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4 select-none">
       <div
         data-testid="character-hub-modal"
-        className="w-full max-w-5xl h-[86vh] bg-[#1b1612] border border-[#e8ce9e]/18 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-5xl h-[86vh] bg-[#16120e] rounded-2xl shadow-2xl flex flex-col overflow-hidden"
       >
         {/* Header */}
-        <div className="px-4 sm:px-5 py-3.5 border-b border-[#e8ce9e]/12 bg-[#241d17] flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="px-4 sm:px-5 py-3.5 bg-[#1e1813] flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <img
               src={assetService.getAvatarUrl(agent.icon)}
               alt={agent.name}
               referrerPolicy="no-referrer"
-              className="w-10 h-10 rounded-xl object-cover object-top border border-[#e8ce9e]/20 bg-[#120f0c] shrink-0"
+              className="w-10 h-10 object-cover object-top rpg-portrait-frame bg-[#120f0c] shrink-0"
             />
             <div className="min-w-0">
               <h2 className="text-base font-serif font-semibold text-[#f4ead5] tracking-tight truncate">
@@ -215,7 +215,7 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
 
           <div className="flex items-center gap-2">
             {/* 3 Unified Character Tabs */}
-            <div className="flex items-center rounded-lg bg-[#120f0c] border border-[#e8ce9e]/14 p-0.5 text-xs">
+            <div className="flex items-center rounded-lg bg-[#120f0c] p-0.5 text-xs">
               <button
                 type="button"
                 data-testid="char-tab-stats"
@@ -273,7 +273,7 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                 onClose();
               }}
               aria-label="Close Character Sheet"
-              className="p-1.5 rounded-lg bg-[#120f0c] border border-[#e8ce9e]/14 text-[#b6a68d] hover:text-[#f4ead5] transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg bg-[#120f0c] hover:bg-[#2a2117] text-[#b6a68d] hover:text-[#f4ead5] transition-colors cursor-pointer"
             >
               <X size={16} />
             </button>
@@ -350,13 +350,13 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                       <div className="text-[10px] text-[#b6a68d]">Armor</div>
                       <div className="text-sm font-semibold text-[#f4ead5]">AC {stats.ac}</div>
                     </div>
-                    <div className="py-2 px-2 rounded-xl bg-[#1b1612] border border-[#e8ce9e]/10">
+                    <div className="py-2 px-2 rounded-xl bg-[#1b1612]">
                       <div className="text-[10px] text-[#b6a68d]">Crit Chance</div>
                       <div className="text-sm font-semibold text-[#dfb563]">
                         {derived.critChancePct}%
                       </div>
                     </div>
-                    <div className="py-2 px-2 rounded-xl bg-[#1b1612] border border-[#e8ce9e]/10">
+                    <div className="py-2 px-2 rounded-xl bg-[#1b1612]">
                       <div className="text-[10px] text-[#b6a68d]">Gold</div>
                       <div className="text-sm font-semibold text-[#dfb563]">{agent.gold}g</div>
                     </div>
@@ -364,7 +364,7 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                 </section>
 
                 {/* Equipped Loadout */}
-                <section className="space-y-2.5 pt-2 border-t border-[#e8ce9e]/10">
+                <section className="space-y-2.5 pt-2">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-xs font-semibold text-[#dfb563]">Equipped Gear</h3>
                     {onQuickEquipBest && (
@@ -388,10 +388,10 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                       return (
                         <div
                           key={slot}
-                          className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-[#1b1612] border border-[#e8ce9e]/10"
+                          className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-[#1b1612]"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-8 h-8 rounded-lg bg-[#120f0c] border border-[#e8ce9e]/10 flex items-center justify-center shrink-0 overflow-hidden">
+                            <div className="w-8 h-8 rounded-lg bg-[#120f0c] flex items-center justify-center shrink-0 overflow-hidden">
                               {itemDef?.icon ? (
                                 <img
                                   src={assetService.getItemUrl(itemDef.icon)}
@@ -455,7 +455,7 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                       return (
                         <div
                           key={key}
-                          className="p-3.5 rounded-xl bg-[#1b1612] border border-[#e8ce9e]/12 flex flex-col justify-between gap-2"
+                          className="p-3.5 rounded-xl bg-[#1b1612] flex flex-col justify-between gap-2"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div>
@@ -505,7 +505,7 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                 </section>
 
                 {/* Active Status Effects & Known Abilities */}
-                <section className="space-y-3 pt-3 border-t border-[#e8ce9e]/10">
+                <section className="space-y-3 pt-3">
                   <h3 className="text-xs font-semibold text-[#dfb563]">
                     Martial Abilities &amp; Conditions
                   </h3>
@@ -531,7 +531,7 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                       return (
                         <div
                           key={ab.id}
-                          className="p-3 rounded-xl bg-[#1b1612] border border-[#e8ce9e]/10"
+                          className="p-3 rounded-xl bg-[#1b1612]"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-semibold text-[#f4ead5]">
@@ -559,8 +559,8 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
         {activeTab === 'inventory' && (
           <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 bg-[#120f0c] overflow-y-auto lg:overflow-hidden">
             {/* Left: Filter Bar + Grouped Tile-by-Tile Inventory Grid */}
-            <div className="lg:col-span-7 border-b lg:border-b-0 lg:border-r border-[#e8ce9e]/14 flex flex-col min-h-0">
-              <div className="px-4 py-3 border-b border-[#e8ce9e]/12 flex flex-wrap items-center justify-between gap-2 bg-[#1b1612]/70 shrink-0">
+            <div className="lg:col-span-7 flex flex-col min-h-0">
+              <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2 bg-[#17120e] shrink-0">
                 <div className="flex items-center gap-1 flex-wrap">
                   {(
                     [
@@ -581,8 +581,8 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                       }}
                       className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                         invFilter === tab.id
-                          ? 'bg-[#241d17] text-[#dfb563] border border-[#dfb563]/35'
-                          : 'text-[#b6a68d] hover:text-[#f4ead5] border border-transparent'
+                          ? 'bg-[#2a2117] text-[#dfb563]'
+                          : 'text-[#b6a68d] hover:text-[#f4ead5] hover:bg-[#1f1913]'
                       }`}
                     >
                       {tab.label}
@@ -606,7 +606,7 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
               </div>
 
               {quickEquipNote && (
-                <div className="px-4 py-1.5 bg-[#1b1612] border-b border-[#e8ce9e]/10 text-xs text-[#59a976]">
+                <div className="px-4 py-1.5 bg-[#1b1612] text-xs text-[#59a976]">
                   {quickEquipNote}
                 </div>
               )}
@@ -626,9 +626,9 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                       <section
                         key={group.id}
                         data-testid={`inv-group-${group.id}`}
-                        className="space-y-2.5"
+                        className="space-y-2"
                       >
-                        <div className="flex items-center justify-between border-b border-[#e8ce9e]/12 pb-1.5">
+                        <div className="flex items-center justify-between px-0.5">
                           <h4 className="text-[11px] font-semibold uppercase tracking-widest text-[#dfb563]">
                             {group.label}
                           </h4>
@@ -637,7 +637,7 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                           </span>
                         </div>
 
-                        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5">
+                        <div className="rpg-inv-grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6">
                           {group.items.map((entry) => {
                             const isSel = selectedEntry?.key === entry.key;
                             const tileComparison = !entry.isEquipped && entry.def.equipSlot
@@ -646,8 +646,8 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                             const isUpgrade =
                               tileComparison?.verdict === 'upgrade' ||
                               tileComparison?.verdict === 'empty_slot';
-                            const rarityBorder =
-                              RARITY_TILE_BORDER[entry.def.rarity] || RARITY_TILE_BORDER.common;
+                            const rarityBar =
+                              RARITY_ACCENT_BAR[entry.def.rarity] || RARITY_ACCENT_BAR.common;
 
                             return (
                               <button
@@ -659,14 +659,21 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                                   setSelectedTileKey(entry.key);
                                 }}
                                 title={`${entry.def.name}${entry.isEquipped && entry.equippedSlot ? ` (Equipped · ${SLOT_LABELS[entry.equippedSlot]})` : ''}`}
-                                className={`group relative aspect-square rounded-xl border p-2 flex flex-col items-center justify-between transition-all cursor-pointer ${
+                                className={`group rpg-inv-cell aspect-square p-2 flex flex-col items-center justify-between cursor-pointer ${
                                   isSel
-                                    ? 'bg-[#241d17] border-[#dfb563] ring-1 ring-[#dfb563]/45 shadow-lg'
-                                    : `bg-[#1b1612] ${rarityBorder}`
+                                    ? 'rpg-inv-cell-selected'
+                                    : entry.isEquipped
+                                      ? 'rpg-inv-cell-equipped'
+                                      : ''
                                 }`}
                               >
+                                {/* Subtle 2px top rarity accent bar */}
+                                <span
+                                  className={`absolute top-0 left-0 right-0 h-[2px] ${rarityBar} opacity-85 pointer-events-none`}
+                                />
+
                                 {/* Top status indicators: Equipped mark (left) & Upgrade arrow (right) */}
-                                <div className="w-full flex items-center justify-between text-[9px] font-mono leading-none">
+                                <div className="w-full flex items-center justify-between text-[9px] font-mono leading-none pt-0.5">
                                   {entry.isEquipped ? (
                                     <span
                                       data-testid="inv-tile-equipped-mark"
@@ -692,7 +699,7 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                                   <img
                                     src={assetService.getItemUrl(entry.def.icon)}
                                     alt={entry.def.name}
-                                    className="w-10 h-10 sm:w-11 sm:h-11 object-contain group-hover:scale-105 transition-transform"
+                                    className="w-9 h-9 sm:w-10 sm:h-10 object-contain group-hover:scale-105 transition-transform"
                                   />
                                 </div>
 
@@ -717,6 +724,16 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                               </button>
                             );
                           })}
+                          {/* Subtle empty RPG bag slots to complete the grid row cleanly */}
+                          {Array.from({
+                            length: Math.max(0, 6 - (group.items.length % 6 || 6)),
+                          }).map((_, emptyIdx) => (
+                            <div
+                              key={`empty-${group.id}-${emptyIdx}`}
+                              aria-hidden="true"
+                              className="rpg-inv-cell aspect-square opacity-40 pointer-events-none"
+                            />
+                          ))}
                         </div>
                       </section>
                     );
@@ -728,14 +745,14 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
             {/* Right: Item Inspector & Equipped vs. Replacement Comparison */}
             <div
               data-testid="inventory-inspector"
-              className="lg:col-span-5 lg:overflow-y-auto p-4 sm:p-5 bg-[#1b1612]/65"
+              className="lg:col-span-5 lg:overflow-y-auto p-4 sm:p-5 bg-[#18130f]"
             >
               {selectedEntry && selectedDef ? (
                 <div className="flex flex-col h-full justify-between gap-5">
                   <div className="space-y-4">
                     {/* Selected Item Header */}
                     <div className="flex items-start gap-3.5">
-                      <div className="w-14 h-14 rounded-xl bg-[#120f0c] border border-[#e8ce9e]/18 flex items-center justify-center shrink-0">
+                      <div className="w-14 h-14 bg-[#120f0c] flex items-center justify-center shrink-0">
                         <img
                           src={assetService.getItemUrl(selectedDef.icon)}
                           alt={selectedDef.name}
@@ -768,9 +785,9 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                     {selectedComparison && (
                       <div
                         data-testid="inventory-equip-comparison"
-                        className="rounded-xl bg-[#120f0c] border border-[#e8ce9e]/16 p-3.5 space-y-3"
+                        className="rounded-xl bg-[#120f0c] p-3.5 space-y-3"
                       >
-                        <div className="flex items-center justify-between gap-2 border-b border-[#e8ce9e]/12 pb-2">
+                        <div className="flex items-center justify-between gap-2 pb-1">
                           <span className="text-[10px] font-semibold uppercase tracking-widest text-[#b6a68d]">
                             Compare · {selectedComparison.slotLabel}
                           </span>
@@ -798,7 +815,7 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
 
                         {/* Equipped vs Candidate Header Columns */}
                         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                          <div className="min-w-0 p-2 rounded-lg bg-[#1b1612] border border-[#e8ce9e]/10">
+                          <div className="min-w-0 p-2 rounded-lg bg-[#1b1612]">
                             <div className="text-[9px] font-mono uppercase tracking-wider text-[#8f806b]">
                               Equipped
                             </div>
@@ -827,7 +844,7 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
 
                           <ArrowRight size={14} className="text-[#dfb563] shrink-0" />
 
-                          <div className="min-w-0 p-2 rounded-lg bg-[#241d17] border border-[#dfb563]/35">
+                          <div className="min-w-0 p-2 rounded-lg bg-[#2a2117]">
                             <div className="text-[9px] font-mono uppercase tracking-wider text-[#dfb563]">
                               Replace With
                             </div>
@@ -851,13 +868,13 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
 
                         {selectedComparison.replacesOffHandDueToTwoHanded &&
                           selectedComparison.offHandDef && (
-                            <div className="text-[11px] text-[#ecc981] bg-[#241d17] border border-[#dfb563]/25 rounded-lg px-2.5 py-1.5">
+                            <div className="text-[11px] text-[#ecc981] bg-[#241d17] rounded-lg px-2.5 py-1.5">
                               Two-Handed: will also unequip {selectedComparison.offHandDef.name} (Off Hand).
                             </div>
                           )}
 
                         {/* Stat-by-Stat Diff Rows */}
-                        <div className="divide-y divide-[#e8ce9e]/10 text-xs font-mono tabular-nums">
+                        <div className="space-y-1 text-xs font-mono tabular-nums">
                           {selectedComparison.rows.map((row) => (
                             <div
                               key={row.key}
@@ -891,7 +908,7 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                     {/* Standard Item Properties (for equipped gear, consumables, lore, or materials) */}
                     {(!selectedComparison || selectedEntry.isEquipped) &&
                       formatItemStatLines(selectedDef).length > 0 && (
-                        <div className="pt-3 border-t border-[#e8ce9e]/12 space-y-1.5">
+                        <div className="pt-3 space-y-1.5">
                           <div className="text-[11px] font-semibold text-[#b6a68d]">Properties</div>
                           {formatItemStatLines(selectedDef).map((line, i) => (
                             <div key={i} className="text-xs font-mono text-[#dfb563]">
@@ -903,7 +920,7 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                   </div>
 
                   {/* Action Buttons */}
-                  <div className="pt-4 border-t border-[#e8ce9e]/12 flex flex-wrap gap-2">
+                  <div className="pt-4 flex flex-wrap gap-2">
                     {selectedEntry.isEquipped && selectedEntry.equippedSlot && onUnequip && (
                       <button
                         type="button"
@@ -912,7 +929,7 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                           audioService.playUiSound('click');
                           onUnequip(selectedEntry.equippedSlot!);
                         }}
-                        className="min-h-[40px] px-4 py-2 rounded-lg bg-[#241d17] hover:bg-[#30271f] text-[#f4ead5] border border-[#e8ce9e]/18 text-xs font-semibold transition-colors cursor-pointer"
+                        className="min-h-[40px] px-4 py-2 rounded-lg bg-[#241d17] hover:bg-[#30271f] text-[#f4ead5] text-xs font-semibold transition-colors cursor-pointer"
                       >
                         Unequip
                       </button>
@@ -957,7 +974,7 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                           audioService.playUiSound('click');
                           setReadingLoreItem(selectedDef);
                         }}
-                        className="min-h-[40px] px-4 py-2 rounded-lg bg-[#241d17] hover:bg-[#30271f] text-[#dfb563] border border-[#dfb563]/40 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                        className="min-h-[40px] px-4 py-2 rounded-lg bg-[#241d17] hover:bg-[#30271f] text-[#dfb563] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                       >
                         <BookOpen size={13} />
                         <span>Read Lore</span>
@@ -977,7 +994,7 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
         {activeTab === 'magic' && (
           <div className="flex-1 min-h-0 flex flex-col bg-[#120f0c] overflow-hidden">
             {/* Resource Summary */}
-            <div className="px-5 py-3 border-b border-[#e8ce9e]/10 bg-[#1b1612]/60 grid grid-cols-2 gap-4 shrink-0">
+            <div className="px-5 py-3 bg-[#17120e] grid grid-cols-2 gap-4 shrink-0">
               <div>
                 <div className="flex justify-between text-xs text-[#b6a68d] mb-1">
                   <span>Mana</span>
@@ -1023,10 +1040,10 @@ export const CharacterHubModal: React.FC<CharacterHubModalProps> = ({
                     return (
                       <div
                         key={spell.id}
-                        className="p-3.5 rounded-xl bg-[#1b1612] border border-[#e8ce9e]/12 flex items-center justify-between gap-3"
+                        className="p-3.5 rounded-xl bg-[#1b1612] flex items-center justify-between gap-3"
                       >
                         <div className="flex items-start gap-3 min-w-0">
-                          <div className="w-10 h-10 rounded-xl bg-[#120f0c] border border-[#e8ce9e]/12 flex items-center justify-center text-lg shrink-0">
+                          <div className="w-10 h-10 rounded-xl bg-[#120f0c] flex items-center justify-center text-lg shrink-0">
                             {spell.icon}
                           </div>
                           <div className="min-w-0">

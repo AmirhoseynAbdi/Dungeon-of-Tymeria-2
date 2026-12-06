@@ -43,6 +43,15 @@ export const ACT_HELLO: ActionDefinition = {
   success: { log: "They nod in greeting." }
 };
 
+export const ACT_TRIGGER_CUTSCENE: ActionDefinition = {
+  id: 'act_trigger_cutscene',
+  success: {
+    log: 'A staged cutscene unfolds before you.',
+    trigger: 'CUTSCENE',
+    cutsceneId: 'nar_crossroads_prelude',
+  },
+};
+
 // --- FACILITY ACTIONS ---
 
 export const ACT_PRAY: ActionDefinition = {
@@ -894,5 +903,6 @@ export const ACTION_TEMPLATES: Record<string, ActionDefinition> = {
   act_scout_weakness: ACT_SCOUT_WEAKNESS,
   act_pickpocket: ACT_PICKPOCKET,
   act_forage_supplies: ACT_FORAGE_SUPPLIES,
+  act_trigger_cutscene: ACT_TRIGGER_CUTSCENE,
 };
 

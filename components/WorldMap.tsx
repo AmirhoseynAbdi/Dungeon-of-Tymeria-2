@@ -1,7 +1,13 @@
-
 import React from 'react';
 import { WorldNode } from '../types';
 import { assetService } from '../services/assetService';
+import {
+  GOTHAM_COMPACT_NODE_LABELS,
+  GOTHAM_WORLD_NODE_OVERRIDES,
+  MARIO_COMPACT_NODE_LABELS,
+  MARIO_WORLD_NODE_OVERRIDES,
+  STOCK_TYMERIA_WORLD_NODE_NAMES,
+} from '../services/packContentService';
 import {
   Castle,
   Compass,
@@ -26,6 +32,7 @@ interface WorldMapProps {
 }
 
 const FACTION_ACCENTS: Record<string, string> = {
+  // Chronicles of Tymeria
   kingdom: '#3b82f6',
   empire: '#ef4444',
   dwarves: '#f97316',
@@ -34,9 +41,22 @@ const FACTION_ACCENTS: Record<string, string> = {
   bandits: '#6b7280',
   horde: '#b91c1c',
   none: '#9ca3af',
+  // Gotham: Nocturne of Shadows
+  gcpd: '#60a5fa',
+  wayne: '#f5c46b',
+  rogues: '#34d399',
+  syndicate: '#f87171',
+  arkham: '#a855f7',
+  // Super Mario / Mushroom Kingdom
+  mushroom_kingdom: '#f472b6',
+  toad_brigade: '#38bdf8',
+  yoshi_clan: '#4ade80',
+  koopa_troop: '#fb923c',
+  boo_legion: '#c084fc',
+  star_council: '#fde047',
 };
 
-const COMPACT_NODE_NAMES: Record<string, string> = {
+const COMPACT_TYMERIA_NODE_NAMES: Record<string, string> = {
   crossroads: 'Crossroads',
   oakhaven_town: 'Oakhaven',
   millbrook_town: 'Millbrook',
@@ -52,8 +72,20 @@ const COMPACT_NODE_NAMES: Record<string, string> = {
   obsidian_gate: 'Obsidian Gate',
 };
 
-function getCompactNodeLabel(node: WorldNode): string {
-  if (COMPACT_NODE_NAMES[node.id]) return COMPACT_NODE_NAMES[node.id];
+export function getCompactNodeLabel(node: WorldNode): string {
+  const stockTymeriaName = STOCK_TYMERIA_WORLD_NODE_NAMES[node.id];
+  if (stockTymeriaName && node.name === stockTymeriaName && COMPACT_TYMERIA_NODE_NAMES[node.id]) {
+    return COMPACT_TYMERIA_NODE_NAMES[node.id];
+  }
+  const gothamNode = GOTHAM_WORLD_NODE_OVERRIDES[node.id];
+  if (gothamNode && node.name === gothamNode.name && GOTHAM_COMPACT_NODE_LABELS[node.id]) {
+    return GOTHAM_COMPACT_NODE_LABELS[node.id];
+  }
+  const marioNode = MARIO_WORLD_NODE_OVERRIDES[node.id];
+  if (marioNode && node.name === marioNode.name && MARIO_COMPACT_NODE_LABELS[node.id]) {
+    return MARIO_COMPACT_NODE_LABELS[node.id];
+  }
+
   const stripped = node.name.replace(/^The\s+/i, '').trim();
   if (stripped.length <= 16) return stripped;
   const words = stripped.split(/\s+/);
@@ -86,7 +118,7 @@ export function buildSwirlyRoadPath(
   const seed = getEdgeSeed(canonicalKey);
   const sign = seed % 2 === 0 ? 1 : -1;
   const secondarySign = seed % 3 === 0 ? 0.55 : -0.85;
-  const swirlAmp = Math.min(5.2, Math.max(2.1, dist * 0.14));
+  const swirlAmp = Math.min(4.6, Math.max(1.8, dist * 0.12));
 
   const c1x = from.x + dx * 0.33 + nx * swirlAmp * sign;
   const c1y = from.y + dy * 0.33 + ny * swirlAmp * sign;
@@ -137,6 +169,8 @@ export const WorldMap: React.FC<WorldMapProps> = ({
   onNodeClick,
 }) => {
   const nodeList: WorldNode[] = Object.values(nodes);
+  const packTheme = assetService.getPackAssetTheme();
+  const isCustomCartographicPack = packTheme === 'gotham' || packTheme === 'mario';
 
   // Deduplicate undirected road connections cleanly so curves stay crisp
   const uniqueEdges: Array<{ key: string; from: WorldNode; to: WorldNode }> = [];
@@ -155,42 +189,57 @@ export const WorldMap: React.FC<WorldMapProps> = ({
   });
 
   return (
-    <div className="relative w-full aspect-square bg-[#0e1013] rounded-xl overflow-hidden border border-white/12 shadow-xl select-none">
+    <div
+      data-testid="world-map-canvas"
+      data-map-theme={packTheme}
+      className="relative w-full aspect-square bg-[#0e1013] rpg-card-frame rounded-xl overflow-hidden shadow-2xl select-none"
+    >
       {/* Background Map Image */}
       <div
         className="absolute inset-0"
         style={{
           background:
-            'radial-gradient(circle at 50% 45%, #231b13 0%, #14100c 60%, #0b0907 100%)',
+            packTheme === 'mario'
+              ? 'radial-gradient(circle at 50% 45%, #165e9c 0%, #0d3a69 65%, #082342 100%)'
+              : packTheme === 'gotham'
+                ? 'radial-gradient(circle at 50% 45%, #141d31 0%, #0b101d 65%, #060911 100%)'
+                : 'radial-gradient(circle at 50% 45%, #231b13 0%, #14100c 60%, #0b0907 100%)',
         }}
       />
       <img
-        src={assetService.getWorldMapUrl()}
+        src={assetService.getCartographicMapUrl()}
         alt="World Map"
         onError={(e) => {
           (e.currentTarget as HTMLImageElement).style.display = 'none';
         }}
-        className="absolute inset-0 w-full h-full object-cover opacity-65"
+        className={`absolute inset-0 w-full h-full object-cover ${
+          isCustomCartographicPack ? 'opacity-90' : 'opacity-65'
+        }`}
+        style={{ imageRendering: isCustomCartographicPack ? 'pixelated' : 'auto' }}
       />
 
       {/* Subtle Pixel Scanline & Cartographic Vignette */}
-      <div className="absolute inset-0 pixel-scanlines opacity-20 pointer-events-none" />
+      <div className="absolute inset-0 pixel-scanlines opacity-15 pointer-events-none" />
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
           background:
-            'radial-gradient(circle at 50% 50%, rgba(14,12,10,0.12) 35%, rgba(8,7,6,0.78) 100%)',
+            packTheme === 'mario'
+              ? 'radial-gradient(circle at 50% 50%, rgba(10,16,28,0.03) 48%, rgba(7,12,24,0.42) 100%)'
+              : packTheme === 'gotham'
+                ? 'radial-gradient(circle at 50% 50%, rgba(7,10,18,0.06) 45%, rgba(5,7,14,0.52) 100%)'
+                : 'radial-gradient(circle at 50% 50%, rgba(14,12,10,0.12) 35%, rgba(8,7,6,0.78) 100%)',
         }}
       />
 
-      {/* Compact Cartographic Legend */}
-      <div className="absolute top-2 left-2 z-30 flex items-center gap-2 px-2 py-1 bg-[#120f0c]/90 border border-[#e8ce9e]/20 text-[9px] font-mono text-[#e5d7be] pointer-events-none">
+      {/* Borderless Cartographic Legend */}
+      <div className="absolute top-2 left-2 z-30 flex items-center gap-2.5 px-2.5 py-1 rounded-md bg-[#110e0b]/88 backdrop-blur-sm shadow-md text-[9px] font-mono text-[#e5d7be] pointer-events-none">
         <span className="inline-flex items-center gap-1">
-          <span className="w-2 h-2 bg-[#dfb563] border border-[#fff3d1]" />
+          <span className="w-2 h-2 bg-[#dfb563] shadow-[0_0_0_1px_#fff3d1]" />
           You
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="w-2 h-2 bg-[#17211a] border border-[#55c67a]" />
+          <span className="w-2 h-2 bg-[#17211a] shadow-[0_0_0_1px_#55c67a]" />
           1 Turn
         </span>
         <span className="inline-flex items-center gap-1 text-[#ecc981]">★ Story</span>
@@ -216,7 +265,7 @@ export const WorldMap: React.FC<WorldMapProps> = ({
                 d={d}
                 fill="none"
                 stroke="rgba(11, 9, 7, 0.88)"
-                strokeWidth={isPathActive ? 1.65 : isFromCurrent ? 1.2 : 1.0}
+                strokeWidth={isPathActive ? 1.75 : isFromCurrent ? 1.3 : 1.05}
                 strokeLinecap="square"
               />
               {/* Dotted pixel trail line */}
@@ -225,12 +274,14 @@ export const WorldMap: React.FC<WorldMapProps> = ({
                 fill="none"
                 stroke={
                   isPathActive
-                    ? '#ecc981'
+                    ? '#f5d078'
                     : isFromCurrent
                       ? '#55c67a'
-                      : 'rgba(216, 198, 162, 0.58)'
+                      : packTheme === 'mario'
+                        ? 'rgba(255, 248, 220, 0.82)'
+                        : 'rgba(226, 210, 178, 0.65)'
                 }
-                strokeWidth={isPathActive ? 0.72 : 0.48}
+                strokeWidth={isPathActive ? 0.78 : 0.52}
                 strokeDasharray={isPathActive ? 'none' : '1.4 1.2'}
                 strokeLinecap="square"
               />
@@ -280,7 +331,7 @@ export const WorldMap: React.FC<WorldMapProps> = ({
               {isActiveLocation && (
                 <span
                   aria-hidden="true"
-                  className="absolute -inset-1.5 border-2 border-[#ecc981] bg-[#dfb563]/15 pointer-events-none"
+                  className="absolute -inset-1.5 border-2 border-[#ecc981] bg-[#dfb563]/18 pointer-events-none"
                 />
               )}
 
@@ -292,7 +343,7 @@ export const WorldMap: React.FC<WorldMapProps> = ({
                       ? 'bg-[#231d16] border-[#dfb563]'
                       : isReachable
                         ? 'bg-[#17211a] border-[#55c67a]'
-                        : 'bg-[#16120e]/95 border-[#a89a82]/55 group-hover:border-[#f4ead5]'
+                        : 'bg-[#16120e]/95 border-[#b7a98f]/65 group-hover:border-[#f4ead5]'
                 }`}
               >
                 {renderNodeIcon(node, isActiveLocation, isSelected)}
@@ -322,16 +373,16 @@ export const WorldMap: React.FC<WorldMapProps> = ({
               )}
             </div>
 
-            {/* Compact Pixel Label Banner Directly Below Pin */}
+            {/* Compact High-Contrast Label Chip Below Pin */}
             <span
-              className={`mt-1.5 px-1.5 py-0.5 border text-[10px] leading-none whitespace-nowrap tracking-tight shadow-[2px_2px_0_#0b0907] pointer-events-none ${
+              className={`mt-1.5 px-1.5 py-0.5 rounded-sm text-[10px] leading-none whitespace-nowrap tracking-tight shadow-[0_2px_6px_rgba(0,0,0,0.85)] pointer-events-none ${
                 isActiveLocation
-                  ? 'bg-[#14100d] border-[#dfb563] text-[#f8e3a3] font-bold'
+                  ? 'bg-[#14100d]/95 text-[#f8e3a3] font-bold ring-1 ring-[#dfb563]/75'
                   : isSelected
-                    ? 'bg-[#14100d] border-[#dfb563]/70 text-[#f4ead5] font-semibold'
+                    ? 'bg-[#14100d]/95 text-[#f4ead5] font-semibold ring-1 ring-[#dfb563]/55'
                     : isReachable
-                      ? 'bg-[#121814]/95 border-[#55c67a]/70 text-emerald-200 font-semibold'
-                      : 'bg-[#120f0c]/90 border-[#5c5040]/70 text-[#e5d7be] font-medium'
+                      ? 'bg-[#101914]/95 text-emerald-200 font-semibold ring-1 ring-[#55c67a]/55'
+                      : 'bg-[#120f0c]/92 text-[#ece0c8] font-medium'
               }`}
             >
               {label}
@@ -342,4 +393,3 @@ export const WorldMap: React.FC<WorldMapProps> = ({
     </div>
   );
 };
-

@@ -1,7 +1,23 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Agent, AgentType, AgentRole, Attribute, DamageType, ItemDefinition, VariableValue, WorldNode } from '../../types';
+import {
+  ActionDefinition,
+  Agent,
+  AgentType,
+  AgentRole,
+  Attribute,
+  DamageType,
+  EventDefinition,
+  EventOption,
+  FactionDefinition,
+  ItemDefinition,
+  NarrativeScene,
+  NpcAttachedEvent,
+  VariableValue,
+  WorldNode,
+} from '../../types';
 import { StatStepper } from './shared/StatStepper';
 import { TagSelector } from './shared/TagSelector';
+import { NpcAttachedEventsPanel } from './NpcAttachedEventsPanel';
 import {
   Upload,
   Save,
@@ -19,6 +35,7 @@ import { INITIAL_PLAYER } from '../../static/agentData';
 import { modService } from '../../services/modService';
 import { assetService } from '../../services/assetService';
 import { DEFAULT_RESOURCE_CONFIG, isResourceNpc, normalizeResourceConfig } from '../../services/resourceService';
+import { normalizeNpcAttachedEvents } from '../../services/npcEventService';
 import {
   CORE_NPC_VAR_KEYS,
   NPC_MOOD_PRESETS,
@@ -45,21 +62,6 @@ const DAMAGE_TYPES: DamageType[] = [
   'force'
 ];
 const FACTIONS = ['kingdom', 'empire', 'bandits', 'neutral', 'elves', 'dwarves', 'monsters'];
-
-const PRESET_PORTRAITS = [
-  { label: 'Merchant', value: 'merchant.png' },
-  { label: 'Guard', value: 'guard.png' },
-  { label: 'Alchemist', value: 'alchemist.png' },
-  { label: 'Elder / Leader', value: 'elder.png' },
-  { label: 'Goblin Raider', value: 'goblin.png' },
-  { label: 'Dire Wolf', value: 'wolf.png' },
-  { label: 'Restless Skeleton', value: 'skeleton.png' },
-  { label: 'Highway Bandit', value: 'bandit.png' },
-  { label: 'Deep Mine', value: 'mine_entrance.png' },
-  { label: 'Harvest Farm', value: 'farm_barn.png' },
-  { label: 'Woodcutting Camp', value: 'woodcutting.png' },
-  { label: 'Fishing Pond', value: 'fishing.png' }
-];
 
 const createBlankAgent = (): Agent => ({
   ...INITIAL_PLAYER,
@@ -109,6 +111,10 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
   const [agentsMap, setAgentsMap] = useState<Record<string, Agent>>({});
   const [nodesMap, setNodesMap] = useState<Record<string, WorldNode>>({});
   const [itemsMap, setItemsMap] = useState<Record<string, ItemDefinition>>({});
+  const [eventsList, setEventsList] = useState<EventDefinition[]>([]);
+  const [actionsMap, setActionsMap] = useState<Record<string, ActionDefinition>>({});
+  const [factionsList, setFactionsList] = useState<FactionDefinition[]>([]);
+  const [narrativesList, setNarrativesList] = useState<NarrativeScene[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('ALL');
@@ -134,6 +140,10 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
     setAgentsMap(allAgents);
     setNodesMap(allNodes);
     setItemsMap(allItems);
+    setEventsList(modService.getMergedEvents(mods));
+    setActionsMap(modService.getMergedActions(mods));
+    setFactionsList(modService.getMergedFactions(mods));
+    setNarrativesList(modService.getMergedNarratives(mods));
 
     if (selectId === '__NEW__') {
       const blank = createBlankAgent();
@@ -188,11 +198,25 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
       showToast('Both Unique ID and Display Name are required.');
       return;
     }
+    const normalizedAttachedEvents = normalizeNpcAttachedEvents(agent.attachedEvents).filter(
+      (entry) => Boolean(entry.eventId)
+    );
+    const normalizedAttachedOptions = Array.isArray(agent.attachedOptions)
+      ? agent.attachedOptions
+          .filter((opt) => opt && opt.label.trim().length > 0)
+          .map((opt) => ({
+            ...opt,
+            label: opt.label.trim(),
+          }))
+      : [];
+
     const cleanAgent: Agent = {
       ...agent,
       id: agent.id.trim(),
       name: agent.name.trim(),
       variables: normalizeAgentVariables(agent),
+      attachedEvents: normalizedAttachedEvents.length > 0 ? normalizedAttachedEvents : undefined,
+      attachedOptions: normalizedAttachedOptions.length > 0 ? normalizedAttachedOptions : undefined,
       resourceConfig: isResourceNpc(agent)
         ? normalizeResourceConfig(agent.resourceConfig)
         : agent.resourceConfig,
@@ -454,7 +478,7 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
                   onChange={e => setAgent({ ...agent, icon: e.target.value })}
                   className="w-full bg-stone-950 border border-stone-700 rounded p-2 text-xs text-stone-300"
                 >
-                  {PRESET_PORTRAITS.map(p => (
+                  {assetService.getPresetPortraits().map(p => (
                     <option key={p.value} value={p.value}>
                       {p.label}
                     </option>
@@ -754,6 +778,22 @@ export const AgentEditor: React.FC<AgentEditorProps> = ({ onBack, initialSelecte
               </div>
             );
           })()}
+
+          {/* ATTACH EVENT TO NPC (MULTIPLE CONDITIONAL EVENTS & DIRECT OPTIONS) */}
+          <NpcAttachedEventsPanel
+            attachedEvents={agent.attachedEvents || []}
+            attachedOptions={agent.attachedOptions || []}
+            onChangeAttachedEvents={(nextEvents: NpcAttachedEvent[]) =>
+              setAgent((prev) => ({ ...prev, attachedEvents: nextEvents }))
+            }
+            onChangeAttachedOptions={(nextOptions: EventOption[]) =>
+              setAgent((prev) => ({ ...prev, attachedOptions: nextOptions }))
+            }
+            eventsList={eventsList}
+            actionsMap={actionsMap}
+            factions={factionsList}
+            narratives={narrativesList}
+          />
 
           {/* NPC RELATIONSHIP & PERSONAL VARIABLES */}
           {!isResourceNpc(agent) && (

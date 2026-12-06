@@ -4,11 +4,7 @@ import {
   EnvironmentTheme,
   EnvironmentThemeId,
 } from '../../types';
-import {
-  assetService,
-  ENVIRONMENT_THEMES,
-  ENVIRONMENT_THEME_LIST,
-} from '../../services/assetService';
+import { assetService } from '../../services/assetService';
 import { createCustomBackgroundAsset } from '../../services/backgroundService';
 import { readAndCompressBackgroundImage } from '../../utils/imageUpload';
 import { Upload, Image as ImageIcon, Link2, Trash2, Check, RotateCcw } from 'lucide-react';
@@ -30,7 +26,7 @@ export const BackgroundPicker: React.FC<BackgroundPickerProps> = ({
   environmentTheme,
   value,
   fallbackContext = '',
-  environmentThemes = ENVIRONMENT_THEMES,
+  environmentThemes,
   customBackgrounds,
   onChangeTheme,
   onChangeCustomBackground,
@@ -38,10 +34,11 @@ export const BackgroundPicker: React.FC<BackgroundPickerProps> = ({
   onDeleteCustomBackground,
   compact = false,
 }) => {
-  const themeLibrary = environmentThemes || ENVIRONMENT_THEMES;
-  const themeList = Object.values(themeLibrary).length > 0
-    ? Object.values(themeLibrary)
-    : ENVIRONMENT_THEME_LIST;
+  const defaultThemes = assetService.getEnvironmentThemes();
+  const themeLibrary = environmentThemes || defaultThemes;
+  const rawValues = Object.values(themeLibrary) as EnvironmentTheme[];
+  const themeList: EnvironmentTheme[] =
+    rawValues.length > 0 ? rawValues : assetService.getEnvironmentThemeList();
 
   const resolved = assetService.resolveStageBackground(
     value,
@@ -50,7 +47,7 @@ export const BackgroundPicker: React.FC<BackgroundPickerProps> = ({
     environmentTheme,
     themeLibrary
   );
-  const activeTheme = themeLibrary[resolved.themeId] || ENVIRONMENT_THEMES.forest;
+  const activeTheme = themeLibrary[resolved.themeId] || defaultThemes.forest;
 
   const [activeTab, setActiveTab] = useState<'THEMES' | 'CUSTOM'>(
     resolved.mode === 'custom' ? 'CUSTOM' : 'THEMES'
@@ -122,6 +119,7 @@ export const BackgroundPicker: React.FC<BackgroundPickerProps> = ({
           data-testid="background-picker-preview-img"
           src={resolved.imageUrl}
           alt={resolved.label}
+          referrerPolicy="no-referrer"
           className="w-full h-full object-cover object-center"
         />
         <div
@@ -229,6 +227,7 @@ export const BackgroundPicker: React.FC<BackgroundPickerProps> = ({
                     <img
                       src={theme.standardImage}
                       alt={theme.name}
+                      referrerPolicy="no-referrer"
                       className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />

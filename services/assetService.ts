@@ -3,6 +3,7 @@ import {
   CustomBackgroundAsset,
   EnvironmentTheme,
   EnvironmentThemeId,
+  StoryPackManifest,
 } from '../types';
 import {
   BACKGROUND_TEMPLATES,
@@ -17,8 +18,35 @@ import {
   resolveEnvironmentThemeId,
   resolveStageBackground as resolveStageBgPure,
 } from './backgroundService';
+import {
+  GOTHAM_BACKGROUND_TEMPLATE_LIST,
+  GOTHAM_DEFAULT_ITEM_SVG,
+  GOTHAM_ENVIRONMENT_THEMES,
+  GOTHAM_ENVIRONMENT_THEME_LIST,
+  GOTHAM_GENERATED_ASSETS,
+  GOTHAM_ITEM_SVG_MAP,
+  GOTHAM_PRESET_LORE_DRAWINGS,
+  GOTHAM_PRESET_PORTRAITS,
+  PackAssetThemeId,
+  isLegacyTymeriaAssetPath,
+  resolveGothamAvatarUrl,
+  resolveLegacyTymeriaBgTheme,
+  resolvePackAssetTheme,
+} from './gothamAssetPack';
+import {
+  MARIO_BACKGROUND_TEMPLATE_LIST,
+  MARIO_DEFAULT_ITEM_SVG,
+  MARIO_ENVIRONMENT_THEMES,
+  MARIO_ENVIRONMENT_THEME_LIST,
+  MARIO_GENERATED_ASSETS,
+  MARIO_ITEM_SVG_MAP,
+  MARIO_PRESET_LORE_DRAWINGS,
+  MARIO_PRESET_PORTRAITS,
+  resolveMarioAvatarUrl,
+} from './marioAssetPack';
 
 export type { BiomeType } from '../static/backgroundData';
+export type { PackAssetThemeId } from './gothamAssetPack';
 export {
   BACKGROUND_TEMPLATES,
   BACKGROUND_TEMPLATE_LIST,
@@ -359,10 +387,46 @@ const DEFAULT_AVATAR_SVG = makePortraitSvg(
   'ADVENTURER'
 );
 
+const DEFAULT_PRESET_PORTRAITS: Array<{ label: string; value: string }> = [
+  { label: 'Spellblade (Hero)', value: 'valerius.png' },
+  { label: 'Crown Vanguard', value: 'hero_vanguard.png' },
+  { label: 'Shadow Rogue', value: 'hero_rogue.png' },
+  { label: 'Arcane Mage', value: 'hero_mage.png' },
+  { label: 'Frontier Warden', value: 'hero_warden.png' },
+  { label: 'Merchant Eldric', value: 'npc_eldric.png' },
+  { label: 'Alchemist Elara', value: 'npc_elara.png' },
+  { label: 'Sun-Crown Shrine', value: 'temple_sun.png' },
+  { label: 'Merchant', value: 'merchant.png' },
+  { label: 'Guard', value: 'guard.png' },
+  { label: 'Alchemist', value: 'alchemist.png' },
+  { label: 'Elder / Leader', value: 'elder.png' },
+  { label: 'Goblin Raider', value: 'goblin.png' },
+  { label: 'Dire Wolf', value: 'wolf.png' },
+  { label: 'Restless Skeleton', value: 'skeleton.png' },
+  { label: 'Highway Bandit', value: 'bandit.png' },
+  { label: 'Deep Mine', value: 'mine_entrance.png' },
+  { label: 'Harvest Farm', value: 'farm_barn.png' },
+  { label: 'Woodcutting Camp', value: 'woodcutting.png' },
+  { label: 'Fishing Pond', value: 'fishing.png' },
+];
+
 class AssetService {
   private cache: Map<string, HTMLImageElement> = new Map();
   private customBackgrounds: CustomBackgroundAsset[] = [];
   private customMapImage: string | null = null;
+  private packAssetTheme: PackAssetThemeId = 'default';
+
+  public setPackAssetTheme(theme: PackAssetThemeId): void {
+    if (theme === 'gotham' || theme === 'mario') {
+      this.packAssetTheme = theme;
+    } else {
+      this.packAssetTheme = 'default';
+    }
+  }
+
+  public getPackAssetTheme(): PackAssetThemeId {
+    return this.packAssetTheme;
+  }
 
   public setCustomBackgrounds(list: CustomBackgroundAsset[] = []): void {
     this.customBackgrounds = Array.isArray(list) ? [...list] : [];
@@ -377,15 +441,33 @@ class AssetService {
   }
 
   public getEnvironmentThemes(): Record<EnvironmentThemeId, EnvironmentTheme> {
+    if (this.packAssetTheme === 'gotham') return GOTHAM_ENVIRONMENT_THEMES;
+    if (this.packAssetTheme === 'mario') return MARIO_ENVIRONMENT_THEMES;
     return ENVIRONMENT_THEMES;
   }
 
   public getEnvironmentThemeList(): EnvironmentTheme[] {
+    if (this.packAssetTheme === 'gotham') return GOTHAM_ENVIRONMENT_THEME_LIST;
+    if (this.packAssetTheme === 'mario') return MARIO_ENVIRONMENT_THEME_LIST;
     return ENVIRONMENT_THEME_LIST;
   }
 
   public getBackgroundTemplates() {
+    if (this.packAssetTheme === 'gotham') return GOTHAM_BACKGROUND_TEMPLATE_LIST;
+    if (this.packAssetTheme === 'mario') return MARIO_BACKGROUND_TEMPLATE_LIST;
     return BACKGROUND_TEMPLATE_LIST;
+  }
+
+  public getPresetLoreDrawings() {
+    if (this.packAssetTheme === 'gotham') return GOTHAM_PRESET_LORE_DRAWINGS;
+    if (this.packAssetTheme === 'mario') return MARIO_PRESET_LORE_DRAWINGS;
+    return PRESET_LORE_DRAWINGS;
+  }
+
+  public getPresetPortraits(): Array<{ label: string; value: string }> {
+    if (this.packAssetTheme === 'gotham') return GOTHAM_PRESET_PORTRAITS;
+    if (this.packAssetTheme === 'mario') return MARIO_PRESET_PORTRAITS;
+    return DEFAULT_PRESET_PORTRAITS;
   }
 
   public preloadImage(url: string): Promise<void> {
@@ -406,7 +488,16 @@ class AssetService {
     });
   }
 
-  public getAvatarUrl(filename: string = 'default.png'): string {
+  public getAvatarUrl(filename: string = 'default.png', contextHint: string = ''): string {
+    if (this.packAssetTheme === 'gotham') {
+      const gothamUrl = resolveGothamAvatarUrl(filename, contextHint);
+      if (gothamUrl) return gothamUrl;
+    }
+    if (this.packAssetTheme === 'mario') {
+      const marioUrl = resolveMarioAvatarUrl(filename, contextHint);
+      if (marioUrl) return marioUrl;
+    }
+
     if (!filename) return DEFAULT_AVATAR_SVG;
     if (
       filename.startsWith('http') ||
@@ -440,12 +531,29 @@ class AssetService {
     explicitThemeId?: EnvironmentThemeId,
     themeLibrary?: Record<EnvironmentThemeId, EnvironmentTheme>
   ): ResolvedStageBackground {
+    const activeThemes = themeLibrary ?? this.getEnvironmentThemes();
+
+    if (
+      (this.packAssetTheme === 'gotham' || this.packAssetTheme === 'mario') &&
+      backgroundRef &&
+      isLegacyTymeriaAssetPath(backgroundRef)
+    ) {
+      const mappedTheme = resolveLegacyTymeriaBgTheme(backgroundRef);
+      return resolveStageBgPure(
+        '',
+        fallbackContext,
+        customList ?? this.customBackgrounds,
+        explicitThemeId || mappedTheme || 'castle',
+        activeThemes
+      );
+    }
+
     return resolveStageBgPure(
       backgroundRef,
       fallbackContext,
       customList ?? this.customBackgrounds,
       explicitThemeId,
-      themeLibrary ?? ENVIRONMENT_THEMES
+      activeThemes
     );
   }
 
@@ -471,11 +579,115 @@ class AssetService {
     return this.resolveStageBackground(filename, fallbackContext, undefined, explicitThemeId).imageUrl;
   }
 
+  public getWorldMapUrlForPack(
+    manifest?: Partial<Pick<StoryPackManifest, 'id' | 'name' | 'tags'>> | null,
+    customMapImage?: string | null
+  ): string {
+    const theme = resolvePackAssetTheme(manifest);
+    const trimmedCustom = customMapImage && customMapImage.trim() ? customMapImage.trim() : null;
+    if (theme === 'gotham') {
+      if (trimmedCustom && !isLegacyTymeriaAssetPath(trimmedCustom)) {
+        return normalizePublicImagePath(trimmedCustom);
+      }
+      return GOTHAM_GENERATED_ASSETS.skylineBackdrop;
+    }
+    if (theme === 'mario') {
+      if (trimmedCustom && !isLegacyTymeriaAssetPath(trimmedCustom)) {
+        return normalizePublicImagePath(trimmedCustom);
+      }
+      return MARIO_GENERATED_ASSETS.kingdomBackdrop;
+    }
+    return trimmedCustom
+      ? normalizePublicImagePath(trimmedCustom)
+      : GENERATED_ASSETS.realmBackdrop;
+  }
+
   public getWorldMapUrl(): string {
+    if (this.packAssetTheme === 'gotham') {
+      if (this.customMapImage && !isLegacyTymeriaAssetPath(this.customMapImage)) {
+        return normalizePublicImagePath(this.customMapImage);
+      }
+      return GOTHAM_GENERATED_ASSETS.skylineBackdrop;
+    }
+    if (this.packAssetTheme === 'mario') {
+      if (this.customMapImage && !isLegacyTymeriaAssetPath(this.customMapImage)) {
+        return normalizePublicImagePath(this.customMapImage);
+      }
+      return MARIO_GENERATED_ASSETS.kingdomBackdrop;
+    }
     return this.customMapImage ? normalizePublicImagePath(this.customMapImage) : GENERATED_ASSETS.realmBackdrop;
   }
 
+  /**
+   * Resolves the dedicated top-down cartographic map artwork for the interactive WorldMap canvas.
+   * Keeps pack cover backdrops (getWorldMapUrl) intact while rendering bespoke overworld maps for Gotham and Mario.
+   */
+  public getCartographicMapUrlForPack(
+    manifest?: Partial<Pick<StoryPackManifest, 'id' | 'name' | 'tags'>> | null,
+    customMapImage?: string | null
+  ): string {
+    const theme = resolvePackAssetTheme(manifest);
+    const trimmedCustom = customMapImage && customMapImage.trim() ? customMapImage.trim() : null;
+    if (theme === 'gotham') {
+      if (trimmedCustom && !isLegacyTymeriaAssetPath(trimmedCustom)) {
+        return normalizePublicImagePath(trimmedCustom);
+      }
+      return GOTHAM_GENERATED_ASSETS.worldMap;
+    }
+    if (theme === 'mario') {
+      if (trimmedCustom && !isLegacyTymeriaAssetPath(trimmedCustom)) {
+        return normalizePublicImagePath(trimmedCustom);
+      }
+      return MARIO_GENERATED_ASSETS.worldMap;
+    }
+    return this.getWorldMapUrlForPack(manifest, customMapImage);
+  }
+
+  public getCartographicMapUrl(): string {
+    if (this.packAssetTheme === 'gotham') {
+      if (this.customMapImage && !isLegacyTymeriaAssetPath(this.customMapImage)) {
+        return normalizePublicImagePath(this.customMapImage);
+      }
+      return GOTHAM_GENERATED_ASSETS.worldMap;
+    }
+    if (this.packAssetTheme === 'mario') {
+      if (this.customMapImage && !isLegacyTymeriaAssetPath(this.customMapImage)) {
+        return normalizePublicImagePath(this.customMapImage);
+      }
+      return MARIO_GENERATED_ASSETS.worldMap;
+    }
+    return this.getWorldMapUrl();
+  }
+
   public getItemUrl(filename: string): string {
+    if (this.packAssetTheme === 'gotham') {
+      if (!filename) return GOTHAM_DEFAULT_ITEM_SVG;
+      if (
+        (filename.startsWith('data:') ||
+          filename.startsWith('/assets/') ||
+          filename.startsWith('/src/')) &&
+        !isLegacyTymeriaAssetPath(filename)
+      ) {
+        return normalizePublicImagePath(filename);
+      }
+      const key = filename.replace(/\.png$/i, '');
+      return GOTHAM_ITEM_SVG_MAP[key] || GOTHAM_DEFAULT_ITEM_SVG;
+    }
+
+    if (this.packAssetTheme === 'mario') {
+      if (!filename) return MARIO_DEFAULT_ITEM_SVG;
+      if (
+        (filename.startsWith('data:') ||
+          filename.startsWith('/assets/') ||
+          filename.startsWith('/src/')) &&
+        !isLegacyTymeriaAssetPath(filename)
+      ) {
+        return normalizePublicImagePath(filename);
+      }
+      const key = filename.replace(/\.png$/i, '');
+      return MARIO_ITEM_SVG_MAP[key] || MARIO_DEFAULT_ITEM_SVG;
+    }
+
     if (!filename) return DEFAULT_ITEM_SVG;
     if (filename.startsWith('data:') || filename.startsWith('/assets/') || filename.startsWith('/src/')) {
       return normalizePublicImagePath(filename);
@@ -486,10 +698,20 @@ class AssetService {
 
   public getLoreImageUrl(ref?: string): string | null {
     if (!ref || !ref.trim()) return null;
+    if (this.packAssetTheme === 'gotham' && isLegacyTymeriaAssetPath(ref)) {
+      return ref.toLowerCase().includes('shrine')
+        ? GOTHAM_GENERATED_ASSETS.asylumAlleyBg
+        : GOTHAM_GENERATED_ASSETS.skylineBackdrop;
+    }
+    if (this.packAssetTheme === 'mario' && isLegacyTymeriaAssetPath(ref)) {
+      return ref.toLowerCase().includes('shrine')
+        ? MARIO_GENERATED_ASSETS.lavaFortressBg
+        : MARIO_GENERATED_ASSETS.kingdomBackdrop;
+    }
     if (ref.startsWith('data:') || ref.startsWith('http') || ref.startsWith('/assets/') || ref.startsWith('/src/')) {
       return normalizePublicImagePath(ref);
     }
-    const preset = PRESET_LORE_DRAWINGS.find((p) => p.id === ref);
+    const preset = this.getPresetLoreDrawings().find((p) => p.id === ref);
     if (preset) return preset.url;
     return this.getItemUrl(ref);
   }

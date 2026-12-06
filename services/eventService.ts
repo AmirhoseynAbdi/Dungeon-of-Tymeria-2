@@ -24,6 +24,7 @@ import {
   resolveEventOptions,
   VariableEvalContext,
 } from './variableEngine';
+import { resolveNpcEncounter } from './npcEventService';
 import { ACT_LEAVE } from '../static/actionData';
 
 export interface GetEventContextOptions {
@@ -68,7 +69,11 @@ class EventService {
       modService.getMergedStoryNodes()
     );
 
-    if (isResourceNpc(target)) {
+    const definitions: EventDefinition[] = modService.getMergedEvents();
+    const actionsMap = modService.getMergedActions();
+    const resolved = resolveNpcEncounter(target, definitions, evalCtx);
+
+    if (isResourceNpc(target) && !resolved.matchedOverrideAttachment) {
       const config = normalizeResourceConfig(target.resourceConfig);
       const effective = getEffectiveYieldRange(config, player.stats);
       const currentTurn = options.currentTurn ?? 0;
@@ -107,6 +112,22 @@ class EventService {
         },
       ];
 
+      if (resolved.matchedMergeAttachments.length > 0 || (target.attachedOptions?.length ?? 0) > 0) {
+        const extraOptions = resolveEventOptions(
+          resolved.combinedRawOptions.filter(
+            (opt) => !(resolved.matchedEvent.options || []).some((b) => b.id === opt.id)
+          ),
+          evalCtx,
+          actionsMap,
+          2
+        );
+        extraOptions.forEach((opt) => {
+          if (resourceOptions.length < 4 && !resourceOptions.some((r) => r.id === opt.id)) {
+            resourceOptions.push(opt);
+          }
+        });
+      }
+
       if (activeStoryInjection) {
         resourceOptions.push(activeStoryInjection.option);
       }
@@ -127,45 +148,8 @@ class EventService {
       };
     }
 
-    const definitions: EventDefinition[] = modService.getMergedEvents();
-    const actionsMap = modService.getMergedActions();
-
-    const matched =
-      definitions.find((def) =>
-        def.conditions.every((c) => this.evaluateCondition(c, evalCtx))
-      ) ||
-      definitions[definitions.length - 1] || {
-        id: 'evt_fallback',
-        priority: 0,
-        title: target.name,
-        description: 'You encounter a figure along the road.',
-        conditions: [],
-        options: [
-          {
-            id: 'opt_fallback_leave',
-            label: 'Step Away',
-            action: { id: 'act_leave', success: { log: 'You step away.', trigger: 'CLOSE' } },
-          },
-        ],
-      };
-
-    const removedSet = new Set(target.removedOptionIds || []);
-    const baseOptions = (matched.options || []).filter((opt) => !removedSet.has(opt.id));
-    const npcAttached = Array.isArray(target.attachedOptions)
-      ? target.attachedOptions.filter((opt) => !removedSet.has(opt.id))
-      : [];
-    // Merge NPC-attached options ahead/alongside event options without mutating global EventDefinition
-    const combinedRawOptions = [...baseOptions];
-    npcAttached.forEach((npcOpt) => {
-      const existingIdx = combinedRawOptions.findIndex((o) => o.id === npcOpt.id);
-      if (existingIdx >= 0) {
-        combinedRawOptions[existingIdx] = npcOpt;
-      } else {
-        combinedRawOptions.push(npcOpt);
-      }
-    });
-
-    const validOptions = resolveEventOptions(combinedRawOptions, evalCtx, actionsMap, 4);
+    const matched = resolved.matchedEvent;
+    const validOptions = resolveEventOptions(resolved.combinedRawOptions, evalCtx, actionsMap, 4);
 
     // Inject active Story Focus action & active Nonlinear Quest card options (capped at 4 directional options)
     const finalOptions = [...validOptions];
@@ -196,9 +180,13 @@ class EventService {
     });
 
     const resolvedDescription = interpolateTemplate(matched.description, evalCtx);
+    const mergeSuffix =
+      resolved.matchedMergeAttachments.length > 0
+        ? `_m_${resolved.matchedMergeAttachments.map((m) => m.id).join('_')}`
+        : '';
 
     return {
-      id: `evt_${target.id}_${matched.id}${activeStoryInjection ? `_story_${activeStoryInjection.node.id}` : ''}${questCardInjections.length > 0 ? `_q_${questCardInjections.map((q) => q.override.id).join('_')}` : ''}`,
+      id: `evt_${target.id}_${matched.id}${mergeSuffix}${activeStoryInjection ? `_story_${activeStoryInjection.node.id}` : ''}${questCardInjections.length > 0 ? `_q_${questCardInjections.map((q) => q.override.id).join('_')}` : ''}`,
       definitionId: matched.id,
       targetAgentId: target.id,
       locationId: location.id,

@@ -11,6 +11,7 @@ import {
 } from '../../types';
 import { modService } from '../../services/modService';
 import { useGame } from '../../context/GameContext';
+import { DelimitedTextInput } from './shared/DelimitedTextInput';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -1302,6 +1303,41 @@ export const StoryTreeEditor: React.FC<StoryTreeEditorProps> = ({
                               </label>
                               <select
                                 value={opt.action.success?.trigger || 'CLOSE'}
+                                onChange={(e) => {
+                                  const nextTrigger = e.target.value as any;
+                                  const scenes = modService.getMergedNarratives();
+                                  updateEventOption(idx, (o) => ({
+                                    ...o,
+                                    action: {
+                                      ...o.action,
+                                      success: {
+                                        ...(o.action.success || {}),
+                                        trigger: nextTrigger,
+                                        ...(nextTrigger === 'CUTSCENE' && !o.action.success?.cutsceneId && scenes[0]
+                                          ? { cutsceneId: scenes[0].id }
+                                          : {}),
+                                      },
+                                    },
+                                  }));
+                                }}
+                                className="w-full bg-[#111316] border border-white/10 rounded-lg px-2 py-1 text-xs text-stone-200"
+                              >
+                                <option value="CLOSE">Close / Resolve</option>
+                                <option value="CUTSCENE">Trigger Cutscene</option>
+                                <option value="COMBAT">Start Combat</option>
+                                <option value="DEFEND">City Defense Battle</option>
+                                <option value="SIEGE">City Siege Battle</option>
+                                <option value="TRADE">Open Trade</option>
+                                <option value="MAP">Open World Map</option>
+                              </select>
+                            </div>
+
+                            <div>
+                              <label className="block text-[10px] uppercase text-purple-300 mb-1">
+                                Play Cutscene
+                              </label>
+                              <select
+                                value={opt.action.success?.cutsceneId || ''}
                                 onChange={(e) =>
                                   updateEventOption(idx, (o) => ({
                                     ...o,
@@ -1309,19 +1345,19 @@ export const StoryTreeEditor: React.FC<StoryTreeEditorProps> = ({
                                       ...o.action,
                                       success: {
                                         ...(o.action.success || {}),
-                                        trigger: e.target.value as any,
+                                        cutsceneId: e.target.value || undefined,
                                       },
                                     },
                                   }))
                                 }
-                                className="w-full bg-[#111316] border border-white/10 rounded-lg px-2 py-1 text-xs text-stone-200"
+                                className="w-full bg-[#111316] border border-white/10 rounded-lg px-2 py-1 text-xs text-purple-200"
                               >
-                                <option value="CLOSE">Close / Resolve</option>
-                                <option value="COMBAT">Start Combat</option>
-                                <option value="DEFEND">City Defense Battle</option>
-                                <option value="SIEGE">City Siege Battle</option>
-                                <option value="TRADE">Open Trade</option>
-                                <option value="MAP">Open World Map</option>
+                                <option value="">None</option>
+                                {modService.getMergedNarratives().map((scene) => (
+                                  <option key={scene.id} value={scene.id}>
+                                    {scene.title}
+                                  </option>
+                                ))}
                               </select>
                             </div>
                           </div>
@@ -1582,18 +1618,15 @@ export const StoryTreeEditor: React.FC<StoryTreeEditorProps> = ({
                                   </option>
                                 ))}
                               </select>
-                              <input
-                                type="text"
-                                value={(chg.dialogues || []).join(' | ')}
-                                onChange={(e) =>
-                                  updateWorldChange(idx, {
-                                    dialogues: e.target.value
-                                      .split('|')
-                                      .map((s) => s.trim())
-                                      .filter(Boolean),
-                                  })
+                              <DelimitedTextInput
+                                values={chg.dialogues}
+                                onChange={(dialogues) =>
+                                  updateWorldChange(idx, { dialogues })
                                 }
+                                delimiter="|"
+                                joiner=" | "
                                 placeholder="New NPC dialogue lines (separate with |)"
+                                testId={`story-agent-dialogue-${idx}`}
                                 className="bg-[#111316] border border-white/10 rounded px-2.5 py-1 text-xs text-stone-200"
                               />
                             </div>
@@ -1622,19 +1655,17 @@ export const StoryTreeEditor: React.FC<StoryTreeEditorProps> = ({
                     <Sparkles size={13} className="text-[#d9b664]" />
                     <span>Story Flags Granted (Comma-Separated)</span>
                   </h3>
-                  <input
-                    type="text"
-                    value={(formData.storyFlagsGranted || []).join(', ')}
-                    onChange={(e) =>
+                  <DelimitedTextInput
+                    values={formData.storyFlagsGranted}
+                    onChange={(storyFlagsGranted) =>
                       setFormData((prev) => ({
                         ...prev,
-                        storyFlagsGranted: e.target.value
-                          .split(',')
-                          .map((s) => s.trim())
-                          .filter(Boolean),
+                        storyFlagsGranted,
                       }))
                     }
+                    delimiter=","
                     placeholder="e.g., crown_levy_raised, northern_gate_open"
+                    testId="story-flags-granted-input"
                     className="w-full bg-[#0b0d0e] border border-white/10 rounded-lg px-3 py-2 text-xs font-mono text-stone-200"
                   />
                 </div>

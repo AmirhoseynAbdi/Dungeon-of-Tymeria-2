@@ -1,4 +1,4 @@
-import { Agent, ItemDefinition, SkillCheckOutcomeTier } from '../types';
+import { Agent, ItemDefinition, OutcomeDisplayMode, SkillCheckOutcomeTier } from '../types';
 import { ITEM_DEFINITIONS } from '../static/itemData';
 import { getCustomNpcVariables, normalizeAgentVariables } from './variableEngine';
 
@@ -33,8 +33,44 @@ export interface EncounterOutcomeReport {
   rollSummary?: string;
   outcomeTitle?: string;
   outcomeTier?: SkillCheckOutcomeTier;
+  outcomeDisplayMode: OutcomeDisplayMode;
+  customOutcomeText?: string;
+  customOutcomeLines?: string[];
   gains: EncounterGainEntry[];
   success: boolean;
+}
+
+export function parseCustomOutcomeLines(raw?: string): string[] {
+  if (!raw) return [];
+  return raw
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+export interface MarqueeMetrics {
+  isOverflowing: boolean;
+  overflowPx: number;
+  shiftPx: number;
+  durationSec: number;
+}
+
+export function computeMarqueeMetrics(
+  contentWidth: number,
+  viewportWidth: number
+): MarqueeMetrics {
+  const safeContent = Number.isFinite(contentWidth) ? Math.max(0, contentWidth) : 0;
+  const safeViewport = Number.isFinite(viewportWidth) ? Math.max(0, viewportWidth) : 0;
+  if (safeViewport <= 0) {
+    return { isOverflowing: false, overflowPx: 0, shiftPx: 0, durationSec: 0 };
+  }
+  const overflowPx = Math.ceil(safeContent - safeViewport);
+  if (overflowPx <= 2) {
+    return { isOverflowing: false, overflowPx: 0, shiftPx: 0, durationSec: 0 };
+  }
+  const shiftPx = -(overflowPx + 10);
+  const durationSec = Math.max(4, Math.min(14, Number((2.4 + overflowPx / 28).toFixed(2))));
+  return { isOverflowing: true, overflowPx, shiftPx, durationSec };
 }
 
 export function computeTargetVariableGains(
@@ -289,6 +325,8 @@ export function buildEncounterOutcomeReport(params: {
   rollSummary?: string;
   outcomeTitle?: string;
   outcomeTier?: SkillCheckOutcomeTier;
+  outcomeDisplayMode?: OutcomeDisplayMode;
+  customOutcomeText?: string;
   success?: boolean;
   itemsCatalog?: Record<string, ItemDefinition>;
 }): EncounterOutcomeReport {
@@ -304,35 +342,55 @@ export function buildEncounterOutcomeReport(params: {
     rollSummary,
     outcomeTitle,
     outcomeTier,
+    outcomeDisplayMode = 'AUTO',
+    customOutcomeText,
     success = true,
     itemsCatalog = ITEM_DEFINITIONS,
   } = params;
 
   const cleanActionLabel = actionLabel.replace(/\s*\([A-Z]{3}\)\s*/g, '').trim();
-  const gains = [
-    ...computePlayerGains(beforePlayer, afterPlayer, itemsCatalog),
-    ...computeTargetVariableGains(beforeTarget, afterTarget),
-  ];
+  const customLines = parseCustomOutcomeLines(customOutcomeText);
+  const effectiveDisplayMode: OutcomeDisplayMode =
+    outcomeDisplayMode === 'CUSTOM' && customLines.length > 0 ? 'CUSTOM' : 'AUTO';
 
-  // Append faction / world variable notes cleanly without duplicating relation/trust/fear
-  effectNotes
-    .filter((note) => note.startsWith('Faction ') || note.startsWith('World '))
-    .forEach((note, idx) => {
-      gains.push({
-        id: `world_note_${idx}`,
-        kind: 'variable',
-        label: note.startsWith('Faction ') ? 'Faction' : 'World',
-        amountText: note,
-        isPositive: !note.includes('-'),
+  const gains: EncounterGainEntry[] =
+    effectiveDisplayMode === 'CUSTOM'
+      ? []
+      : [
+          ...computePlayerGains(beforePlayer, afterPlayer, itemsCatalog),
+          ...computeTargetVariableGains(beforeTarget, afterTarget),
+        ];
+
+  if (effectiveDisplayMode === 'AUTO') {
+    // Append faction / world variable notes cleanly without duplicating relation/trust/fear
+    effectNotes
+      .filter((note) => note.startsWith('Faction ') || note.startsWith('World '))
+      .forEach((note, idx) => {
+        gains.push({
+          id: `world_note_${idx}`,
+          kind: 'variable',
+          label: note.startsWith('Faction ') ? 'Faction' : 'World',
+          amountText: note,
+          isPositive: !note.includes('-'),
+        });
       });
-    });
+  }
 
   const cleanedLogs = logs.map((l) => l.trim()).filter(Boolean);
 
   const headline =
     cleanedLogs.length > 0
       ? cleanedLogs[cleanedLogs.length - 1]
-      : `You chose "${cleanActionLabel}" with ${targetAgent.name}.`;
+      : effectiveDisplayMode === 'CUSTOM'
+        ? customLines[0]
+        : `You chose "${cleanActionLabel}" with ${targetAgent.name}.`;
+
+  const narrativeMessages =
+    cleanedLogs.length > 0
+      ? cleanedLogs
+      : effectiveDisplayMode === 'CUSTOM'
+        ? []
+        : [headline];
 
   return {
     id: `outcome_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -341,10 +399,13 @@ export function buildEncounterOutcomeReport(params: {
     agentIcon: targetAgent.icon,
     actionLabel: cleanActionLabel,
     headline,
-    narrativeMessages: cleanedLogs.length > 0 ? cleanedLogs : [headline],
+    narrativeMessages,
     rollSummary,
     outcomeTitle,
     outcomeTier,
+    outcomeDisplayMode: effectiveDisplayMode,
+    customOutcomeText: effectiveDisplayMode === 'CUSTOM' ? customLines.join('\n') : undefined,
+    customOutcomeLines: effectiveDisplayMode === 'CUSTOM' ? customLines : undefined,
     gains,
     success,
   };

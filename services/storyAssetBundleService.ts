@@ -9,7 +9,8 @@ import {
   StoryPackManifest,
 } from '../types';
 import { ModStorageData, modService } from './modService';
-import { assetService, GENERATED_ASSETS } from './assetService';
+import { assetService } from './assetService';
+import { resolvePackAssetTheme } from './gothamAssetPack';
 import {
   ALL_BUILTIN_SOUND_DESCRIPTORS,
   bytesToDataUrl,
@@ -34,6 +35,7 @@ import {
 export interface AssetCollectionOptions {
   includeBuiltinPhotos?: boolean;
   includeBuiltinSounds?: boolean;
+  manifest?: StoryPackManifest | null;
 }
 
 export interface CollectedAssetsResult {
@@ -170,6 +172,11 @@ export function collectStoryAssets(
   data: ModStorageData,
   options: AssetCollectionOptions = {}
 ): CollectedAssetsResult {
+  const effectiveManifest = options.manifest ?? data.activeStoryPack ?? null;
+  const previousPackTheme = assetService.getPackAssetTheme();
+  const targetPackTheme = resolvePackAssetTheme(effectiveManifest);
+  assetService.setPackAssetTheme(targetPackTheme);
+  try {
   const includeBuiltinPhotos = options.includeBuiltinPhotos ?? true;
   const includeBuiltinSounds = options.includeBuiltinSounds ?? true;
 
@@ -287,10 +294,20 @@ export function collectStoryAssets(
     });
   } else if (includeBuiltinPhotos) {
     registerImage({
-      idHint: 'realm-world-map',
-      label: 'Realm World Map',
+      idHint:
+        targetPackTheme === 'gotham'
+          ? 'gotham-world-map'
+          : targetPackTheme === 'mario'
+            ? 'mario-world-map'
+            : 'realm-world-map',
+      label:
+        targetPackTheme === 'gotham'
+          ? 'Gotham City Skyline Map'
+          : targetPackTheme === 'mario'
+            ? 'Mushroom Kingdom World Map'
+            : 'Realm World Map',
       kind: 'map',
-      sourceUrl: GENERATED_ASSETS.realmBackdrop,
+      sourceUrl: assetService.getWorldMapUrlForPack(effectiveManifest),
       origin: 'builtin',
       slotKey: 'world_map',
     });
@@ -344,7 +361,7 @@ export function collectStoryAssets(
         slotKey: agent.id,
       });
     } else if (includeBuiltinPhotos) {
-      const resolvedUrl = assetService.getAvatarUrl(rawAvatar);
+      const resolvedUrl = assetService.getAvatarUrl(rawAvatar, agent.name);
       if (resolvedUrl && !resolvedUrl.startsWith('data:image/svg+xml')) {
         const fileBase = resolvedUrl.split('/').pop()?.replace(/\.[^.]+$/, '') || agent.id;
         registerImage({
@@ -576,6 +593,9 @@ export function collectStoryAssets(
     entries,
     summary: summarizeAssetEntries(entries),
   };
+  } finally {
+    assetService.setPackAssetTheme(previousPackTheme);
+  }
 }
 
 async function defaultBrowserFetchBinary(
@@ -725,6 +745,7 @@ export async function buildStoryBundleZip(
   const collected = collectStoryAssets(basePack.data, {
     includeBuiltinPhotos: options.includeBuiltinPhotos ?? true,
     includeBuiltinSounds: options.includeBuiltinSounds ?? true,
+    manifest: basePack.manifest,
   });
 
   const zip = new JSZip();
@@ -829,6 +850,7 @@ export async function buildStoryPackJsonWithEmbeddedAssets(
   const collected = collectStoryAssets(basePack.data, {
     includeBuiltinPhotos: options.includeBuiltinPhotos ?? false,
     includeBuiltinSounds: options.includeBuiltinSounds ?? false,
+    manifest: basePack.manifest,
   });
 
   const embeddedEntries: StoryPackAssetEntry[] = [];

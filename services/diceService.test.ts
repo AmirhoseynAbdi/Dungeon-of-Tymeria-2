@@ -6,6 +6,7 @@ import {
   rollDiceDetailed,
   getD20FaceValueForRange,
   projectD20Mesh,
+  computeDiceDropFrame,
 } from './diceService';
 
 test('parseDiceRange parses standard dice strings and explicit ranges into clear labels', () => {
@@ -76,4 +77,35 @@ test('projectD20Mesh projects a closed 10-visible-face icosahedron at rest with 
   assert.ok(frontFace.normalZ > 0.999, `Expected normalZ ~ 1.0, got ${frontFace.normalZ}`);
   assert.ok(Math.abs(frontFace.centroidX - 100) < 0.5, `Expected centered X, got ${frontFace.centroidX}`);
   assert.ok(Math.abs(frontFace.centroidY - 100) < 0.5, `Expected centered Y, got ${frontFace.centroidY}`);
+});
+
+test('computeDiceDropFrame drops from above, bounces with impact pulse, and settles cleanly at rest', () => {
+  const start = computeDiceDropFrame(0, { dropHeightPx: 320, driftXPx: -60 });
+  assert.equal(start.offsetY, -320);
+  assert.equal(start.offsetX, -60);
+  assert.equal(start.bounceStage, 0);
+  assert.ok(start.shadowOpacity < 0.25, 'Shadow should be faint high in the air');
+
+  const firstImpact = computeDiceDropFrame(0.44, { dropHeightPx: 320, driftXPx: -60 });
+  assert.equal(firstImpact.bounceStage, 1);
+  assert.equal(firstImpact.offsetY, 0);
+  assert.ok(firstImpact.impactPulse > 0.9, 'First impact should spike impactPulse');
+
+  const bouncePeak = computeDiceDropFrame(0.59, { dropHeightPx: 320, driftXPx: -60 });
+  assert.equal(bouncePeak.bounceStage, 1);
+  assert.ok(bouncePeak.offsetY < -60, 'Die should bounce clearly upward after first impact');
+
+  const secondBounce = computeDiceDropFrame(0.75, { dropHeightPx: 320, driftXPx: -60 });
+  assert.equal(secondBounce.bounceStage, 2);
+  assert.ok(secondBounce.impactPulse > 0.4, 'Second impact should trigger a smaller pulse');
+
+  const settled = computeDiceDropFrame(1, { dropHeightPx: 320, driftXPx: -60 });
+  assert.equal(settled.offsetX, 0);
+  assert.equal(settled.offsetY, 0);
+  assert.equal(settled.rx, 0);
+  assert.equal(settled.ry, 0);
+  assert.equal(settled.rz, 0);
+  assert.equal(settled.scale, 1);
+  assert.equal(settled.bounceStage, 3);
+  assert.ok(settled.shadowOpacity > 0.5, 'Shadow should be tight and dark at rest');
 });

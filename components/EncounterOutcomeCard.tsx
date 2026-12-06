@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { motion } from 'framer-motion';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { motion, useMotionValue } from 'framer-motion';
 import {
   ArrowRight,
   Coins,
@@ -13,12 +13,17 @@ import {
   Activity,
   HeartHandshake,
   SlidersHorizontal,
+  ScrollText,
 } from 'lucide-react';
 import { WorldNode } from '../types';
-import { EncounterOutcomeReport, EncounterGainEntry } from '../services/encounterOutcomeService';
+import {
+  EncounterOutcomeReport,
+  EncounterGainEntry,
+  MarqueeMetrics,
+  computeMarqueeMetrics,
+} from '../services/encounterOutcomeService';
 import { assetService } from '../services/assetService';
 import { PopupBiomeStage } from './PopupBiomeStage';
-import { useMotionValue } from 'framer-motion';
 
 interface EncounterOutcomeCardProps {
   report: EncounterOutcomeReport;
@@ -29,6 +34,92 @@ interface EncounterOutcomeCardProps {
 }
 
 const MotionDiv = motion.div as any;
+
+interface MarqueeTextProps {
+  text: string;
+  className?: string;
+  testId?: string;
+}
+
+const MarqueeText: React.FC<MarqueeTextProps> = ({ text, className = '', testId }) => {
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const textRef = useRef<HTMLSpanElement | null>(null);
+  const [metrics, setMetrics] = useState<MarqueeMetrics>({
+    isOverflowing: false,
+    overflowPx: 0,
+    shiftPx: 0,
+    durationSec: 0,
+  });
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const viewportEl = viewportRef.current;
+      const textEl = textRef.current;
+      if (!viewportEl || !textEl) return;
+      const next = computeMarqueeMetrics(textEl.scrollWidth, viewportEl.clientWidth);
+      setMetrics((prev) =>
+        prev.isOverflowing === next.isOverflowing &&
+        prev.shiftPx === next.shiftPx &&
+        prev.durationSec === next.durationSec
+          ? prev
+          : next
+      );
+    };
+
+    measure();
+    const rafId = window.requestAnimationFrame(measure);
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && viewportRef.current) {
+      observer = new ResizeObserver(measure);
+      observer.observe(viewportRef.current);
+      if (textRef.current) observer.observe(textRef.current);
+    }
+
+    let cancelled = false;
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        if (!cancelled) measure();
+      });
+    }
+
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(rafId);
+      observer?.disconnect();
+    };
+  }, [text]);
+
+  return (
+    <div
+      ref={viewportRef}
+      data-testid={testId}
+      data-overflowing={metrics.isOverflowing ? 'true' : 'false'}
+      title={text}
+      className={`relative overflow-hidden whitespace-nowrap ${
+        metrics.isOverflowing ? 'outcome-marquee-viewport' : ''
+      } ${className}`}
+    >
+      <span
+        ref={textRef}
+        className={
+          metrics.isOverflowing
+            ? 'outcome-marquee-track'
+            : 'inline-block whitespace-nowrap'
+        }
+        style={
+          metrics.isOverflowing
+            ? ({
+                '--marquee-shift': `${metrics.shiftPx}px`,
+                '--marquee-duration': `${metrics.durationSec}s`,
+              } as React.CSSProperties)
+            : undefined
+        }
+      >
+        {text}
+      </span>
+    </div>
+  );
+};
 
 export const EncounterOutcomeCard: React.FC<EncounterOutcomeCardProps> = ({
   report,
@@ -102,6 +193,11 @@ export const EncounterOutcomeCard: React.FC<EncounterOutcomeCardProps> = ({
     return <Package size={16} className="text-[#b6a68d] shrink-0" />;
   };
 
+  const isCustomOutcomeMode =
+    report.outcomeDisplayMode === 'CUSTOM' &&
+    Array.isArray(report.customOutcomeLines) &&
+    report.customOutcomeLines.length > 0;
+
   return (
     <div
       data-testid="encounter-outcome-card"
@@ -124,7 +220,7 @@ export const EncounterOutcomeCard: React.FC<EncounterOutcomeCardProps> = ({
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: -16, scale: 0.97 }}
         transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-        className={`relative z-30 w-full max-w-md rounded-2xl border bg-[#1b1612]/96 p-5 sm:p-6 shadow-2xl flex flex-col gap-4 ${
+        className={`relative z-30 w-full max-w-md max-h-full overflow-y-auto rounded-2xl border bg-[#1b1612]/96 p-5 sm:p-6 shadow-2xl flex flex-col gap-4 ${
           report.outcomeTier === 'CRITICAL_SUCCESS'
             ? 'border-[#dfb563]/60'
             : report.outcomeTier === 'CRITICAL_FAILURE'
@@ -143,14 +239,14 @@ export const EncounterOutcomeCard: React.FC<EncounterOutcomeCardProps> = ({
               className="w-full h-full object-cover object-[50%_15%]"
             />
           </div>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 group">
             <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#dfb563]">
               {report.success ? (
                 <CheckCircle2 size={13} className="text-[#59a976] shrink-0" />
               ) : (
                 <AlertCircle size={13} className="text-[#cf564e] shrink-0" />
               )}
-              <span className="truncate">{report.actionLabel}</span>
+              <MarqueeText text={report.actionLabel} className="min-w-0 flex-1" />
             </div>
             <h3 className="font-serif font-semibold text-base sm:text-lg text-[#f4ead5] truncate mt-0.5">
               {report.agentName}
@@ -170,7 +266,7 @@ export const EncounterOutcomeCard: React.FC<EncounterOutcomeCardProps> = ({
         {(report.outcomeTier || report.outcomeTitle) && (
           <div
             data-testid="outcome-tier-badge"
-            className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border font-mono text-[11px] uppercase tracking-wider ${
+            className={`group flex items-center justify-between gap-2 px-3 py-2 rounded-xl border font-mono text-[11px] uppercase tracking-wider ${
               report.outcomeTier === 'CRITICAL_SUCCESS'
                 ? 'bg-[#2a2112] border-[#dfb563]/65 text-[#f6d98c]'
                 : report.outcomeTier === 'ALT_SUCCESS'
@@ -196,55 +292,93 @@ export const EncounterOutcomeCard: React.FC<EncounterOutcomeCardProps> = ({
                         : 'Check Failed'}
             </span>
             {report.outcomeTitle && (
-              <span className="font-serif normal-case tracking-normal text-xs font-semibold text-[#f4ead5] truncate">
-                {report.outcomeTitle}
-              </span>
+              <MarqueeText
+                text={report.outcomeTitle}
+                className="font-serif normal-case tracking-normal text-xs font-semibold text-[#f4ead5] min-w-0 max-w-[60%]"
+              />
             )}
           </div>
         )}
 
         {/* Outcome Narrative */}
-        <div className="space-y-1.5">
-          <div className="text-[10px] font-mono uppercase tracking-widest text-[#9d8e77]">
-            Outcome
+        {report.narrativeMessages.length > 0 && (
+          <div className="space-y-1.5">
+            <div className="text-[10px] font-mono uppercase tracking-widest text-[#9d8e77]">
+              Outcome
+            </div>
+            <div className="rounded-xl bg-[#241d17]/90 border border-[#e8ce9e]/12 p-3.5 space-y-1.5">
+              {report.narrativeMessages.map((msg, idx) => (
+                <p
+                  key={idx}
+                  className="font-serif text-xs sm:text-sm text-[#f4ead5] leading-relaxed"
+                >
+                  {msg}
+                </p>
+              ))}
+            </div>
           </div>
-          <div className="rounded-xl bg-[#241d17]/90 border border-[#e8ce9e]/12 p-3.5 space-y-1.5">
-            {report.narrativeMessages.map((msg, idx) => (
-              <p
-                key={idx}
-                className="font-serif text-xs sm:text-sm text-[#f4ead5] leading-relaxed"
-              >
-                {msg}
-              </p>
-            ))}
-          </div>
-        </div>
+        )}
 
-        {/* Gains & Changes */}
+        {/* Gains & Effects (Systemic Auto Modules OR Designer Custom Outcome Text) */}
         <div className="space-y-2">
           <div className="text-[10px] font-mono uppercase tracking-widest text-[#9d8e77]">
-            Gains &amp; Effects
+            {isCustomOutcomeMode ? 'Outcome Summary' : 'Gains & Effects'}
           </div>
-          {report.gains.length > 0 ? (
+          {isCustomOutcomeMode ? (
+            <div
+              data-testid="custom-outcome-display"
+              className="space-y-2"
+            >
+              {report.customOutcomeLines!.map((line, idx) => (
+                <MotionDiv
+                  key={`custom_outcome_${idx}`}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.24, delay: idx * 0.05 }}
+                  className={`flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm leading-relaxed font-serif ${
+                    report.success
+                      ? 'bg-[#17231b]/95 border-[#59a976]/40 text-[#e7f4eb]'
+                      : 'bg-[#261515]/95 border-[#cf564e]/45 text-[#f7dcd9]'
+                  }`}
+                >
+                  <ScrollText
+                    size={15}
+                    className={`shrink-0 mt-0.5 ${
+                      report.success ? 'text-[#dfb563]' : 'text-[#cf564e]'
+                    }`}
+                  />
+                  <span className="min-w-0 flex-1 break-words">{line}</span>
+                </MotionDiv>
+              ))}
+            </div>
+          ) : report.gains.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {report.gains.map((gain) => (
                 <MotionDiv
                   key={gain.id}
+                  data-testid="outcome-gain-module"
+                  tabIndex={0}
                   initial={{ opacity: 0, scale: 0.94 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ duration: 0.24, delay: 0.05 }}
-                  className={`flex items-center gap-2.5 px-3 py-2 rounded-xl border font-mono text-xs tabular-nums ${
+                  className={`group flex items-center gap-2.5 px-3 py-2 rounded-xl border font-mono text-xs tabular-nums overflow-hidden ${
                     gain.isPositive
                       ? 'bg-[#17231b] border-[#59a976]/35 text-[#a5dcba]'
                       : 'bg-[#261515] border-[#cf564e]/40 text-[#f4c0bc]'
                   }`}
                 >
                   {renderGainIcon(gain)}
-                  <div className="min-w-0 flex-1">
-                    <div className="font-bold truncate">{gain.amountText}</div>
-                    <div className="text-[10px] text-[#b6a68d] truncate font-sans">
-                      {gain.label}
-                    </div>
+                  <div className="min-w-0 flex-1 overflow-hidden">
+                    <MarqueeText
+                      text={gain.amountText}
+                      className="font-bold"
+                      testId="outcome-gain-amount"
+                    />
+                    <MarqueeText
+                      text={gain.label}
+                      className="text-[10px] text-[#b6a68d] font-sans"
+                      testId="outcome-gain-label"
+                    />
                   </div>
                 </MotionDiv>
               ))}

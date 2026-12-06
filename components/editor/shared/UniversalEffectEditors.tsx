@@ -528,10 +528,10 @@ export const CinematicEffectEditor: React.FC<{
     <div className="bg-stone-900/70 border border-purple-900/50 rounded-lg p-2.5 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-purple-300">
-          <Film size={12} /> Trigger Cinematic / Director Cutscene
+          <Film size={12} /> Trigger Cutscene
         </span>
         <select
-          aria-label="Cinematic trigger mode"
+          aria-label="Cutscene trigger mode"
           value={mode}
           onChange={(e) => {
             if (e.target.value === 'inline') {
@@ -550,22 +550,22 @@ export const CinematicEffectEditor: React.FC<{
           }}
           className="bg-stone-950 text-xs text-purple-200 border border-stone-700 rounded px-2 py-1"
         >
-          <option value="sceneId">Play Saved Cinematic / Director Scene</option>
-          <option value="inline">Quick Inline Cutscene (Title + Text + Media)</option>
+          <option value="sceneId">Play Saved Cutscene</option>
+          <option value="inline">Quick Inline Cutscene</option>
         </select>
       </div>
 
       {mode === 'sceneId' ? (
         <select
-          aria-label="Saved cinematic scene"
+          aria-label="Saved cutscene"
           value={typeof effect.value === 'string' ? effect.value : ''}
           onChange={(e) => onChange({ value: e.target.value })}
           className="w-full bg-stone-950 text-xs text-white border border-stone-700 rounded px-2 py-1.5"
         >
-          <option value="">Select Narrative / Cinematic / Director Scene...</option>
+          <option value="">Select Cutscene...</option>
           {scenes.map((s) => (
             <option key={s.id} value={s.id}>
-              [{s.kind}] {s.title} ({s.id})
+              {s.title} ({s.beats.length} {s.beats.length === 1 ? 'beat' : 'beats'})
             </option>
           ))}
         </select>
@@ -830,7 +830,7 @@ export const CombatOutcomesSection: React.FC<CombatOutcomesSectionProps> = ({
               value={(branchOutcome.nextDialogues || []).join('\n')}
               onChange={(e) => {
                 const raw = e.target.value;
-                updateBranch({ nextDialogues: raw.trim() ? raw.split('\n') : undefined });
+                updateBranch({ nextDialogues: raw.length > 0 ? raw.split('\n') : undefined });
               }}
               placeholder="Updates target NPC dialogue after battle..."
               className="w-full bg-stone-900 border border-stone-700 rounded px-2 py-1.5 text-xs text-stone-200 font-serif"

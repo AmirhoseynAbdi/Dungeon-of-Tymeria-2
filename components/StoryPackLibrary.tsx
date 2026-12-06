@@ -40,7 +40,7 @@ import {
   inspectStoryBundleZip,
 } from '../services/storyAssetBundleService';
 import { SaveProfileSummary, storageService } from '../services/storageService';
-import { assetService } from '../services/assetService';
+import { assetService, GENERATED_ASSETS } from '../services/assetService';
 import { audioService } from '../services/audioService';
 import {
   RETRO_MENU_TRACKS,
@@ -410,10 +410,10 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
       data-testid="story-pack-library"
       className="h-full w-full bg-[#120f0c] flex flex-col relative overflow-y-auto px-4 sm:px-8 py-6"
     >
-      {/* Subtle Moonlit Backdrop */}
+      {/* Subtle Engine Backdrop */}
       <div
-        className="fixed inset-0 bg-cover bg-center opacity-28 pointer-events-none"
-        style={{ backgroundImage: `url("${assetService.getWorldMapUrl()}")` }}
+        className="fixed inset-0 bg-cover bg-center opacity-25 pointer-events-none"
+        style={{ backgroundImage: `url("${GENERATED_ASSETS.realmBackdrop}")` }}
       />
       <div className="fixed inset-0 bg-gradient-to-b from-[#0d0a08]/88 via-[#120f0c]/82 to-[#0d0a08]/96 pointer-events-none" />
 
@@ -478,10 +478,10 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                 }
                 if (onToggleMenuMusic) onToggleMenuMusic();
               }}
-              className={`inline-flex items-center gap-2 text-xs bg-[#1b1612]/94 border rounded-xl px-3.5 py-2 transition-colors cursor-pointer whitespace-nowrap ${
+              className={`inline-flex items-center gap-2 text-xs bg-[#1b1612]/90 hover:bg-[#241d17] rounded-xl px-3.5 py-2 transition-colors cursor-pointer whitespace-nowrap shadow-sm ${
                 isMusicMuted
-                  ? 'border-[#e8ce9e]/14 text-[#9d8e77] hover:text-[#ddd0b8]'
-                  : 'border-[#dfb563]/35 text-[#f4ead5] hover:border-[#dfb563]/65'
+                  ? 'text-[#9d8e77] hover:text-[#ddd0b8]'
+                  : 'text-[#f4ead5]'
               }`}
             >
               {isMusicMuted ? (
@@ -499,7 +499,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
             </button>
 
             {account ? (
-              <div className="flex items-center gap-3 text-xs text-[#ddd0b8] bg-[#1b1612]/94 border border-[#e8ce9e]/16 rounded-xl px-3.5 py-2">
+              <div className="flex items-center gap-3 text-xs text-[#ddd0b8] bg-[#1b1612]/90 rounded-xl px-3.5 py-2 shadow-sm">
                 <div className="flex items-center gap-2 min-w-0">
                   <User size={13} className="text-[#dfb563] shrink-0" />
                   <span className="font-medium text-[#f4ead5] truncate max-w-[140px]">
@@ -521,14 +521,14 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                     audioService.playUiSound('click');
                     void signOutAccount();
                   }}
-                  className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#b6a68d] hover:text-[#f4ead5] pl-2 border-l border-[#e8ce9e]/14 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#b6a68d] hover:text-[#f4ead5] pl-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <LogOut size={12} />
                   <span>Sign Out</span>
                 </button>
               </div>
             ) : (
-              <div className="flex items-center gap-3 text-xs text-[#b6a68d] bg-[#1b1612]/94 border border-[#e8ce9e]/16 rounded-xl px-3.5 py-2">
+              <div className="flex items-center gap-3 text-xs text-[#b6a68d] bg-[#1b1612]/90 rounded-xl px-3.5 py-2 shadow-sm">
                 <span className="whitespace-nowrap">Guest Mode</span>
                 <button
                   type="button"
@@ -536,7 +536,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                     audioService.playUiSound('click');
                     onOpenAuth();
                   }}
-                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#dfb563] hover:text-[#ecc981] pl-2.5 border-l border-[#e8ce9e]/14 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#dfb563] hover:text-[#ecc981] pl-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <LogIn size={12} />
                   <span>Sign In</span>
@@ -569,10 +569,10 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                 setDrawer((cur) => (cur === 'import' ? 'none' : 'import'));
               }}
               aria-expanded={drawer === 'import'}
-              className={`min-h-[42px] px-4 py-2 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
+              className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shadow-sm ${
                 drawer === 'import'
-                  ? 'bg-[#241d17] border-[#dfb563]/65 text-[#f4ead5]'
-                  : 'bg-[#1b1612] border-[#e8ce9e]/16 text-[#ddd0b8] hover:border-[#dfb563]/55 hover:text-[#f4ead5]'
+                  ? 'bg-[#2a2117] text-[#dfb563]'
+                  : 'bg-[#1b1612] hover:bg-[#241d17] text-[#ddd0b8] hover:text-[#f4ead5]'
               }`}
             >
               <Upload size={14} className="text-[#dfb563]" />
@@ -588,7 +588,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                 setDrawer((cur) => (cur === 'create' ? 'none' : 'create'));
               }}
               aria-expanded={drawer === 'create'}
-              className="min-h-[42px] px-4 py-2 rounded-xl bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+              className="min-h-[42px] px-4 py-2 rounded-xl bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shadow-md"
             >
               <FolderPlus size={14} />
               <span>New Story Pack</span>
@@ -601,10 +601,10 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
           <div
             role="status"
             data-testid="library-feedback"
-            className={`mb-5 px-4 py-3 rounded-xl border text-xs flex items-center justify-between gap-3 ${
+            className={`mb-5 px-4 py-3 rounded-xl text-xs flex items-center justify-between gap-3 shadow-md ${
               feedback.ok
-                ? 'bg-[#1b221c] border-[#59a976]/40 text-[#c9ebd3]'
-                : 'bg-[#261615] border-[#cf564e]/45 text-[#f4c6c3]'
+                ? 'bg-[#1b221c] text-[#c9ebd3]'
+                : 'bg-[#261615] text-[#f4c6c3]'
             }`}
           >
             <div className="flex items-center gap-2 min-w-0">
@@ -649,6 +649,44 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                 className="p-1.5 rounded-lg text-[#9d8e77] hover:text-[#f4ead5] hover:bg-[#241d17] cursor-pointer"
               >
                 <X size={16} />
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-medium text-[#9d8e77]">Quick Presets:</span>
+              <button
+                type="button"
+                data-testid="preset-gotham-btn"
+                onClick={() => {
+                  audioService.playUiSound('click');
+                  setNewName('Gotham: Nocturne of Shadows');
+                  setNewAuthor('Dark Knight Chronicles');
+                  setNewDescription(
+                    'Six-district Gotham noir thriller with branching doctrines, high-stakes quests, animated cinematics, and devastating consequences.'
+                  );
+                  setNewTemplate('DEFAULT_COPY');
+                  setCreateError(null);
+                }}
+                className="px-2.5 py-1 rounded-lg bg-[#241d17] hover:bg-[#31271e] border border-[#dfb563]/30 text-[11px] font-semibold text-[#ecc981] transition-colors cursor-pointer"
+              >
+                Batman · Gotham: Nocturne of Shadows
+              </button>
+              <button
+                type="button"
+                data-testid="preset-mario-btn"
+                onClick={() => {
+                  audioService.playUiSound('click');
+                  setNewName('Super Mario: Star Kingdom');
+                  setNewAuthor('Mushroom Kingdom Tales');
+                  setNewDescription(
+                    'Adventure across Toad Town and Bowser’s Fortress to rescue the Grand Power Star.'
+                  );
+                  setNewTemplate('DEFAULT_COPY');
+                  setCreateError(null);
+                }}
+                className="px-2.5 py-1 rounded-lg bg-[#241d17] hover:bg-[#31271e] border border-[#e8ce9e]/18 text-[11px] font-medium text-[#ddd0b8] transition-colors cursor-pointer"
+              >
+                Super Mario: Star Kingdom
               </button>
             </div>
 
@@ -919,16 +957,31 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
               const isConfirming = confirmAction?.packId === pack.id ? confirmAction.type : null;
               const isBusy = busyPackId === pack.id;
 
+              const packCoverUrl = assetService.getWorldMapUrlForPack(pack.manifest);
+
               return (
                 <article
                   key={pack.id}
                   data-testid={`story-pack-card-${pack.id}`}
-                  className={`bg-[#1b1612]/96 rounded-2xl p-5 flex flex-col justify-between gap-4 border transition-colors ${
+                  className={`bg-[#1b1612]/96 rounded-2xl overflow-hidden flex flex-col justify-between border transition-colors ${
                     isActive
                       ? 'border-[#dfb563]/60'
                       : 'border-[#e8ce9e]/14 hover:border-[#dfb563]/40'
                   }`}
                 >
+                  {/* Pack-Scoped World Vista Banner */}
+                  <div className="relative h-28 w-full bg-[#120f0c] overflow-hidden shrink-0 border-b border-[#e8ce9e]/10">
+                    <img
+                      data-testid={`story-pack-cover-${pack.id}`}
+                      src={packCoverUrl}
+                      alt={`${pack.manifest.name} world art`}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover object-center"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#1b1612] via-[#1b1612]/25 to-transparent pointer-events-none" />
+                  </div>
+
+                  <div className="p-5 flex-1 flex flex-col justify-between gap-4">
                   {isEditing ? (
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
@@ -1085,7 +1138,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                               className={`flex-1 min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60 ${
                                 isActive
                                   ? 'bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c]'
-                                  : 'bg-[#241d17] hover:bg-[#dfb563] text-[#f4ead5] hover:text-[#120f0c] border border-[#e8ce9e]/16'
+                                  : 'bg-[#261e17] hover:bg-[#dfb563] text-[#f4ead5] hover:text-[#120f0c]'
                               }`}
                             >
                               {isBusy ? (
@@ -1102,7 +1155,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                               aria-label={`Edit ${pack.manifest.name} in Studio`}
                               disabled={Boolean(busyPackId)}
                               onClick={() => void handleEditPack(pack.id)}
-                              className="min-h-[42px] px-3.5 py-2 rounded-xl bg-[#241d17] hover:bg-[#2d251d] border border-[#e8ce9e]/16 text-[#ddd0b8] hover:text-[#f4ead5] text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                              className="min-h-[42px] px-3.5 py-2 rounded-xl bg-[#261e17] hover:bg-[#33291f] text-[#ddd0b8] hover:text-[#f4ead5] text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                             >
                               <Wrench size={13} className="text-[#dfb563]" />
                               <span>Edit</span>
@@ -1110,7 +1163,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                           </div>
 
                           {/* Secondary Utility Strip */}
-                          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#e8ce9e]/10 text-[11px] text-[#9d8e77]">
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-[11px] text-[#9d8e77]">
                             <div className="flex items-center gap-3">
                               <button
                                 type="button"
@@ -1195,6 +1248,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                       )}
                     </div>
                   )}
+                  </div>
                 </article>
               );
             })}

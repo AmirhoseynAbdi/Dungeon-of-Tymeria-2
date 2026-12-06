@@ -220,7 +220,7 @@ export const EntityManager: React.FC<EntityManagerProps> = ({
   const handleUpdateEventOption = (
     evt: EventDefinition,
     optionIdx: number,
-    updates: { label?: string; actionId?: string; trigger?: string; log?: string }
+    updates: { label?: string; actionId?: string; trigger?: string; cutsceneId?: string; log?: string }
   ) => {
     const nextOptions = evt.options.map((opt, idx) => {
       if (idx !== optionIdx) return opt;
@@ -234,11 +234,14 @@ export const EntityManager: React.FC<EntityManagerProps> = ({
           };
         }
       }
-      if (updates.trigger !== undefined || updates.log !== undefined) {
+      if (updates.trigger !== undefined || updates.log !== undefined || updates.cutsceneId !== undefined) {
         nextAction.success = {
           ...(nextAction.success || {}),
           ...(updates.trigger !== undefined
             ? { trigger: (updates.trigger || undefined) as any }
+            : {}),
+          ...(updates.cutsceneId !== undefined
+            ? { cutsceneId: updates.cutsceneId || undefined }
             : {}),
           ...(updates.log !== undefined ? { log: updates.log } : {})
         };
@@ -434,7 +437,7 @@ export const EntityManager: React.FC<EntityManagerProps> = ({
     },
     {
       id: 'events',
-      label: 'Card Events & Options',
+      label: 'Action Templates',
       count: eventsList.length,
       icon: <BookOpen size={15} />,
       editorKey: 'events'
@@ -455,7 +458,7 @@ export const EntityManager: React.FC<EntityManagerProps> = ({
     },
     {
       id: 'actions',
-      label: 'Actions',
+      label: 'Card Actions',
       count: Object.keys(actionsMap).length,
       icon: <Terminal size={15} />,
       editorKey: 'actions'
@@ -816,7 +819,7 @@ export const EntityManager: React.FC<EntityManagerProps> = ({
                               </button>
                             </div>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                               <div>
                                 <label className="block text-[9px] uppercase font-bold text-stone-500 mb-0.5">
                                   Option Label
@@ -848,6 +851,31 @@ export const EntityManager: React.FC<EntityManagerProps> = ({
                                   {Object.keys(actionsMap).map(actId => (
                                     <option key={actId} value={actId}>
                                       {actId}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+
+                              <div>
+                                <label className="block text-[9px] uppercase font-bold text-purple-300 mb-0.5">
+                                  Trigger Cutscene
+                                </label>
+                                <select
+                                  value={opt.action?.success?.cutsceneId || ''}
+                                  onChange={e =>
+                                    handleUpdateEventOption(evt, idx, {
+                                      cutsceneId: e.target.value,
+                                      ...(e.target.value && !opt.action?.success?.trigger
+                                        ? { trigger: 'CUTSCENE' }
+                                        : {}),
+                                    })
+                                  }
+                                  className="w-full bg-stone-950 border border-stone-800 rounded px-2 py-1 text-xs text-purple-200"
+                                >
+                                  <option value="">None</option>
+                                  {modService.getMergedNarratives().map(scene => (
+                                    <option key={scene.id} value={scene.id}>
+                                      {scene.title}
                                     </option>
                                   ))}
                                 </select>

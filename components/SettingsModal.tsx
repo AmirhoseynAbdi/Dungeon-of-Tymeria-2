@@ -11,6 +11,8 @@ import {
   Type,
   LogOut,
   X,
+  Image as ImageIcon,
+  Upload,
 } from 'lucide-react';
 import { audioService } from '../services/audioService';
 import {
@@ -24,7 +26,14 @@ import {
 } from '../services/retroMenuMusicEngine';
 import { hapticService } from '../services/hapticService';
 import { FONT_PRESETS, resolveFontPreset } from '../services/fontService';
-import { AmbientCadence, EnvironmentThemeId, FontPresetId, GameSettings } from '../types';
+import { SCREEN_BACKDROP_PRESETS, resolveScreenBackdrop } from '../services/cardVisualService';
+import {
+  AmbientCadence,
+  EnvironmentThemeId,
+  FontPresetId,
+  GameSettings,
+  ScreenBackdropId,
+} from '../types';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -238,7 +247,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     audioService.playUiSound('click');
   };
 
+  const handleScreenBackdropChange = (screenBackdrop: ScreenBackdropId) => {
+    onUpdateSettings({ screenBackdrop });
+    audioService.playUiSound('click');
+  };
+
+  const handleCustomBackdropUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        onUpdateSettings({
+          screenBackdrop: 'custom',
+          customScreenBackdropUrl: reader.result,
+        });
+        audioService.playUiSound('success');
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   const activeFontPreset = resolveFontPreset(settings.fontFamily);
+  const activeScreenBackdrop = resolveScreenBackdrop(
+    settings.screenBackdrop,
+    settings.customScreenBackdropUrl
+  );
 
   const handleExitToMenu = () => {
     audioService.playUiSound('click');
@@ -687,6 +721,79 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     {size}
                   </button>
                 ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Independent Whole-Screen Backdrop Settings */}
+          <div className="space-y-3 rounded-xl bg-[#111316] border border-white/10 p-3.5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[11px] font-semibold text-[#d9b664] uppercase tracking-widest flex items-center gap-1.5">
+                <ImageIcon size={13} />
+                <span>Screen Backdrop</span>
+              </h3>
+              <span className="font-mono text-[10px] text-stone-400">
+                {activeScreenBackdrop.name}
+              </span>
+            </div>
+            <p className="text-[11px] text-stone-400 leading-snug">
+              Independent background behind the encounter card (separate from each card&apos;s location scene).
+            </p>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              {SCREEN_BACKDROP_PRESETS.map((preset) => {
+                const isSelected = activeScreenBackdrop.id === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    data-testid={`screen-backdrop-${preset.id}`}
+                    onClick={() => handleScreenBackdropChange(preset.id)}
+                    className={`px-2.5 py-2 rounded-xl border text-left transition-colors cursor-pointer flex items-center gap-2 ${
+                      isSelected
+                        ? 'bg-[#241d17] border-[#d9b664] text-[#f4ead5]'
+                        : 'bg-[#0b0d0e] border-white/8 text-stone-300 hover:border-white/20'
+                    }`}
+                  >
+                    <span
+                      className="w-5 h-5 rounded-md border border-white/20 shrink-0"
+                      style={{ background: preset.swatchCss }}
+                    />
+                    <span className="text-[11px] font-medium truncate">{preset.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="pt-2 border-t border-white/[0.06] space-y-1.5">
+              <div className="text-[10px] font-semibold text-stone-500 uppercase tracking-widest">
+                Custom Screen Image (Optional)
+              </div>
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  data-testid="custom-screen-backdrop-url"
+                  value={settings.customScreenBackdropUrl || ''}
+                  onChange={(e) => {
+                    const url = e.target.value;
+                    onUpdateSettings({
+                      customScreenBackdropUrl: url,
+                      screenBackdrop: url.trim() ? 'custom' : 'obsidian_sanctuary',
+                    });
+                  }}
+                  placeholder="Paste image URL or upload..."
+                  className="flex-1 min-w-0 bg-[#0b0d0e] border border-white/12 rounded-lg px-2.5 py-1.5 text-xs text-stone-200 placeholder:text-stone-600 focus:border-[#d9b664] outline-none"
+                />
+                <label className="px-2.5 py-1.5 rounded-lg bg-[#16191e] hover:bg-[#1f242c] border border-white/12 text-xs text-[#d9b664] font-medium flex items-center gap-1 cursor-pointer shrink-0">
+                  <Upload size={12} />
+                  <span>Upload</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleCustomBackdropUpload}
+                    className="hidden"
+                  />
+                </label>
               </div>
             </div>
           </div>

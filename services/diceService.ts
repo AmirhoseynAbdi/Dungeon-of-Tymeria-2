@@ -493,3 +493,126 @@ export function getCombatActionRollMeta(
 
   return null;
 }
+
+export interface DiceDropFrame {
+  /** Horizontal offset in px relative to landing center */
+  offsetX: number;
+  /** Vertical offset in px relative to landing center (negative = above surface, 0 = resting on surface) */
+  offsetY: number;
+  /** 3D Euler rotation angles in radians (settle to 0, 0, 0 so Face 0 faces the viewer) */
+  rx: number;
+  ry: number;
+  rz: number;
+  /** Uniform visual scale of the die */
+  scale: number;
+  /** Cast ground shadow horizontal/vertical scale (tighter when closer to surface) */
+  shadowScale: number;
+  /** Cast ground shadow opacity (0..1, darker when resting on surface) */
+  shadowOpacity: number;
+  /** 0..1 spike right after bounce impact contacts for surface impact ring/dust */
+  impactPulse: number;
+  /** Which discrete bounce impact just occurred (0 = airborne, 1 = first hit, 2 = second hit, 3 = settled) */
+  bounceStage: 0 | 1 | 2 | 3;
+}
+
+/**
+ * Pure deterministic physics curve for dropping a 3D D20 directly onto the game screen.
+ * t in [0..1] progresses through:
+ *  - Phase 1 (0.00 -> 0.44): Gravity drop from above viewport with horizontal toss drift
+ *  - Phase 2 (0.44 -> 0.74): Primary bounce arc off the screen surface
+ *  - Phase 3 (0.74 -> 0.92): Tight secondary micro-hop
+ *  - Phase 4 (0.92 -> 1.00): Crisp settle onto Face 0 at (0, 0)
+ */
+export function computeDiceDropFrame(
+  rawT: number,
+  options?: {
+    isQuick?: boolean;
+    dropHeightPx?: number;
+    driftXPx?: number;
+  }
+): DiceDropFrame {
+  const t = Math.min(1, Math.max(0, rawT));
+  const isQuick = Boolean(options?.isQuick);
+  const dropHeight = options?.dropHeightPx ?? 340;
+  const driftX = options?.driftXPx ?? -72;
+
+  const startRx = isQuick ? Math.PI * 4 : Math.PI * 6;
+  const startRy = isQuick ? -Math.PI * 2 : -Math.PI * 4;
+  const startRz = isQuick ? Math.PI * 2 : Math.PI * 2;
+
+  const t1 = 0.44; // first ground contact
+  const t2 = 0.74; // second ground contact
+  const t3 = 0.92; // final micro-hop land
+
+  let offsetY = 0;
+  let bounceStage: 0 | 1 | 2 | 3 = 0;
+  let squash = 0;
+
+  if (t < t1) {
+    // Free-fall under gravity: y = -H * (1 - u^2)
+    const u = t / t1;
+    offsetY = -dropHeight * (1 - u * u);
+    bounceStage = 0;
+  } else if (t < t2) {
+    // First parabolic bounce arc: peaks at ~28% of drop height
+    const u = (t - t1) / (t2 - t1);
+    const arcHeight = dropHeight * 0.28;
+    offsetY = -arcHeight * 4 * u * (1 - u);
+    bounceStage = 1;
+    if (u < 0.16) {
+      squash = (1 - u / 0.16) * 0.09;
+    }
+  } else if (t < t3) {
+    // Second smaller hop: peaks at ~8% of drop height
+    const u = (t - t2) / (t3 - t2);
+    const arcHeight = dropHeight * 0.08;
+    offsetY = -arcHeight * 4 * u * (1 - u);
+    bounceStage = 2;
+    if (u < 0.2) {
+      squash = (1 - u / 0.2) * 0.04;
+    }
+  } else {
+    offsetY = 0;
+    bounceStage = 3;
+  }
+
+  // Horizontal drift eases out smoothly as die rolls to a stop
+  const driftEase = 1 - Math.pow(1 - Math.min(1, t / t3), 2.5);
+  const offsetX = t >= t3 ? 0 : driftX * (1 - driftEase);
+
+  // 3D tumble slows smoothly down to exact (0, 0, 0) by t = 1
+  const rotEase = 1 - Math.pow(1 - t, 3.6);
+  const remainingRot = t >= 1 ? 0 : 1 - rotEase;
+  const rx = startRx * remainingRot || 0;
+  const ry = startRy * remainingRot || 0;
+  const rz = startRz * remainingRot || 0;
+
+  // Height ratio [0..1] above surface drives perspective scale & shadow tightness
+  const heightRatio = Math.min(1, Math.abs(offsetY) / Math.max(1, dropHeight));
+  const scale = 1 + heightRatio * 0.22 - squash;
+  const shadowScale = 1 + heightRatio * 0.55;
+  const shadowOpacity = Math.max(0.12, 0.58 - heightRatio * 0.42);
+
+  // Impact ring pulse spikes right at t1 and t2
+  let impactPulse = 0;
+  if (t >= t1 && t <= t1 + 0.18) {
+    impactPulse = Math.max(impactPulse, 1 - (t - t1) / 0.18);
+  }
+  if (t >= t2 && t <= t2 + 0.14) {
+    impactPulse = Math.max(impactPulse, (1 - (t - t2) / 0.14) * 0.6);
+  }
+
+  return {
+    offsetX: Math.abs(offsetX) < 0.01 ? 0 : offsetX,
+    offsetY: Math.abs(offsetY) < 0.01 ? 0 : offsetY,
+    rx,
+    ry,
+    rz,
+    scale,
+    shadowScale,
+    shadowOpacity,
+    impactPulse,
+    bounceStage,
+  };
+}
+

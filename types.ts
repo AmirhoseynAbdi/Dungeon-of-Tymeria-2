@@ -245,6 +245,17 @@ export interface NpcVariables {
   [key: string]: VariableValue;
 }
 
+export type NpcAttachedEventMode = 'OVERRIDE' | 'MERGE_OPTIONS';
+
+export interface NpcAttachedEvent {
+  id: string;
+  eventId: string;
+  priority: number;
+  mode: NpcAttachedEventMode;
+  conditions: Condition[];
+  enabled?: boolean;
+}
+
 export interface Agent {
   id: string;
   name: string;
@@ -276,7 +287,9 @@ export interface Agent {
   resourceConfig?: ResourceNpcConfig;
   dialogues?: string[];
   variables?: NpcVariables;
-  /** Card options dynamically attached to this NPC by other card options */
+  /** Conditional events attached directly to this NPC in the NPC Designer */
+  attachedEvents?: NpcAttachedEvent[];
+  /** Card options dynamically or directly attached to this NPC */
   attachedOptions?: EventOption[];
   /** Base event option IDs dynamically hidden/removed on this NPC */
   removedOptionIds?: string[];
@@ -499,7 +512,7 @@ export type ActionTarget =
   | 'CINEMATIC'
   | 'QUEST';
 export type ActionOp = 'ADD' | 'SUB' | 'SET' | 'MUL' | 'TOGGLE' | 'PUSH' | 'REMOVE';
-export type SystemTrigger = 'TRADE' | 'COMBAT' | 'SIEGE' | 'DEFEND' | 'ALCHEMY' | 'MAP' | 'CLOSE' | 'JOIN_DEFENDERS' | 'JOIN_ATTACKERS';
+export type SystemTrigger = 'TRADE' | 'COMBAT' | 'SIEGE' | 'DEFEND' | 'ALCHEMY' | 'MAP' | 'CLOSE' | 'JOIN_DEFENDERS' | 'JOIN_ATTACKERS' | 'CUTSCENE';
 
 export interface CreateLocationEffectPayload {
   id: string;
@@ -601,11 +614,19 @@ export interface CombatOutcomesPayload {
     fleeOutcome?: ActionOutcome;
 }
 
+export type OutcomeDisplayMode = 'AUTO' | 'CUSTOM';
+
 export interface ActionOutcome {
     title?: string;
     log?: string;
+    /** Controls whether the outcome card shows systemic auto-generated modules ('AUTO', default) or designer-written custom text ('CUSTOM'). */
+    outcomeDisplayMode?: OutcomeDisplayMode;
+    /** Designer-written custom outcome text shown instead of systemic auto modules when outcomeDisplayMode is 'CUSTOM' (supports template variables and multi-line items). */
+    customOutcomeText?: string;
     effects?: ActionEffect[];
     trigger?: SystemTrigger;
+    /** Optional Cutscene ID played immediately when this outcome executes (works with trigger: 'CUTSCENE' or alongside any other action). */
+    cutsceneId?: string;
     nextDialogues?: string[];
     setStoryFlags?: string[];
     completeStoryNodeId?: string;
@@ -620,6 +641,7 @@ export interface ActionOutcome {
 
 export interface ActionDefinition {
   id: string;
+  label?: string;
   type?: string;
   params?: any;
   reqItemId?: string;
@@ -745,6 +767,13 @@ export interface DiceRollRequest {
 }
 
 export type FontPresetId = 'pixel' | 'fantasy' | 'classic' | 'mono' | 'arcade';
+export type ScreenBackdropId =
+  | 'obsidian_sanctuary'
+  | 'crimson_velvet'
+  | 'midnight_astral'
+  | 'aged_parchment'
+  | 'emerald_tavern'
+  | 'custom';
 
 export interface GameSettings {
     controlMode: 'swipe' | 'button' | 'hunter';
@@ -762,6 +791,8 @@ export interface GameSettings {
     isVibrationEnabled: boolean;
     fontSize: 'normal' | 'large' | 'huge';
     fontFamily?: FontPresetId;
+    screenBackdrop?: ScreenBackdropId;
+    customScreenBackdropUrl?: string;
 }
 
 export interface Recipe {
@@ -925,7 +956,7 @@ export interface PlayerQuestState {
   refusedQuestIdsThisTurn?: string[];
 }
 
-export type NarrativeKind = 'CINEMATIC' | 'WRITING' | 'DIRECTOR';
+export type NarrativeKind = 'CUTSCENE' | 'CINEMATIC' | 'WRITING' | 'DIRECTOR';
 
 export type NarrativeTriggerType =
   | 'MANUAL'
@@ -958,12 +989,87 @@ export interface NarrativeMediaAttachment {
   muted?: boolean;
 }
 
+export type CutsceneActorAnimation =
+  | 'FADE_IN'
+  | 'SLIDE_LEFT'
+  | 'SLIDE_RIGHT'
+  | 'SLIDE_UP'
+  | 'SLIDE_DOWN'
+  | 'ZOOM_IN'
+  | 'POP_BOUNCE'
+  | 'NONE';
+
+export type CutsceneActorExitAnimation =
+  | 'FADE_OUT'
+  | 'SLIDE_LEFT'
+  | 'SLIDE_RIGHT'
+  | 'SLIDE_DOWN'
+  | 'ZOOM_OUT'
+  | 'NONE';
+
+export type CutsceneActorIdleMotion = 'NONE' | 'BREATHE' | 'FLOAT' | 'PULSE';
+
+export type CutsceneBackgroundTransition =
+  | 'FADE'
+  | 'ZOOM_IN'
+  | 'ZOOM_OUT'
+  | 'PAN_LEFT'
+  | 'PAN_RIGHT'
+  | 'FLASH'
+  | 'CUT';
+
+export type CutsceneScreenShake = 'NONE' | 'SUBTLE' | 'HEAVY' | 'QUAKE';
+export type CutsceneOverlayTint = 'NONE' | 'NOIR' | 'AMBER' | 'CRIMSON' | 'MIST';
+export type CutsceneTextPosition = 'BOTTOM' | 'TOP' | 'CENTER';
+export type CutsceneTextAnimation = 'FADE_UP' | 'TYPEWRITER' | 'SLIDE_LEFT' | 'FADE_IN' | 'NONE';
+
+export interface CutsceneActor {
+  id: string;
+  label: string;
+  /** Built-in/pack portrait filename, URL, or uploaded transparent PNG data URI */
+  imageUrl: string;
+  /** Horizontal anchor on the 16:9 stage (0..100%) */
+  x: number;
+  /** Vertical anchor on the 16:9 stage (0..100%) */
+  y: number;
+  /** Relative scale (0.3..2.2, default 1) */
+  scale: number;
+  /** Stacking layer order (1..20) */
+  zIndex: number;
+  flipX?: boolean;
+  opacity?: number;
+  /** Entrance transition style */
+  enterAnimation: CutsceneActorAnimation;
+  /** Delay in seconds from beat start before this actor appears */
+  enterDelaySec: number;
+  /** Entrance transition duration in seconds */
+  enterDurationSec: number;
+  /** Optional time in seconds from beat start when this actor exits (0 or undefined = stays for entire beat) */
+  exitAtSec?: number;
+  exitAnimation?: CutsceneActorExitAnimation;
+  exitDurationSec?: number;
+  idleMotion?: CutsceneActorIdleMotion;
+}
+
 export interface NarrativeBeat {
   id: string;
   heading: string;
   speaker?: string;
   portrait?: string;
   backgroundImage?: string;
+  backgroundTransition?: CutsceneBackgroundTransition;
+  screenShake?: CutsceneScreenShake;
+  overlayTint?: CutsceneOverlayTint;
+  /** Multiple foreground PNG actors staged with independent placement & timed animations */
+  actors?: CutsceneActor[];
+  /** Optional auto-advance duration in seconds (0 or undefined = manual Next click) */
+  durationSec?: number;
+  textPosition?: CutsceneTextPosition;
+  textAnimation?: CutsceneTextAnimation;
+  /** Delay in seconds before dialogue/text animates onto the stage */
+  textDelaySec?: number;
+  /** Text animation duration in seconds (for typewriter or fade/slide) */
+  textDurationSec?: number;
   media?: NarrativeMediaAttachment;
   body: string;
   caption?: string;

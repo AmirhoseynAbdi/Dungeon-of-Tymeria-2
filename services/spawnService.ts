@@ -2,6 +2,7 @@ import { Agent, InventoryItem, ItemDefinition, ItemRarity, WorldNode } from '../
 import { MOB_SPAWN_TABLE, MOB_TEMPLATES } from '../static/mobData';
 import { ITEM_DEFINITIONS } from '../static/itemData';
 import { statService } from './statService';
+import { selectThemedSpawnPoolForNode } from './packContentService';
 
 export const RARITY_SPAWN_WEIGHTS: Record<ItemRarity, number> = {
   common: 50,
@@ -118,7 +119,11 @@ class SpawnService {
     });
 
     const maxMobsForNode = node.type === 'CITY' ? 1 : 3;
-    const spawnPool = MOB_SPAWN_TABLE[node.id] || ['mob_goblin_scavenger'];
+    const explicitPool = MOB_SPAWN_TABLE[node.id];
+    const spawnPool =
+      explicitPool && explicitPool.length > 0
+        ? explicitPool
+        : selectThemedSpawnPoolForNode(node, MOB_TEMPLATES);
 
     // Replenish location deck with a new monster if below cap
     if (livingMonsters.length < maxMobsForNode && spawnPool.length > 0 && Math.random() < 0.7) {

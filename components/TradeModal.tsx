@@ -418,24 +418,22 @@ export const TradeModal: React.FC<TradeModalProps> = ({
       className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-md"
     >
       <div className="w-full max-w-4xl bg-[#111316] rounded-2xl shadow-2xl border border-white/12 flex flex-col h-[92vh] sm:h-[88vh] relative overflow-hidden">
-        {/* DICE ROLLER OVERLAY */}
+        {/* ON-SCREEN DICE DROP */}
         {showDice && (
-          <div className="absolute inset-0 z-[150] rounded-2xl overflow-hidden">
-            <D20Roller
-              title="Haggle Prices · CHA Check"
-              subtitle={`Bartering with ${merchant.name} (1-20 vs DC 15)`}
-              attribute="CHA"
-              minRoll={1}
-              maxRoll={20}
-              rangeLabel="1-20"
-              modifier={Math.floor((player.stats.cha - 10) / 2)}
-              modifierLabel="CHA Mod"
-              dc={15}
-              targetLabel="DC"
-              rollSpeed={diceSpeed}
-              onComplete={onHaggleComplete}
-            />
-          </div>
+          <D20Roller
+            title="Haggle Prices · CHA Check"
+            subtitle={`Bartering with ${merchant.name} (1-20 vs DC 15)`}
+            attribute="CHA"
+            minRoll={1}
+            maxRoll={20}
+            rangeLabel="1-20"
+            modifier={Math.floor((player.stats.cha - 10) / 2)}
+            modifierLabel="CHA Mod"
+            dc={15}
+            targetLabel="DC"
+            rollSpeed={diceSpeed}
+            onComplete={onHaggleComplete}
+          />
         )}
 
         {/* Header */}

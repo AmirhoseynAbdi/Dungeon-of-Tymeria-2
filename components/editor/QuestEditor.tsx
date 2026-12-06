@@ -23,6 +23,7 @@ import { assetService, BACKGROUND_TEMPLATE_LIST } from '../../services/assetServ
 import { useGame } from '../../context/GameContext';
 import { EffectListEditor } from './shared/VariableRuleBuilder';
 import { CombatOutcomesSection } from './shared/UniversalEffectEditors';
+import { DelimitedTextInput } from './shared/DelimitedTextInput';
 import {
   ArrowLeft,
   Plus,
@@ -586,22 +587,20 @@ export const QuestEditor: React.FC<QuestEditorProps> = ({ initialSelectedId, onB
                 <label className="block text-[10px] font-bold uppercase text-stone-400 mb-1">
                   Reward Item IDs (comma-sep)
                 </label>
-                <input
-                  type="text"
-                  value={(formData.rewards.itemIds || []).join(', ')}
-                  onChange={(e) =>
+                <DelimitedTextInput
+                  values={formData.rewards.itemIds}
+                  onChange={(itemIds) =>
                     setFormData((prev) => ({
                       ...prev,
                       rewards: {
                         ...prev.rewards,
-                        itemIds: e.target.value
-                          .split(',')
-                          .map((s) => s.trim())
-                          .filter(Boolean),
+                        itemIds,
                       },
                     }))
                   }
-                  placeholder="health_potion"
+                  delimiter=","
+                  placeholder="health_potion, iron_sword"
+                  testId="quest-reward-items-input"
                   className="w-full bg-stone-950 border border-stone-800 rounded-lg px-3 py-1.5 text-xs font-mono text-stone-300"
                 />
               </div>
@@ -1650,22 +1649,20 @@ export const QuestEditor: React.FC<QuestEditorProps> = ({ initialSelectedId, onB
                 <label className="block text-[10px] font-bold uppercase text-stone-400 mb-1">
                   Story Tree Flags Granted (comma-sep)
                 </label>
-                <input
-                  type="text"
-                  value={(formData.worldImpact?.storyFlagsGranted || []).join(', ')}
-                  onChange={(e) =>
+                <DelimitedTextInput
+                  values={formData.worldImpact?.storyFlagsGranted}
+                  onChange={(storyFlagsGranted) =>
                     setFormData((prev) => ({
                       ...prev,
                       worldImpact: {
                         ...(prev.worldImpact || {}),
-                        storyFlagsGranted: e.target.value
-                          .split(',')
-                          .map((s) => s.trim())
-                          .filter(Boolean),
+                        storyFlagsGranted,
                       },
                     }))
                   }
+                  delimiter=","
                   placeholder="e.g., tavern_hearth_restored"
+                  testId="quest-story-flags-input"
                   className="w-full bg-stone-950 border border-stone-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-emerald-300"
                 />
               </div>

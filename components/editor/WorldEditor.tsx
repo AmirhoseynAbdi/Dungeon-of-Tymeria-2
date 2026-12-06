@@ -9,6 +9,7 @@ import {
 import { assetService } from '../../services/assetService';
 import { modService } from '../../services/modService';
 import { pruneDeletedCustomBackgroundFromNodes } from '../../services/backgroundService';
+import { renameWorldNodeId } from '../../services/editorInputService';
 import {
   AMBIENT_CUE_OPTIONS,
   getAmbientProfileForTheme,
@@ -47,13 +48,18 @@ export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelecte
   const [agentsMap, setAgentsMap] = useState<Record<string, Agent>>({});
   const [customBackgrounds, setCustomBackgrounds] = useState<CustomBackgroundAsset[]>([]);
   const [deletedNodeIds, setDeletedNodeIds] = useState<string[]>([]);
-  const [mapImage, setMapImage] = useState<string>(assetService.getWorldMapUrl());
+  const [mapImage, setMapImage] = useState<string>(assetService.getCartographicMapUrl());
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [nodeIdDraft, setNodeIdDraft] = useState('');
   const [mode, setMode] = useState<'SELECT' | 'CONNECT'>('SELECT');
   const [dragNodeId, setDragNodeId] = useState<string | null>(null);
   const [isInspectorOpen, setIsInspectorOpen] = useState(true);
   const [cardToAdd, setCardToAdd] = useState<string>('');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    setNodeIdDraft(selectedNodeId || '');
+  }, [selectedNodeId]);
 
   const mapRef = useRef<HTMLDivElement>(null);
 
@@ -267,8 +273,45 @@ export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelecte
     }
   };
 
+  const commitNodeIdRename = (): {
+    nextNodes: Record<string, WorldNode>;
+    nextDeletedIds: string[];
+  } | null => {
+    if (!selectedNodeId || selectedNodeId === 'crossroads') {
+      return { nextNodes: nodes, nextDeletedIds: deletedNodeIds };
+    }
+    const res = renameWorldNodeId(nodes, selectedNodeId, nodeIdDraft);
+    if (!res.ok) {
+      showToast(res.error);
+      setNodeIdDraft(selectedNodeId);
+      return null;
+    }
+    if (!res.renamed) {
+      setNodeIdDraft(selectedNodeId);
+      return { nextNodes: nodes, nextDeletedIds: deletedNodeIds };
+    }
+    const nextDeletedIds = [
+      ...deletedNodeIds.filter((id) => id !== res.nextId && id !== selectedNodeId),
+      selectedNodeId,
+    ];
+    setNodes(res.nextNodes);
+    setDeletedNodeIds(nextDeletedIds);
+    setSelectedNodeId(res.nextId);
+    setNodeIdDraft(res.nextId);
+    showToast(`Renamed location ID to "${res.nextId}"`);
+    return { nextNodes: res.nextNodes, nextDeletedIds };
+  };
+
   const handleSave = () => {
-    modService.saveAllWorldNodes(nodes, deletedNodeIds, mapImage);
+    let nodesToSave = nodes;
+    let deletedToSave = deletedNodeIds;
+    if (selectedNodeId && selectedNodeId !== 'crossroads' && nodeIdDraft.trim() !== selectedNodeId) {
+      const committed = commitNodeIdRename();
+      if (!committed) return;
+      nodesToSave = committed.nextNodes;
+      deletedToSave = committed.nextDeletedIds;
+    }
+    modService.saveAllWorldNodes(nodesToSave, deletedToSave, mapImage);
     actions.reloadMods();
     showToast('Saved World Map & Location Card Decks!');
   };
@@ -568,12 +611,25 @@ export const WorldEditor: React.FC<WorldEditorProps> = ({ onBack, initialSelecte
               <div className="space-y-3">
                 <div>
                   <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">
-                    Location ID
+                    Location ID {selectedNode.id === 'crossroads' && '(Starting Hub — Locked)'}
                   </label>
                   <input
-                    disabled
-                    value={selectedNode.id}
-                    className="w-full bg-stone-950 border border-stone-800 rounded p-2 text-xs font-mono text-stone-500"
+                    data-testid="world-node-id-input"
+                    disabled={selectedNode.id === 'crossroads'}
+                    value={selectedNode.id === 'crossroads' ? selectedNode.id : nodeIdDraft}
+                    onChange={e => setNodeIdDraft(e.target.value)}
+                    onBlur={() => commitNodeIdRename()}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') {
+                        e.currentTarget.blur();
+                      }
+                    }}
+                    placeholder="e.g. iron_citadel"
+                    className={`w-full bg-stone-950 border rounded p-2 text-xs font-mono outline-none ${
+                      selectedNode.id === 'crossroads'
+                        ? 'border-stone-800 text-stone-500 cursor-not-allowed'
+                        : 'border-stone-700 text-amber-300 focus:border-rpg-gold'
+                    }`}
                   />
                 </div>
 

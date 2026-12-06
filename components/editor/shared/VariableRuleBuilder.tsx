@@ -16,7 +16,8 @@ import {
   StoryTreeNode,
   WorldNode,
 } from '../../../types';
-import { coerceVariableValue, NPC_MOOD_PRESETS } from '../../../services/variableEngine';
+import { NPC_MOOD_PRESETS } from '../../../services/variableEngine';
+import { CoercedValueInput } from './DelimitedTextInput';
 import { ENVIRONMENT_THEME_LIST, GENERATED_ASSETS } from '../../../services/assetService';
 import { AMBIENT_CUE_OPTIONS } from '../../../services/ambientAudioConfig';
 import {
@@ -329,13 +330,10 @@ export const ConditionListEditor: React.FC<ConditionListEditorProps> = ({
                       ))}
                     </select>
 
-                    <input
-                      type="text"
-                      aria-label="Comparison value"
-                      value={String(cond.value ?? '')}
-                      onChange={(e) =>
-                        updateCondition(idx, { value: coerceVariableValue(e.target.value) })
-                      }
+                    <CoercedValueInput
+                      ariaLabel="Comparison value"
+                      value={cond.value}
+                      onChange={(nextVal) => updateCondition(idx, { value: nextVal })}
                       placeholder="Value (20, true, calm)"
                       className="sm:col-span-4 bg-stone-900 text-xs font-mono text-white border border-stone-700 rounded px-2 py-1"
                     />
@@ -1191,24 +1189,17 @@ export const EffectListEditor: React.FC<EffectListEditorProps> = ({
                             className="w-full bg-stone-900 text-xs font-mono text-white border border-stone-700 rounded px-2 py-1"
                           />
                         ) : (
-                          <input
-                            type="text"
-                            aria-label="Effect value"
-                            value={
-                              typeof eff.value === 'object'
-                                ? JSON.stringify(eff.value)
-                                : String(eff.value ?? '')
+                          <CoercedValueInput
+                            ariaLabel="Effect value"
+                            value={eff.value}
+                            coerce={
+                              !(
+                                eff.target === 'STORY' ||
+                                matchedPreset?.kind === 'list' ||
+                                matchedPreset?.kind === 'text'
+                              )
                             }
-                            onChange={(e) =>
-                              updateEffect(idx, {
-                                value:
-                                  eff.target === 'STORY' ||
-                                  matchedPreset?.kind === 'list' ||
-                                  matchedPreset?.kind === 'text'
-                                    ? e.target.value
-                                    : coerceVariableValue(e.target.value),
-                              })
-                            }
+                            onChange={(nextVal) => updateEffect(idx, { value: nextVal })}
                             placeholder="Value (number, text, true/false)"
                             className="w-full bg-stone-900 text-xs font-mono text-white border border-stone-700 rounded px-2 py-1"
                           />

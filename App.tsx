@@ -457,6 +457,10 @@ const App: React.FC = () => {
         return (
           <EventEditor
             initialSelectedId={editorTargetId}
+            onEditAction={(actionId) => {
+              setEditorTargetId(actionId);
+              setEditorState('ACTION_EDITOR');
+            }}
             onBack={() => setEditorState('DASHBOARD')}
           />
         );
@@ -668,6 +672,8 @@ const App: React.FC = () => {
               onToggleLog={() => setShowLog((prev) => !prev)}
               onReset={() => setView('MENU')}
               controlMode={gameSettings.controlMode}
+              screenBackdrop={gameSettings.screenBackdrop}
+              customScreenBackdropUrl={gameSettings.customScreenBackdropUrl}
               currentTurn={state.turnCount}
               resourceNpcLastGatheredTurn={state.resourceNpcLastGatheredTurn}
             />
@@ -680,9 +686,9 @@ const App: React.FC = () => {
             onClick={() => setShowLog(!showLog)}
             title="Toggle Activity Log"
             aria-label="Toggle Activity Log"
-            className="hidden sm:flex text-left fixed bottom-4 right-4 z-40 w-56 h-24 rounded-xl border border-[#e8ce9e]/16 bg-[#1b1612]/90 hover:border-[#dfb563]/40 p-2.5 shadow-lg cursor-pointer overflow-hidden flex-col transition-colors backdrop-blur-md"
+            className="hidden sm:flex text-left fixed bottom-4 right-4 z-40 w-56 h-24 rounded-xl bg-[#16120e]/85 hover:bg-[#1e1813]/95 p-2.5 shadow-lg cursor-pointer overflow-hidden flex-col transition-colors backdrop-blur-md"
           >
-            <div className="flex items-center justify-between text-[10px] font-medium text-[#b6a68d] border-b border-[#e8ce9e]/12 pb-1 mb-1">
+            <div className="flex items-center justify-between text-[10px] font-medium text-[#b6a68d] pb-1 mb-1">
               <span>Activity Log</span>
               <span className="font-mono text-[9px] text-[#9d8e77] tabular-nums">
                 {logs.length}
@@ -702,8 +708,8 @@ const App: React.FC = () => {
           </button>
 
           {showLog && (
-            <div className="fixed top-[72px] sm:top-auto sm:bottom-32 left-3 right-3 sm:left-auto sm:right-4 sm:w-96 h-60 bg-[#1b1612] border border-[#e8ce9e]/20 rounded-xl shadow-2xl z-50 flex flex-col overflow-hidden">
-              <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[#e8ce9e]/14 bg-[#241d17]">
+            <div className="fixed top-[72px] sm:top-auto sm:bottom-32 left-3 right-3 sm:left-auto sm:right-4 sm:w-96 h-60 bg-[#16120e]/98 rounded-xl shadow-2xl z-50 flex flex-col overflow-hidden backdrop-blur-md">
+              <div className="flex items-center justify-between px-3.5 py-2.5 bg-[#1f1913]">
                 <span className="text-xs font-semibold text-[#f4ead5]">
                   Activity Log
                 </span>

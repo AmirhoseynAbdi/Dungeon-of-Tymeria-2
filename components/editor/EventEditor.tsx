@@ -1,75 +1,138 @@
 import React, { useState, useEffect } from 'react';
 import {
+  ActionDefinition,
+  CardSwipeSlot,
   EventDefinition,
   EventOption,
-  EventOptionVariant,
-  ActionDefinition,
-  ActionEffect,
-  ActionOutcome,
-  Agent,
-  Attribute,
-  CardSwipeSlot,
-  CustomAudioAsset,
   FactionDefinition,
-  ItemDefinition,
-  NarrativeScene,
-  QuestDefinition,
-  SkillCheckAltMode,
-  StoryTreeNode,
-  WorldNode,
 } from '../../types';
 import { StatStepper } from './shared/StatStepper';
-import { ConditionListEditor, EffectListEditor } from './shared/VariableRuleBuilder';
-import { CombatOutcomesSection } from './shared/UniversalEffectEditors';
+import { ConditionListEditor } from './shared/VariableRuleBuilder';
 import {
   Save,
   ArrowLeft,
   Book,
   Plus,
   Trash2,
-  ShieldAlert,
-  Zap,
   CheckCircle2,
-  GitBranch,
   ChevronDown,
   ChevronRight,
   Sliders,
   Dices,
+  ExternalLink,
+  ArrowRightLeft,
+  Film,
+  Zap,
+  AlertCircle,
 } from 'lucide-react';
 import { modService } from '../../services/modService';
-import { hasConfiguredOutcome } from '../../services/actionService';
+import { renameEventInList } from '../../services/editorInputService';
 import { useGame } from '../../context/GameContext';
 
 interface EventEditorProps {
   onBack: () => void;
   initialSelectedId?: string | null;
+  onEditAction?: (actionId: string) => void;
 }
 
-const SWIPE_DIRECTION_BADGES = [
-  { label: 'Left ←', color: 'text-emerald-400 border-emerald-800/60 bg-emerald-950/40' },
-  { label: 'Right →', color: 'text-rose-400 border-rose-800/60 bg-rose-950/40' },
-  { label: 'Up ↑', color: 'text-sky-400 border-sky-800/60 bg-sky-950/40' },
-  { label: 'Down ↓', color: 'text-amber-400 border-amber-800/60 bg-amber-950/40' },
+const DIRECTION_SLOTS: Array<{
+  slot: CardSwipeSlot;
+  label: string;
+  arrow: string;
+  badgeClass: string;
+}> = [
+  {
+    slot: 'LEFT',
+    label: 'Left Swipe',
+    arrow: '←',
+    badgeClass: 'text-emerald-300 border-emerald-700/60 bg-emerald-950/50',
+  },
+  {
+    slot: 'RIGHT',
+    label: 'Right Swipe',
+    arrow: '→',
+    badgeClass: 'text-rose-300 border-rose-700/60 bg-rose-950/50',
+  },
+  {
+    slot: 'UP',
+    label: 'Up Swipe',
+    arrow: '↑',
+    badgeClass: 'text-sky-300 border-sky-700/60 bg-sky-950/50',
+  },
+  {
+    slot: 'DOWN',
+    label: 'Down Swipe',
+    arrow: '↓',
+    badgeClass: 'text-amber-300 border-amber-700/60 bg-amber-950/50',
+  },
 ];
 
-export const EventEditor: React.FC<EventEditorProps> = ({ onBack, initialSelectedId }) => {
+const getSlotMeta = (slot: CardSwipeSlot | undefined, fallbackIdx: number) => {
+  if (slot) {
+    const found = DIRECTION_SLOTS.find((d) => d.slot === slot);
+    if (found) return found;
+  }
+  return DIRECTION_SLOTS[fallbackIdx % DIRECTION_SLOTS.length];
+};
+
+const summarizeCardAction = (action?: ActionDefinition): string[] => {
+  if (!action) return ['No Card Action linked'];
+  const badges: string[] = [];
+  if (action.isCheck) {
+    badges.push(
+      `${(action.checkAttribute || 'str').toUpperCase()} DC ${action.difficultyClass ?? 10}`
+    );
+  }
+  if (action.success?.trigger) {
+    badges.push(action.success.trigger);
+  }
+  if (action.success?.cutsceneId) {
+    badges.push('Cutscene');
+  }
+  const fxCount =
+    (action.success?.effects?.length || 0) + (action.failure?.effects?.length || 0);
+  if (fxCount > 0) {
+    badges.push(`${fxCount} effect${fxCount === 1 ? '' : 's'}`);
+  }
+  if (action.reqGold && action.reqGold > 0) {
+    badges.push(`${action.reqGold}g`);
+  }
+  if (action.reqItemId) {
+    badges.push(`Item: ${action.reqItemId}`);
+  }
+  if (
+    action.success?.outcomeDisplayMode === 'CUSTOM' ||
+    action.failure?.outcomeDisplayMode === 'CUSTOM' ||
+    action.successAlt?.outcomeDisplayMode === 'CUSTOM' ||
+    action.failureAlt?.outcomeDisplayMode === 'CUSTOM'
+  ) {
+    badges.push('Custom Outcome');
+  }
+  if (badges.length === 0) {
+    badges.push(action.success?.log ? 'Log Outcome' : 'Simple Action');
+  }
+  return badges;
+};
+
+export const EventEditor: React.FC<EventEditorProps> = ({
+  onBack,
+  initialSelectedId,
+  onEditAction,
+}) => {
   const { actions } = useGame();
   const [events, setEvents] = useState<EventDefinition[]>([]);
   const [actionTemplates, setActionTemplates] = useState<Record<string, ActionDefinition>>({});
-  const [agentsMap, setAgentsMap] = useState<Record<string, Agent>>({});
-  const [worldNodesMap, setWorldNodesMap] = useState<Record<string, WorldNode>>({});
   const [factionsList, setFactionsList] = useState<FactionDefinition[]>([]);
-  const [itemsMap, setItemsMap] = useState<Record<string, ItemDefinition>>({});
-  const [storyNodesList, setStoryNodesList] = useState<StoryTreeNode[]>([]);
-  const [narrativesList, setNarrativesList] = useState<NarrativeScene[]>([]);
-  const [questsList, setQuestsList] = useState<QuestDefinition[]>([]);
-  const [customAudioList, setCustomAudioList] = useState<CustomAudioAsset[]>([]);
   const [deletedIds, setDeletedIds] = useState<string[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [eventIdDraft, setEventIdDraft] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
-  const [expandedOptionPanel, setExpandedOptionPanel] = useState<Record<string, 'conditions' | 'effects' | 'check' | 'variants' | null>>({});
-  const [optionCheckTab, setOptionCheckTab] = useState<Record<string, 'success' | 'successAlt' | 'failure' | 'failureAlt'>>({});
+  const [showFallbackConditions, setShowFallbackConditions] = useState(false);
+
+  useEffect(() => {
+    setEventIdDraft(selectedId || '');
+  }, [selectedId]);
 
   const showToast = (msg: string) => {
     setStatusMsg(msg);
@@ -84,40 +147,33 @@ export const EventEditor: React.FC<EventEditorProps> = ({ onBack, initialSelecte
     const loadedActions = modService.getMergedActions(mods);
     setEvents(loadedEvents);
     setActionTemplates(loadedActions);
-    setAgentsMap(modService.getAllAgentsAndMobs(mods));
-    setWorldNodesMap(modService.getMergedWorldNodes(mods));
     setFactionsList(modService.getMergedFactions(mods));
-    setItemsMap(modService.getMergedItems(mods));
-    setStoryNodesList(modService.getMergedStoryNodes(mods));
-    setNarrativesList(modService.getMergedNarratives(mods));
-    setQuestsList(modService.getMergedQuests(mods));
-    setCustomAudioList(modService.getCustomAudioAssets(mods));
+
+    const firstActionId = loadedActions['act_villager_chat']
+      ? 'act_villager_chat'
+      : Object.keys(loadedActions)[0] || 'act_leave';
+    const leaveActionId = loadedActions['act_leave'] ? 'act_leave' : firstActionId;
 
     if (initialSelectedId === '__NEW__') {
-      const id = `evt_${Date.now()}`;
+      const id = `tpl_${Date.now()}`;
       const newEvent: EventDefinition = {
         id,
         priority: 25,
-        title: 'New Card Encounter',
-        description: '{{target.name}} stands before you at {{location.name}}.',
-        conditions: [{ type: 'AGENT_TYPE', value: 'NPC' }],
+        title: 'New Action Template',
+        description: '{{target.name}} awaits your decision at {{location.name}}.',
+        conditions: [],
         options: [
           {
             id: `opt_left_${Date.now()}`,
-            label: 'Speak with them',
-            action: {
-              id: 'act_villager_chat',
-              success: {
-                log: 'You share a warm greeting.',
-                effects: [{ target: 'TARGET', field: 'variables.relation', op: 'ADD', value: 10 }],
-                trigger: 'CLOSE',
-              },
-            },
+            label: loadedActions[firstActionId]?.label || 'Engage',
+            slot: 'LEFT',
+            action: { id: firstActionId },
           },
           {
             id: `opt_right_${Date.now()}`,
-            label: 'Move Along',
-            action: { id: 'act_leave', success: { log: 'You step past.', trigger: 'CLOSE' } },
+            label: loadedActions[leaveActionId]?.label || 'Leave',
+            slot: 'RIGHT',
+            action: { id: leaveActionId },
           },
         ],
       };
@@ -130,43 +186,79 @@ export const EventEditor: React.FC<EventEditorProps> = ({ onBack, initialSelecte
     }
   }, [initialSelectedId]);
 
+  const commitEventIdRename = (): {
+    nextEvents: EventDefinition[];
+    nextDeletedIds: string[];
+  } | null => {
+    if (!selectedId) return { nextEvents: events, nextDeletedIds: deletedIds };
+    const res = renameEventInList(events, selectedId, eventIdDraft);
+    if (!res.ok) {
+      showToast(res.error);
+      setEventIdDraft(selectedId);
+      return null;
+    }
+    if (!res.renamed) {
+      setEventIdDraft(selectedId);
+      return { nextEvents: events, nextDeletedIds: deletedIds };
+    }
+    const nextDeletedIds = [
+      ...deletedIds.filter((id) => id !== res.nextId && id !== selectedId),
+      selectedId,
+    ];
+    setEvents(res.nextEvents);
+    setDeletedIds(nextDeletedIds);
+    setSelectedId(res.nextId);
+    setEventIdDraft(res.nextId);
+    showToast(`Renamed template ID to "${res.nextId}"`);
+    return { nextEvents: res.nextEvents, nextDeletedIds };
+  };
+
   const handleSave = () => {
-    modService.saveAllEvents(events, deletedIds);
+    let eventsToSave = events;
+    let deletedToSave = deletedIds;
+    if (selectedId && eventIdDraft.trim() !== selectedId) {
+      const committed = commitEventIdRename();
+      if (!committed) return;
+      eventsToSave = committed.nextEvents;
+      deletedToSave = committed.nextDeletedIds;
+    }
+    modService.saveAllEvents(eventsToSave, deletedToSave);
     actions.reloadMods();
-    showToast('Saved all card events, variable rules & option variants!');
+    showToast('Saved all Action Templates!');
   };
 
   const createNew = () => {
-    const id = `evt_${Date.now()}`;
+    const actionIds = Object.keys(actionTemplates);
+    const firstActionId = actionTemplates['act_villager_chat']
+      ? 'act_villager_chat'
+      : actionIds[0] || 'act_leave';
+    const leaveActionId = actionTemplates['act_leave'] ? 'act_leave' : firstActionId;
+
+    const id = `tpl_${Date.now()}`;
     const newEvent: EventDefinition = {
       id,
       priority: 20,
-      title: 'New Card Event',
-      description: '{{target.name}} greets you along the road.',
+      title: 'New Action Template',
+      description: '{{target.name}} faces you in {{location.name}}.',
       conditions: [],
       options: [
         {
-          id: `opt_${Date.now()}_1`,
-          label: 'Accept / Engage',
-          action: {
-            id: 'act_custom_engage',
-            success: {
-              log: 'You engage warmly.',
-              effects: [{ target: 'TARGET', field: 'variables.relation', op: 'ADD', value: 10 }],
-              trigger: 'CLOSE',
-            },
-          },
+          id: `opt_${Date.now()}_left`,
+          label: actionTemplates[firstActionId]?.label || 'Engage',
+          slot: 'LEFT',
+          action: { id: firstActionId },
         },
         {
-          id: `opt_${Date.now()}_2`,
-          label: 'Step Aside',
-          action: { id: 'act_leave', success: { log: 'You move on.', trigger: 'CLOSE' } },
+          id: `opt_${Date.now()}_right`,
+          label: actionTemplates[leaveActionId]?.label || 'Leave',
+          slot: 'RIGHT',
+          action: { id: leaveActionId },
         },
       ],
     };
     setEvents((prev) => [newEvent, ...prev]);
     setSelectedId(id);
-    showToast('Created new event — configure conditions, variable effects, and threshold variants.');
+    showToast('Created Action Template — map 1–4 Card Actions to directions, then attach to any NPC.');
   };
 
   const deleteEvent = (id: string) => {
@@ -180,7 +272,7 @@ export const EventEditor: React.FC<EventEditorProps> = ({ onBack, initialSelecte
     if (selectedId === id) {
       setSelectedId(nextEvents[0]?.id || null);
     }
-    showToast(`Removed event "${target?.title || id}"`);
+    showToast(`Removed template "${target?.title || id}"`);
   };
 
   const updateSelected = (updates: Partial<EventDefinition>) => {
@@ -189,162 +281,94 @@ export const EventEditor: React.FC<EventEditorProps> = ({ onBack, initialSelecte
   };
 
   const selectedEvent = events.find((e) => e.id === selectedId);
+  const allActionsList = Object.values(actionTemplates) as ActionDefinition[];
 
-  const addOption = () => {
+  const addDirectionalAction = () => {
     if (!selectedEvent) return;
+    if (selectedEvent.options.length >= 4) {
+      showToast('An Action Template holds at most 4 swipe directions (Left, Right, Up, Down).');
+      return;
+    }
+
+    const usedSlots = new Set<CardSwipeSlot>(
+      selectedEvent.options.map((opt, idx) => opt.slot || DIRECTION_SLOTS[idx % 4].slot)
+    );
+    const nextSlot =
+      DIRECTION_SLOTS.find((d) => !usedSlots.has(d.slot))?.slot ||
+      DIRECTION_SLOTS[selectedEvent.options.length % 4].slot;
+
+    const defaultActionId = actionTemplates['act_leave']
+      ? 'act_leave'
+      : allActionsList[0]?.id || 'act_leave';
+
     const newOpt: EventOption = {
       id: `opt_${Date.now()}`,
-      label: 'New Card Option',
-      action: {
-        id: 'act_custom_opt',
-        success: {
-          log: 'You take action.',
-          effects: [{ target: 'TARGET', field: 'variables.relation', op: 'ADD', value: 5 }],
-          trigger: 'CLOSE',
-        },
-      },
+      label: actionTemplates[defaultActionId]?.label || '',
+      slot: nextSlot,
+      action: { id: defaultActionId },
     };
     updateSelected({ options: [...selectedEvent.options, newOpt] });
   };
 
-  const removeOption = (idx: number) => {
+  const removeDirectionalAction = (idx: number) => {
     if (!selectedEvent) return;
-    if (selectedEvent.options.length <= 2) {
-      showToast('Each card requires at least 2 directional swipe options.');
+    if (selectedEvent.options.length <= 1) {
+      showToast('Keep at least 1 Card Action in this template.');
       return;
     }
-    const newOpts = [...selectedEvent.options];
-    newOpts.splice(idx, 1);
-    updateSelected({ options: newOpts });
+    const nextOpts = [...selectedEvent.options];
+    nextOpts.splice(idx, 1);
+    updateSelected({ options: nextOpts });
   };
 
-  const updateOption = (idx: number, updates: Partial<EventOption>) => {
+  const updateDirectionalOption = (idx: number, patch: Partial<EventOption>) => {
     if (!selectedEvent) return;
-    const newOpts = [...selectedEvent.options];
-    newOpts[idx] = { ...newOpts[idx], ...updates };
-    updateSelected({ options: newOpts });
+    const nextOpts = [...selectedEvent.options];
+    nextOpts[idx] = { ...nextOpts[idx], ...patch };
+    updateSelected({ options: nextOpts });
   };
 
-  const updateOptionAction = (
-    idx: number,
-    fields: { id?: string; trigger?: string; log?: string; effects?: ActionEffect[] }
-  ) => {
+  const handleSelectDirection = (idx: number, nextSlot: CardSwipeSlot) => {
     if (!selectedEvent) return;
-    const newOpts = [...selectedEvent.options];
-    const currentAction = newOpts[idx].action || { id: 'act_leave', success: {} };
-    const template = fields.id ? actionTemplates[fields.id] : actionTemplates[currentAction.id];
-    let nextSuccess = { ...(currentAction.success || {}) };
+    const nextOpts = [...selectedEvent.options];
+    const currentSlot = nextOpts[idx].slot || DIRECTION_SLOTS[idx % 4].slot;
 
-    if (fields.id !== undefined && template) {
-      nextSuccess = {
-        ...(template.success || {}),
-        ...nextSuccess,
-      };
+    // If another row already uses nextSlot, swap their directions cleanly so no two rows collide
+    const conflictingIdx = nextOpts.findIndex(
+      (opt, i) => i !== idx && (opt.slot || DIRECTION_SLOTS[i % 4].slot) === nextSlot
+    );
+    nextOpts[idx] = { ...nextOpts[idx], slot: nextSlot };
+    if (conflictingIdx >= 0) {
+      nextOpts[conflictingIdx] = { ...nextOpts[conflictingIdx], slot: currentSlot };
     }
-    if (fields.trigger !== undefined) {
-      nextSuccess.trigger = (fields.trigger || undefined) as any;
-    }
-    if (fields.log !== undefined) {
-      nextSuccess.log = fields.log;
-    }
-    if (fields.effects !== undefined) {
-      nextSuccess.effects = fields.effects;
-    }
+    updateSelected({ options: nextOpts });
+  };
 
-    newOpts[idx] = {
-      ...newOpts[idx],
-      action: {
-        ...currentAction,
-        ...(fields.id !== undefined ? { id: fields.id } : {}),
-        success: nextSuccess,
-      },
+  const handleLinkCardAction = (idx: number, actionId: string) => {
+    if (!selectedEvent) return;
+    const picked = actionTemplates[actionId];
+    const prevOpt = selectedEvent.options[idx];
+    const nextOpts = [...selectedEvent.options];
+    // Store clean thin reference `{ id }` so edits in Card Actions propagate live to every template!
+    nextOpts[idx] = {
+      ...prevOpt,
+      label: prevOpt.label?.trim() ? prevOpt.label : picked?.label || '',
+      action: { id: actionId },
     };
-    updateSelected({ options: newOpts });
+    updateSelected({ options: nextOpts });
   };
 
-  const updateOptionActionPatch = (idx: number, patch: Partial<ActionDefinition>) => {
-    if (!selectedEvent) return;
-    const newOpts = [...selectedEvent.options];
-    const currentAction = newOpts[idx].action || { id: 'act_custom', success: {} };
-    newOpts[idx] = {
-      ...newOpts[idx],
-      action: {
-        ...currentAction,
-        ...patch,
-      },
-    };
-    updateSelected({ options: newOpts });
-  };
-
-  const updateOptionOutcomeBranch = (
-    idx: number,
-    branch: 'success' | 'successAlt' | 'failure' | 'failureAlt',
-    nextOutcome: ActionOutcome | undefined
-  ) => {
-    if (!selectedEvent) return;
-    const newOpts = [...selectedEvent.options];
-    const currentAction = newOpts[idx].action || { id: 'act_custom', success: {} };
-    newOpts[idx] = {
-      ...newOpts[idx],
-      action: {
-        ...currentAction,
-        [branch]: nextOutcome,
-      },
-    };
-    updateSelected({ options: newOpts });
-  };
-
-  const addOptionVariant = (optIdx: number) => {
-    if (!selectedEvent) return;
-    const opt = selectedEvent.options[optIdx];
-    const existing = opt.variants || [];
-    const newVariant: EventOptionVariant = {
-      id: `${opt.id}_var_${Date.now()}`,
-      label: `${opt.label} (Trusted)`,
-      priority: 20 + existing.length * 10,
-      conditions: [{ type: 'NPC_VAR', key: 'relation', op: '>=', value: 25 }],
-      action: {
-        id: `act_var_${Date.now()}`,
-        success: {
-          log: 'Your standing unlocks a better outcome!',
-          effects: [{ target: 'PLAYER', field: 'gold', op: 'ADD', value: 25 }],
-          trigger: 'CLOSE',
-        },
-      },
-    };
-    updateOption(optIdx, { variants: [...existing, newVariant] });
-    setExpandedOptionPanel((prev) => ({ ...prev, [opt.id || String(optIdx)]: 'variants' }));
-  };
-
-  const updateOptionVariant = (
-    optIdx: number,
-    varIdx: number,
-    patch: Partial<EventOptionVariant>
-  ) => {
-    if (!selectedEvent) return;
-    const opt = selectedEvent.options[optIdx];
-    const nextVariants = [...(opt.variants || [])];
-    nextVariants[varIdx] = { ...nextVariants[varIdx], ...patch };
-    updateOption(optIdx, { variants: nextVariants });
-  };
-
-  const removeOptionVariant = (optIdx: number, varIdx: number) => {
-    if (!selectedEvent) return;
-    const opt = selectedEvent.options[optIdx];
-    const nextVariants = [...(opt.variants || [])];
-    nextVariants.splice(varIdx, 1);
-    updateOption(optIdx, { variants: nextVariants });
-  };
-
-  const togglePanel = (optKey: string, panel: 'conditions' | 'effects' | 'check' | 'variants') => {
-    setExpandedOptionPanel((prev) => ({
-      ...prev,
-      [optKey]: prev[optKey] === panel ? null : panel,
-    }));
-  };
+  const filteredEvents = events.filter(
+    (e) =>
+      e.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      e.id.toLowerCase().includes(searchTerm.toLowerCase())
+  );
 
   return (
-    <div className="flex flex-col h-full bg-stone-950 text-stone-200 overflow-hidden">
+    <div
+      data-testid="action-templates-editor"
+      className="flex flex-col h-full bg-stone-950 text-stone-200 overflow-hidden"
+    >
       {/* Header */}
       <div className="p-3 md:p-4 border-b border-stone-800 bg-stone-900 flex flex-wrap justify-between items-center gap-2 shadow-lg z-10 shrink-0">
         <div className="flex items-center gap-3">
@@ -355,9 +379,14 @@ export const EventEditor: React.FC<EventEditorProps> = ({ onBack, initialSelecte
           >
             <ArrowLeft size={16} /> Back
           </button>
-          <h2 className="text-base md:text-lg font-serif font-bold text-rpg-gold tracking-widest uppercase flex items-center gap-2">
-            <Book size={18} /> Card Events &amp; Dynamic Options
-          </h2>
+          <div>
+            <h2 className="text-base md:text-lg font-serif font-bold text-rpg-gold tracking-widest uppercase flex items-center gap-2">
+              <Book size={18} /> Action Templates
+            </h2>
+            <p className="text-[11px] text-stone-400 hidden sm:block">
+              Map 1–4 Card Actions to swipe directions (← → ↑ ↓) · Attach conditionally in NPC Designer
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
@@ -369,10 +398,11 @@ export const EventEditor: React.FC<EventEditorProps> = ({ onBack, initialSelecte
           )}
           <button
             type="button"
+            data-testid="new-action-template-btn"
             onClick={createNew}
             className="bg-stone-800 hover:bg-stone-700 text-amber-400 border border-amber-700/50 px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-bold text-xs uppercase tracking-wider cursor-pointer"
           >
-            <Plus size={15} /> New Event
+            <Plus size={15} /> New Template
           </button>
           {selectedEvent && (
             <button
@@ -380,1030 +410,347 @@ export const EventEditor: React.FC<EventEditorProps> = ({ onBack, initialSelecte
               onClick={() => deleteEvent(selectedEvent.id)}
               className="bg-red-950/70 hover:bg-red-900 text-red-300 border border-red-800/70 px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-bold text-xs uppercase tracking-wider cursor-pointer"
             >
-              <Trash2 size={15} /> Remove Event
+              <Trash2 size={15} /> Remove
             </button>
           )}
           <button
             type="button"
-            data-testid="event-editor-save-btn"
+            data-testid="save-action-templates-btn"
             onClick={handleSave}
             className="bg-emerald-700 hover:bg-emerald-600 text-white px-4 py-1.5 rounded-lg flex items-center gap-1.5 font-bold text-xs uppercase tracking-wider shadow-lg transition-all cursor-pointer"
           >
-            <Save size={15} /> Save All
+            <Save size={15} /> Save Templates
           </button>
         </div>
       </div>
 
       <div className="flex-1 flex overflow-hidden">
-        {/* LEFT: LIST OF EXISTING EVENTS */}
-        <div className="flex flex-col overflow-y-auto shrink-0 bg-stone-900 border-r border-stone-800 w-60 md:w-72">
+        {/* LEFT SIDEBAR: TEMPLATE LIST */}
+        <div className="flex flex-col overflow-y-auto shrink-0 bg-stone-900 border-r border-stone-800 w-64 md:w-72">
           <div className="p-3 border-b border-stone-800 bg-stone-900 sticky top-0 z-10 flex gap-2">
             <input
               className="bg-stone-950 border border-stone-800 rounded-lg px-2.5 py-1.5 text-xs text-white w-full outline-none focus:border-rpg-gold"
-              placeholder="Search events..."
+              placeholder="Search action templates..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
             <button
               type="button"
               onClick={createNew}
+              aria-label="Create new action template"
               className="bg-stone-800 hover:bg-stone-700 border border-stone-700 rounded-lg px-2.5 text-rpg-gold hover:text-white cursor-pointer"
-              title="Add New Event"
             >
               <Plus size={16} />
             </button>
           </div>
           <div className="p-2 space-y-1">
-            {events
-              .filter(
-                (e) =>
-                  e.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                  e.id.toLowerCase().includes(searchTerm.toLowerCase())
-              )
-              .sort((a, b) => b.priority - a.priority)
-              .map((evt) => {
-                const variantCount = evt.options.reduce(
-                  (acc, o) => acc + (o.variants?.length || 0),
-                  0
-                );
-                return (
-                  <div
-                    key={evt.id}
-                    className={`group flex items-center justify-between p-2.5 rounded-lg cursor-pointer transition-all border ${
-                      selectedId === evt.id
-                        ? 'bg-stone-800 border-rpg-gold/60 text-white shadow'
-                        : 'border-transparent text-stone-400 hover:bg-stone-800/50 hover:text-stone-200'
-                    }`}
-                    onClick={() => setSelectedId(evt.id)}
-                  >
-                    <div className="min-w-0">
-                      <div className="font-bold text-xs truncate">{evt.title}</div>
-                      <div className="text-[10px] text-stone-500 font-mono flex items-center gap-1.5 flex-wrap">
-                        <span>Prio {evt.priority}</span>
-                        <span>•</span>
-                        <span>{evt.options.length} opts</span>
-                        {variantCount > 0 && (
-                          <span className="text-amber-400">• {variantCount} variants</span>
-                        )}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        deleteEvent(evt.id);
-                      }}
-                      className="opacity-70 group-hover:opacity-100 p-1 text-stone-500 hover:text-red-400 cursor-pointer"
-                      title="Remove event"
-                    >
-                      <Trash2 size={13} />
-                    </button>
+            {filteredEvents.map((e) => (
+              <div
+                key={e.id}
+                onClick={() => setSelectedId(e.id)}
+                className={`group flex items-center justify-between p-2.5 rounded-lg cursor-pointer transition-all border ${
+                  selectedId === e.id
+                    ? 'bg-stone-800 border-rpg-gold/60 text-white'
+                    : 'border-transparent text-stone-400 hover:bg-stone-800/50 hover:text-stone-200'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="font-bold text-xs truncate">{e.title}</div>
+                  <div className="text-[10px] text-stone-500 font-mono truncate">
+                    {e.options.length} action{e.options.length === 1 ? '' : 's'} · Pri {e.priority}
                   </div>
-                );
-              })}
+                </div>
+                <button
+                  type="button"
+                  onClick={(ev) => {
+                    ev.stopPropagation();
+                    deleteEvent(e.id);
+                  }}
+                  aria-label={`Delete ${e.title}`}
+                  className="text-stone-600 hover:text-red-400 p-1 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                >
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            ))}
           </div>
         </div>
 
-        {/* RIGHT: EDITOR */}
-        <div className="flex-1 bg-stone-950 flex flex-col overflow-hidden relative">
+        {/* RIGHT: STREAMLINED TEMPLATE EDITOR */}
+        <div className="flex-1 overflow-y-auto p-4 md:p-6 bg-stone-950">
           {selectedEvent ? (
-            <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 pb-24">
-              {/* BASICS */}
-              <div className="bg-stone-900/60 p-4 md:p-5 rounded-xl border border-stone-800">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                  <div>
-                    <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">
-                      Event ID
+            <div className="max-w-4xl mx-auto space-y-6 pb-12">
+              {/* SECTION 1: TEMPLATE IDENTITY & "!" ALERT EXPLANATION */}
+              <div className="bg-stone-900/60 p-4 md:p-5 rounded-xl border border-stone-800 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-stone-800">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-rpg-gold">
+                    Template Details
+                  </h3>
+                  <span className="text-[11px] text-stone-400 font-mono">
+                    Card Actions define behavior · NPC Designer controls conditions
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                  <div className="md:col-span-4">
+                    <label className="block text-[10px] font-bold uppercase text-stone-500 mb-1">
+                      Template ID
                     </label>
                     <input
-                      value={selectedEvent.id}
-                      onChange={(e) => updateSelected({ id: e.target.value })}
-                      className="w-full bg-stone-950 border border-stone-800 rounded p-2 text-xs font-mono text-stone-300"
+                      data-testid="event-id-input"
+                      value={eventIdDraft}
+                      onChange={(e) => setEventIdDraft(e.target.value)}
+                      onBlur={() => commitEventIdRename()}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') e.currentTarget.blur();
+                      }}
+                      className="w-full bg-stone-950 border border-stone-700 focus:border-rpg-gold outline-none rounded p-2 text-xs font-mono text-amber-300"
                     />
                   </div>
-                  <div>
+                  <div className="md:col-span-6">
+                    <label className="block text-[10px] font-bold uppercase text-stone-500 mb-1">
+                      Template Name
+                    </label>
+                    <input
+                      data-testid="event-title-input"
+                      value={selectedEvent.title}
+                      onChange={(e) => updateSelected({ title: e.target.value })}
+                      className="w-full bg-stone-950 border border-stone-700 focus:border-rpg-gold outline-none rounded p-2 text-sm font-bold text-white"
+                    />
+                  </div>
+                  <div className="md:col-span-2">
+                    <label className="block text-[10px] font-bold uppercase text-stone-500 mb-1">
+                      Priority
+                    </label>
                     <StatStepper
-                      label="Priority (Higher matches first)"
                       value={selectedEvent.priority}
                       onChange={(v) => updateSelected({ priority: v })}
                       min={0}
-                      max={1000}
+                      max={999}
                     />
                   </div>
                 </div>
+
                 <div>
-                  <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">
-                    Encounter Title
-                  </label>
-                  <input
-                    value={selectedEvent.title}
-                    onChange={(e) => updateSelected({ title: e.target.value })}
-                    className="w-full bg-stone-950 border border-stone-700 rounded p-2.5 text-sm font-bold text-white focus:border-rpg-gold outline-none"
-                  />
-                </div>
-                <div className="mt-4">
-                  <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">
-                    Card Description (supports {'{{target.name}}'}, {'{{target.variables.relation}}'}, {'{{location.name}}'}, {'{{world.turnCount}}'})
+                  <label className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-stone-400 mb-1">
+                    <AlertCircle size={12} className="text-amber-400" />
+                    Encounter Explanation (Shown when player clicks the &ldquo;!&rdquo; button on the card)
                   </label>
                   <textarea
+                    data-testid="event-description-input"
+                    rows={2}
                     value={selectedEvent.description}
                     onChange={(e) => updateSelected({ description: e.target.value })}
-                    className="w-full bg-stone-950 border border-stone-700 rounded p-2.5 text-sm text-stone-300 h-20 resize-none focus:border-rpg-gold outline-none"
+                    placeholder="Describe the encounter context (supports {{target.name}}, {{location.name}})..."
+                    className="w-full bg-stone-950 border border-stone-700 focus:border-rpg-gold outline-none rounded p-2.5 text-xs text-stone-200 leading-relaxed"
                   />
                 </div>
               </div>
 
-              {/* EVENT TRIGGER CONDITIONS */}
-              <div className="bg-stone-900/60 p-4 rounded-xl border border-stone-800 space-y-3">
-                <div className="flex items-center gap-2">
-                  <ShieldAlert size={16} className="text-rpg-gold" />
+              {/* SECTION 2: 1-4 DIRECTIONAL CARD ACTIONS */}
+              <div className="bg-stone-900/60 p-4 md:p-5 rounded-xl border border-stone-800 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-800">
                   <div>
-                    <h3 className="text-xs font-bold text-stone-200 uppercase">
-                      Event Trigger Conditions
-                    </h3>
-                    <p className="text-[11px] text-stone-400">
-                      This event activates when all conditions below match (e.g. NPC Role, NPC Relation threshold, Faction Standing, or World Variable).
-                    </p>
-                  </div>
-                </div>
-                <ConditionListEditor
-                  conditions={selectedEvent.conditions}
-                  onChange={(next) => updateSelected({ conditions: next })}
-                  factions={factionsList}
-                  emptyText="No conditions — acts as fallback if higher-priority events do not match."
-                  testIdPrefix="event-trigger-conditions"
-                />
-              </div>
-
-              {/* CARD SWIPE OPTIONS & VARIABLE VARIANTS */}
-              <div className="bg-stone-900/60 p-4 rounded-xl border border-stone-800 space-y-4">
-                <div className="flex flex-wrap justify-between items-center gap-2">
-                  <div>
-                    <h3 className="text-xs font-bold text-stone-200 uppercase flex items-center gap-2">
-                      <Zap size={16} className="text-rpg-gold" /> Card Options ({selectedEvent.options.length})
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-rpg-gold flex items-center gap-1.5">
+                      <ArrowRightLeft size={14} /> Directional Card Actions ({selectedEvent.options.length}/4)
                     </h3>
                     <p className="text-[11px] text-stone-400 mt-0.5">
-                      Up to 4 matching options appear on the card (Left ←, Right →, Up ↑, Down ↓). Use <strong className="text-amber-300">Variable Changes</strong> to mutate any game variable and <strong className="text-sky-300">Threshold Variants</strong> to morph options as variables change!
+                      Assign 1 to 4 Card Actions and choose which swipe direction triggers each action. All outcomes, dice checks, triggers &amp; effects live in <strong>Card Actions</strong>.
                     </p>
                   </div>
                   <button
                     type="button"
-                    data-testid="event-add-option-btn"
-                    onClick={addOption}
-                    className="text-xs font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 bg-emerald-950/50 border border-emerald-800/60 px-3 py-1.5 rounded-lg cursor-pointer"
+                    data-testid="add-directional-action-btn"
+                    onClick={addDirectionalAction}
+                    disabled={selectedEvent.options.length >= 4}
+                    className="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 disabled:opacity-40 text-amber-200 border border-amber-600/40 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
-                    <Plus size={13} /> Add Card Option
+                    <Plus size={14} /> Add Direction
                   </button>
                 </div>
 
-                <div className="space-y-4">
+                <div className="space-y-3">
                   {selectedEvent.options.map((opt, idx) => {
-                    const optKey = opt.id || String(idx);
-                    const badge = SWIPE_DIRECTION_BADGES[idx] || {
-                      label: `Candidate #${idx + 1}`,
-                      color: 'text-stone-400 border-stone-700 bg-stone-900',
-                    };
-                    const template = actionTemplates[opt.action?.id];
-                    const resolvedTrigger =
-                      opt.action?.success?.trigger ?? template?.success?.trigger ?? '';
-                    const resolvedLog =
-                      opt.action?.success?.log ?? template?.success?.log ?? '';
-                    const resolvedEffects: ActionEffect[] =
-                      opt.action?.success?.effects !== undefined
-                        ? opt.action.success.effects
-                        : template?.success?.effects || [];
-                    const condCount = opt.reqCondition?.length || 0;
-                    const variantCount = opt.variants?.length || 0;
-                    const activePanel = expandedOptionPanel[optKey] || null;
+                    const effectiveSlot = opt.slot || DIRECTION_SLOTS[idx % 4].slot;
+                    const slotMeta = getSlotMeta(effectiveSlot, idx);
+                    const linkedActionId = opt.action?.id || '';
+                    const linkedTemplate = linkedActionId
+                      ? actionTemplates[linkedActionId]
+                      : undefined;
+                    const resolvedAction = linkedTemplate || opt.action;
+                    const summaryBadges = summarizeCardAction(resolvedAction);
 
                     return (
                       <div
-                        key={optKey}
-                        data-testid={`event-option-card-${idx}`}
-                        className="bg-stone-950 p-4 rounded-xl border border-stone-800 flex flex-col gap-3"
+                        key={opt.id || idx}
+                        data-testid={`template-direction-row-${idx}`}
+                        className="rounded-xl bg-stone-950/90 border border-stone-800 p-3.5 space-y-2.5"
                       >
-                        {/* Option Header */}
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span
-                              className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded border ${badge.color}`}
-                            >
-                              {opt.slot ? `Slot: ${opt.slot}` : badge.label}
-                            </span>
-                            <select
-                              aria-label="Swipe slot preference"
-                              value={opt.slot || ''}
-                              onChange={(e) =>
-                                updateOption(idx, {
-                                  slot: (e.target.value || undefined) as CardSwipeSlot | undefined,
-                                })
-                              }
-                              className="bg-stone-900 text-[10px] font-mono text-stone-300 border border-stone-700 rounded px-1.5 py-0.5"
-                            >
-                              <option value="">Slot: Auto</option>
-                              <option value="LEFT">Slot: Left ←</option>
-                              <option value="RIGHT">Slot: Right →</option>
-                              <option value="UP">Slot: Up ↑</option>
-                              <option value="DOWN">Slot: Down ↓</option>
-                            </select>
-                            <label className="flex items-center gap-1 text-[10px] font-mono text-stone-400">
-                              Prio
-                              <input
-                                type="number"
-                                value={opt.priority ?? 0}
+                        <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
+                          {/* Swipe Direction Picker */}
+                          <div className="md:col-span-3">
+                            <label className="block text-[10px] font-bold uppercase text-stone-500 mb-1">
+                              Swipe Direction
+                            </label>
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`px-2 py-2 rounded-lg border text-xs font-mono font-bold shrink-0 ${slotMeta.badgeClass}`}
+                              >
+                                {slotMeta.arrow}
+                              </span>
+                              <select
+                                data-testid={`template-direction-select-${idx}`}
+                                value={effectiveSlot}
                                 onChange={(e) =>
-                                  updateOption(idx, {
-                                    priority: parseInt(e.target.value, 10) || 0,
-                                  })
+                                  handleSelectDirection(idx, e.target.value as CardSwipeSlot)
                                 }
-                                className="w-12 bg-stone-900 border border-stone-700 rounded px-1 py-0.5 text-[10px] text-center text-white"
-                              />
-                            </label>
+                                className="flex-1 min-w-0 bg-stone-900 border border-stone-700 rounded-lg px-2 py-2 text-xs text-stone-100 font-semibold outline-none focus:border-rpg-gold"
+                              >
+                                {DIRECTION_SLOTS.map((d) => (
+                                  <option key={d.slot} value={d.slot}>
+                                    {d.arrow} {d.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={() => removeOption(idx)}
-                            className="text-stone-500 hover:text-red-400 text-xs flex items-center gap-1 cursor-pointer"
-                          >
-                            <Trash2 size={13} /> Remove
-                          </button>
-                        </div>
-
-                        {/* Core Option Fields */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                          <div>
-                            <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">
-                              Swipe Label
-                            </label>
-                            <input
-                              value={opt.label}
-                              onChange={(e) => updateOption(idx, { label: e.target.value })}
-                              className="w-full bg-stone-900 text-xs font-bold text-white border border-stone-700 rounded px-2.5 py-1.5"
-                              placeholder="e.g. Offer Help"
-                            />
-                          </div>
-
-                          <div>
-                            <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">
-                              Base Action Template
+                          {/* Card Action Picker */}
+                          <div className="md:col-span-5">
+                            <label className="block text-[10px] font-bold uppercase text-stone-500 mb-1">
+                              Card Action (Behavior)
                             </label>
                             <select
-                              value={opt.action?.id || ''}
-                              onChange={(e) => updateOptionAction(idx, { id: e.target.value })}
-                              className="w-full bg-stone-900 text-xs text-amber-300 font-mono border border-stone-700 rounded px-2.5 py-1.5"
+                              data-testid={`template-action-select-${idx}`}
+                              value={linkedActionId}
+                              onChange={(e) => handleLinkCardAction(idx, e.target.value)}
+                              className="w-full bg-stone-900 border border-stone-700 rounded-lg px-2.5 py-2 text-xs font-mono text-amber-200 outline-none focus:border-rpg-gold"
                             >
-                              {!actionTemplates[opt.action?.id] && (
-                                <option value={opt.action?.id}>{opt.action?.id}</option>
+                              {!linkedTemplate && linkedActionId && (
+                                <option value={linkedActionId}>
+                                  {linkedActionId} (Inline / Custom)
+                                </option>
                               )}
-                              {Object.keys(actionTemplates).map((actId) => (
-                                <option key={actId} value={actId}>
-                                  {actId}
+                              {allActionsList.map((act) => (
+                                <option key={act.id} value={act.id}>
+                                  {act.label ? `${act.label} (${act.id})` : act.id}
                                 </option>
                               ))}
                             </select>
                           </div>
 
-                          <div>
-                            <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">
-                              Outcome Trigger
-                            </label>
-                            <select
-                              value={resolvedTrigger}
-                              onChange={(e) => updateOptionAction(idx, { trigger: e.target.value })}
-                              className="w-full bg-stone-900 text-xs text-blue-300 font-bold border border-stone-700 rounded px-2.5 py-1.5"
-                            >
-                              <option value="">None (Effects Only)</option>
-                              <option value="CLOSE">Close Card / Continue</option>
-                              <option value="COMBAT">Start Combat</option>
-                              <option value="TRADE">Open Trade</option>
-                              <option value="ALCHEMY">Open Alchemy</option>
-                              <option value="MAP">Open World Map</option>
-                            </select>
-                          </div>
-
-                          <div>
-                            <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">
-                              Outcome Log Text
+                          {/* Swipe Display Label */}
+                          <div className="md:col-span-3">
+                            <label className="block text-[10px] font-bold uppercase text-stone-500 mb-1">
+                              Button / Swipe Label
                             </label>
                             <input
-                              value={resolvedLog}
-                              onChange={(e) => updateOptionAction(idx, { log: e.target.value })}
-                              className="w-full bg-stone-900 text-xs text-stone-300 border border-stone-700 rounded px-2.5 py-1.5"
-                              placeholder="e.g. They smile warmly (+15 Relation)"
+                              data-testid={`template-label-input-${idx}`}
+                              value={opt.label}
+                              onChange={(e) =>
+                                updateDirectionalOption(idx, { label: e.target.value })
+                              }
+                              placeholder={linkedTemplate?.label || 'Inherits Action label'}
+                              className="w-full bg-stone-900 border border-stone-700 focus:border-rpg-gold outline-none rounded-lg px-2.5 py-2 text-xs text-white"
                             />
+                          </div>
+
+                          {/* Delete Row */}
+                          <div className="md:col-span-1 flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() => removeDirectionalAction(idx)}
+                              disabled={selectedEvent.options.length <= 1}
+                              aria-label={`Remove direction ${idx + 1}`}
+                              className="p-2 rounded-lg bg-stone-900 border border-stone-800 text-stone-500 hover:text-red-400 disabled:opacity-35 cursor-pointer"
+                            >
+                              <Trash2 size={14} />
+                            </button>
                           </div>
                         </div>
 
-                        {/* Expandable Rule Tabs */}
-                        {(() => {
-                          const template = actionTemplates[opt.action?.id];
-                          const mergedCheck = opt.action?.isCheck ?? template?.isCheck ?? false;
-                          const mergedAttr = (opt.action?.checkAttribute || template?.checkAttribute || 'str').toUpperCase();
-                          const mergedDc = opt.action?.difficultyClass ?? template?.difficultyClass ?? 12;
-                          const sCount = hasConfiguredOutcome(opt.action?.successAlt ?? template?.successAlt) ? 2 : 1;
-                          const fCount = hasConfiguredOutcome(opt.action?.failureAlt ?? template?.failureAlt) ? 2 : 1;
-
-                          return (
-                            <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-stone-800/80">
-                              <button
-                                type="button"
-                                data-testid={`opt-${idx}-toggle-conditions`}
-                                onClick={() => togglePanel(optKey, 'conditions')}
-                                className={`text-[11px] font-semibold px-2.5 py-1 rounded-md border flex items-center gap-1.5 cursor-pointer transition-colors ${
-                                  activePanel === 'conditions'
-                                    ? 'bg-emerald-950/70 border-emerald-600 text-emerald-200'
-                                    : 'bg-stone-900 border-stone-800 text-stone-300 hover:border-stone-600'
-                                }`}
+                        {/* Read-Only Summary of Linked Card Action + Quick Jump Button */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-stone-800/70">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {summaryBadges.map((badge, bIdx) => (
+                              <span
+                                key={bIdx}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-stone-900 border border-stone-800 text-[10px] font-mono text-stone-300"
                               >
-                                {activePanel === 'conditions' ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-                                When Shown ({condCount})
-                              </button>
-
-                              <button
-                                type="button"
-                                data-testid={`opt-${idx}-toggle-effects`}
-                                onClick={() => togglePanel(optKey, 'effects')}
-                                className={`text-[11px] font-semibold px-2.5 py-1 rounded-md border flex items-center gap-1.5 cursor-pointer transition-colors ${
-                                  activePanel === 'effects'
-                                    ? 'bg-amber-950/70 border-amber-600 text-amber-200'
-                                    : 'bg-stone-900 border-stone-800 text-stone-300 hover:border-stone-600'
-                                }`}
-                              >
-                                <Sliders size={12} />
-                                Variable Changes ({resolvedEffects.length})
-                              </button>
-
-                              <button
-                                type="button"
-                                data-testid={`opt-${idx}-toggle-check`}
-                                onClick={() => togglePanel(optKey, 'check')}
-                                className={`text-[11px] font-semibold px-2.5 py-1 rounded-md border flex items-center gap-1.5 cursor-pointer transition-colors ${
-                                  activePanel === 'check'
-                                    ? 'bg-rose-950/75 border-rose-500 text-rose-200'
-                                    : mergedCheck
-                                      ? 'bg-stone-900 border-amber-700/60 text-amber-200 hover:border-amber-500'
-                                      : 'bg-stone-900 border-stone-800 text-stone-300 hover:border-stone-600'
-                                }`}
-                              >
-                                <Dices size={12} />
-                                {mergedCheck
-                                  ? `Skill Check (${mergedAttr} DC ${mergedDc} · ${sCount}S/${fCount}F)`
-                                  : 'Skill Check & Dual Outcomes'}
-                              </button>
-
-                              <button
-                                type="button"
-                                data-testid={`opt-${idx}-toggle-variants`}
-                                onClick={() => togglePanel(optKey, 'variants')}
-                                className={`text-[11px] font-semibold px-2.5 py-1 rounded-md border flex items-center gap-1.5 cursor-pointer transition-colors ${
-                                  activePanel === 'variants'
-                                    ? 'bg-sky-950/70 border-sky-600 text-sky-200'
-                                    : 'bg-stone-900 border-stone-800 text-stone-300 hover:border-stone-600'
-                                }`}
-                              >
-                                <GitBranch size={12} />
-                                Threshold Variants ({variantCount})
-                              </button>
-                            </div>
-                          );
-                        })()}
-
-                        {/* PANEL 1: OPTION SHOW CONDITIONS */}
-                        {activePanel === 'conditions' && (
-                          <div className="bg-stone-900/60 border border-emerald-900/50 rounded-lg p-3">
-                            <ConditionListEditor
-                              conditions={opt.reqCondition || []}
-                              onChange={(next) => updateOption(idx, { reqCondition: next })}
-                              factions={factionsList}
-                              compact
-                              emptyText="Always eligible — add conditions to gate this option by NPC relation, trust, gold, faction, or world variables."
-                              testIdPrefix={`opt-${idx}-conditions`}
-                            />
-                          </div>
-                        )}
-
-                        {/* PANEL 2: DIRECT VARIABLE EFFECTS */}
-                        {activePanel === 'effects' && (() => {
-                          const tmpl = actionTemplates[opt.action?.id];
-                          const mergedSuccess: ActionOutcome = {
-                            ...(tmpl?.success || {}),
-                            ...(opt.action?.success || {}),
-                            effects: resolvedEffects,
-                          };
-                          return (
-                            <div className="bg-stone-900/60 border border-amber-900/50 rounded-lg p-3 space-y-3">
-                              <EffectListEditor
-                                effects={resolvedEffects}
-                                onChange={(next) => updateOptionAction(idx, { effects: next })}
-                                agents={agentsMap}
-                                worldNodes={worldNodesMap}
-                                factions={factionsList}
-                                items={itemsMap}
-                                storyNodes={storyNodesList}
-                                actionsMap={actionTemplates}
-                                narratives={narrativesList}
-                                quests={questsList}
-                                customAudioAssets={customAudioList}
-                                testIdPrefix={`opt-${idx}-effects`}
-                              />
-                              <CombatOutcomesSection
-                                outcome={mergedSuccess}
-                                onChange={(nextOutcome) => updateOptionOutcomeBranch(idx, 'success', nextOutcome)}
-                                testIdPrefix={`opt-${idx}-direct-combat`}
-                                renderEffectList={(effs, onEffsChange, prefix) => (
-                                  <EffectListEditor
-                                    effects={effs}
-                                    onChange={onEffsChange}
-                                    agents={agentsMap}
-                                    worldNodes={worldNodesMap}
-                                    factions={factionsList}
-                                    items={itemsMap}
-                                    storyNodes={storyNodesList}
-                                    actionsMap={actionTemplates}
-                                    narratives={narrativesList}
-                                    quests={questsList}
-                                    customAudioAssets={customAudioList}
-                                    addButtonLabel="Add Post-Combat Effect"
-                                    testIdPrefix={prefix}
-                                  />
-                                )}
-                              />
-                            </div>
-                          );
-                        })()}
-
-                        {/* PANEL 2B: SKILL CHECK & DUAL OUTCOMES */}
-                        {activePanel === 'check' && (() => {
-                          const tmpl = actionTemplates[opt.action?.id];
-                          const isCheck = opt.action?.isCheck ?? tmpl?.isCheck ?? false;
-                          const checkAttr = (opt.action?.checkAttribute || tmpl?.checkAttribute || 'str') as Attribute;
-                          const dc = opt.action?.difficultyClass ?? tmpl?.difficultyClass ?? 12;
-                          const activeBranch = optionCheckTab[optKey] || 'failure';
-
-                          const mergedOutcome = (b: 'success' | 'successAlt' | 'failure' | 'failureAlt'): ActionOutcome | undefined => {
-                            const local = opt.action?.[b];
-                            const base = tmpl?.[b];
-                            if (!local && !base) return undefined;
-                            return { ...(base || {}), ...(local || {}), effects: local?.effects ?? base?.effects };
-                          };
-
-                          const currentBranchOutcome = mergedOutcome(activeBranch);
-                          const isAltBranch = activeBranch === 'successAlt' || activeBranch === 'failureAlt';
-                          const altEnabled = hasConfiguredOutcome(currentBranchOutcome);
-
-                          const altModeField = activeBranch === 'successAlt' ? 'successAltMode' : 'failureAltMode';
-                          const altMarginField = activeBranch === 'successAlt' ? 'successAltMargin' : 'failureAltMargin';
-                          const altChanceField = activeBranch === 'successAlt' ? 'successAltChance' : 'failureAltChance';
-                          const altMode: SkillCheckAltMode =
-                            (opt.action?.[altModeField] || tmpl?.[altModeField] || 'BY_MARGIN') as SkillCheckAltMode;
-                          const altMargin = opt.action?.[altMarginField] ?? tmpl?.[altMarginField] ?? 4;
-                          const altChance = opt.action?.[altChanceField] ?? tmpl?.[altChanceField] ?? 50;
-
-                          return (
-                            <div
-                              data-testid={`opt-${idx}-check-panel`}
-                              className="bg-stone-900/70 border border-rose-900/50 rounded-lg p-3 space-y-3"
-                            >
-                              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-800 pb-2.5">
-                                <label className="flex items-center gap-2 cursor-pointer">
-                                  <input
-                                    type="checkbox"
-                                    data-testid={`opt-${idx}-isCheck`}
-                                    checked={isCheck}
-                                    onChange={(e) =>
-                                      updateOptionActionPatch(idx, {
-                                        isCheck: e.target.checked,
-                                        checkAttribute: checkAttr,
-                                        difficultyClass: dc,
-                                      })
-                                    }
-                                    className="w-4 h-4 rounded bg-stone-950 border-stone-600"
-                                  />
-                                  <span className="text-xs font-bold uppercase text-amber-200">
-                                    Enable Skill Check (2 Success / 2 Failure Outcomes)
-                                  </span>
-                                </label>
-
-                                {isCheck && (
-                                  <div className="flex items-center gap-2">
-                                    <select
-                                      aria-label="Option check attribute"
-                                      value={checkAttr}
-                                      onChange={(e) =>
-                                        updateOptionActionPatch(idx, {
-                                          isCheck: true,
-                                          checkAttribute: e.target.value as Attribute,
-                                        })
-                                      }
-                                      className="bg-stone-950 border border-stone-700 rounded px-2 py-1 text-xs font-mono font-bold uppercase text-amber-300"
-                                    >
-                                      {(['str', 'dex', 'con', 'int', 'wis', 'cha'] as Attribute[]).map((a) => (
-                                        <option key={a} value={a}>
-                                          {a.toUpperCase()}
-                                        </option>
-                                      ))}
-                                    </select>
-                                    <span className="text-[10px] font-bold uppercase text-stone-400">DC</span>
-                                    <input
-                                      type="number"
-                                      aria-label="Option difficulty class"
-                                      value={dc}
-                                      onChange={(e) =>
-                                        updateOptionActionPatch(idx, {
-                                          isCheck: true,
-                                          difficultyClass: parseInt(e.target.value, 10) || 10,
-                                        })
-                                      }
-                                      className="w-14 bg-stone-950 border border-stone-700 rounded px-1.5 py-1 text-xs font-mono text-center text-white"
-                                    />
-                                  </div>
-                                )}
-                              </div>
-
-                              {isCheck ? (
-                                <div className="space-y-3">
-                                  <div className="flex flex-wrap gap-1.5">
-                                    {(
-                                      [
-                                        { key: 'success', label: 'Success #1', tone: 'emerald' },
-                                        { key: 'successAlt', label: 'Success #2', tone: 'amber' },
-                                        { key: 'failure', label: 'Failure #1', tone: 'red' },
-                                        { key: 'failureAlt', label: 'Failure #2', tone: 'rose' },
-                                      ] as const
-                                    ).map((tab) => {
-                                      const configured = hasConfiguredOutcome(mergedOutcome(tab.key));
-                                      const selected = activeBranch === tab.key;
-                                      return (
-                                        <button
-                                          key={tab.key}
-                                          type="button"
-                                          data-testid={`opt-${idx}-check-tab-${tab.key}`}
-                                          onClick={() =>
-                                            setOptionCheckTab((prev) => ({ ...prev, [optKey]: tab.key }))
-                                          }
-                                          className={`px-2.5 py-1 rounded text-[11px] font-bold uppercase border flex items-center gap-1.5 cursor-pointer transition-colors ${
-                                            selected
-                                              ? tab.tone === 'emerald'
-                                                ? 'bg-emerald-950/80 border-emerald-500 text-emerald-200'
-                                                : tab.tone === 'amber'
-                                                  ? 'bg-amber-950/80 border-amber-500 text-amber-200'
-                                                  : tab.tone === 'red'
-                                                    ? 'bg-red-950/80 border-red-500 text-red-200'
-                                                    : 'bg-rose-950/85 border-rose-500 text-rose-200'
-                                              : 'bg-stone-950 border-stone-800 text-stone-400 hover:text-stone-200'
-                                          }`}
-                                        >
-                                          {tab.label}
-                                          {(tab.key === 'successAlt' || tab.key === 'failureAlt') && configured && (
-                                            <span className="w-1.5 h-1.5 rounded-full bg-current" />
-                                          )}
-                                        </button>
-                                      );
-                                    })}
-                                  </div>
-
-                                  {isAltBranch && (
-                                    <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded bg-stone-950/80 border border-stone-800">
-                                      <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-stone-200">
-                                        <input
-                                          type="checkbox"
-                                          checked={altEnabled}
-                                          onChange={(e) => {
-                                            if (!e.target.checked) {
-                                              updateOptionOutcomeBranch(idx, activeBranch, undefined);
-                                            } else {
-                                              updateOptionOutcomeBranch(
-                                                idx,
-                                                activeBranch,
-                                                activeBranch === 'successAlt'
-                                                  ? {
-                                                      title: 'Great Success',
-                                                      log: 'You surpass expectations! (+20 XP)',
-                                                      effects: [{ target: 'PLAYER', field: 'stats.xp', op: 'ADD', value: 20 }],
-                                                      trigger: 'CLOSE',
-                                                    }
-                                                  : {
-                                                      title: 'Harsh Backfire',
-                                                      log: 'Your blunder proves costly! (-6 HP)',
-                                                      effects: [{ target: 'PLAYER', field: 'stats.hp', op: 'SUB', value: 6 }],
-                                                      trigger: 'CLOSE',
-                                                    }
-                                              );
-                                            }
-                                          }}
-                                        />
-                                        Enable {activeBranch === 'successAlt' ? 'Success #2' : 'Failure #2'}
-                                      </label>
-
-                                      {altEnabled && (
-                                        <div className="flex flex-wrap items-center gap-2">
-                                          <select
-                                            value={altMode}
-                                            onChange={(e) =>
-                                              updateOptionActionPatch(idx, {
-                                                [altModeField]: e.target.value as SkillCheckAltMode,
-                                              })
-                                            }
-                                            className="bg-stone-900 border border-stone-700 rounded px-2 py-1 text-[11px] text-amber-200 font-semibold"
-                                          >
-                                            <option value="BY_MARGIN">
-                                              {activeBranch === 'successAlt'
-                                                ? 'Roll Margin / Nat 20'
-                                                : 'Roll Margin / Nat 1'}
-                                            </option>
-                                            <option value="RANDOM_CHANCE">Random Chance %</option>
-                                          </select>
-                                          {altMode === 'BY_MARGIN' ? (
-                                            <label className="flex items-center gap-1 text-[11px] font-mono text-stone-300">
-                                              Margin ≥
-                                              <input
-                                                type="number"
-                                                min={1}
-                                                max={15}
-                                                value={altMargin}
-                                                onChange={(e) =>
-                                                  updateOptionActionPatch(idx, {
-                                                    [altMarginField]: Math.max(1, parseInt(e.target.value, 10) || 4),
-                                                  })
-                                                }
-                                                className="w-12 bg-stone-900 border border-stone-700 rounded px-1 py-0.5 text-center text-white"
-                                              />
-                                            </label>
-                                          ) : (
-                                            <label className="flex items-center gap-1 text-[11px] font-mono text-stone-300">
-                                              Chance
-                                              <input
-                                                type="number"
-                                                min={1}
-                                                max={99}
-                                                value={altChance}
-                                                onChange={(e) =>
-                                                  updateOptionActionPatch(idx, {
-                                                    [altChanceField]: Math.max(
-                                                      1,
-                                                      Math.min(99, parseInt(e.target.value, 10) || 50)
-                                                    ),
-                                                  })
-                                                }
-                                                className="w-12 bg-stone-900 border border-stone-700 rounded px-1 py-0.5 text-center text-white"
-                                              />
-                                              %
-                                            </label>
-                                          )}
-                                        </div>
-                                      )}
-                                    </div>
-                                  )}
-
-                                  {(!isAltBranch || altEnabled) && (
-                                    <div className="space-y-2.5 bg-stone-950/70 border border-stone-800 rounded-lg p-3">
-                                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                                        <div className="sm:col-span-5">
-                                          <label className="block text-[10px] font-bold text-amber-400/90 uppercase mb-1">
-                                            Outcome Title
-                                          </label>
-                                          <input
-                                            value={currentBranchOutcome?.title || ''}
-                                            onChange={(e) =>
-                                              updateOptionOutcomeBranch(idx, activeBranch, {
-                                                ...(currentBranchOutcome || {}),
-                                                title: e.target.value,
-                                              })
-                                            }
-                                            className="w-full bg-stone-900 border border-stone-700 rounded px-2 py-1 text-xs font-semibold text-amber-200"
-                                            placeholder="e.g. Caught & Fined / Watch Commendation"
-                                          />
-                                        </div>
-                                        <div className="sm:col-span-4">
-                                          <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">
-                                            Outcome Trigger
-                                          </label>
-                                          <select
-                                            value={currentBranchOutcome?.trigger || ''}
-                                            onChange={(e) =>
-                                              updateOptionOutcomeBranch(idx, activeBranch, {
-                                                ...(currentBranchOutcome || {}),
-                                                trigger: (e.target.value || undefined) as any,
-                                              })
-                                            }
-                                            className="w-full bg-stone-900 border border-stone-700 rounded px-2 py-1 text-xs text-blue-300 font-bold"
-                                          >
-                                            <option value="">None (Effects Only)</option>
-                                            <option value="CLOSE">Close Card / Outcome Card</option>
-                                            <option value="COMBAT">Start Combat</option>
-                                            <option value="SIEGE">Start Siege (Combat)</option>
-                                            <option value="DEFEND">Defend Settlement (Combat)</option>
-                                            <option value="TRADE">Open Trade</option>
-                                            <option value="ALCHEMY">Open Alchemy</option>
-                                            <option value="MAP">Open World Map</option>
-                                          </select>
-                                        </div>
-                                        <div className="sm:col-span-3 flex items-end">
-                                          <span className="text-[10px] font-mono text-stone-500">
-                                            Editing {activeBranch}
-                                          </span>
-                                        </div>
-                                      </div>
-
-                                      <div>
-                                        <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">
-                                          Outcome Log Message
-                                        </label>
-                                        <input
-                                          value={currentBranchOutcome?.log || ''}
-                                          onChange={(e) =>
-                                            updateOptionOutcomeBranch(idx, activeBranch, {
-                                              ...(currentBranchOutcome || {}),
-                                              log: e.target.value,
-                                            })
-                                          }
-                                          className="w-full bg-stone-900 border border-stone-700 rounded px-2 py-1 text-xs text-stone-200"
-                                          placeholder="Describe what happens on this outcome..."
-                                        />
-                                      </div>
-
-                                      <EffectListEditor
-                                        effects={currentBranchOutcome?.effects || []}
-                                        onChange={(nextEffs) =>
-                                          updateOptionOutcomeBranch(idx, activeBranch, {
-                                            ...(currentBranchOutcome || {}),
-                                            effects: nextEffs,
-                                          })
-                                        }
-                                        agents={agentsMap}
-                                        worldNodes={worldNodesMap}
-                                        factions={factionsList}
-                                        items={itemsMap}
-                                        storyNodes={storyNodesList}
-                                        actionsMap={actionTemplates}
-                                        narratives={narrativesList}
-                                        quests={questsList}
-                                        customAudioAssets={customAudioList}
-                                        addButtonLabel="Add Outcome Effect"
-                                        testIdPrefix={`opt-${idx}-${activeBranch}-effects`}
-                                      />
-
-                                      <CombatOutcomesSection
-                                        outcome={currentBranchOutcome || {}}
-                                        onChange={(nextOutcome) =>
-                                          updateOptionOutcomeBranch(idx, activeBranch, nextOutcome)
-                                        }
-                                        testIdPrefix={`opt-${idx}-${activeBranch}-combat`}
-                                        renderEffectList={(effs, onEffsChange, prefix) => (
-                                          <EffectListEditor
-                                            effects={effs}
-                                            onChange={onEffsChange}
-                                            agents={agentsMap}
-                                            worldNodes={worldNodesMap}
-                                            factions={factionsList}
-                                            items={itemsMap}
-                                            storyNodes={storyNodesList}
-                                            actionsMap={actionTemplates}
-                                            narratives={narrativesList}
-                                            quests={questsList}
-                                            customAudioAssets={customAudioList}
-                                            addButtonLabel="Add Post-Combat Effect"
-                                            testIdPrefix={prefix}
-                                          />
-                                        )}
-                                      />
-                                    </div>
-                                  )}
-                                </div>
-                              ) : (
-                                <p className="text-[11px] text-stone-400">
-                                  Toggle &ldquo;Enable Skill Check&rdquo; above to turn this card choice into an attribute roll with up to 2 distinct Success outcomes and 2 distinct Failure outcomes.
-                                </p>
-                              )}
-                            </div>
-                          );
-                        })()}
-
-                        {/* PANEL 3: VARIABLE-THRESHOLD VARIANTS */}
-                        {activePanel === 'variants' && (
-                          <div
-                            data-testid={`opt-${idx}-variants-panel`}
-                            className="bg-stone-900/60 border border-sky-900/50 rounded-lg p-3 space-y-3"
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <p className="text-[11px] text-stone-300">
-                                When a variant&apos;s variable conditions match, this card option automatically transforms into the highest-priority matching variant!
-                              </p>
-                              <button
-                                type="button"
-                                data-testid={`opt-${idx}-add-variant-btn`}
-                                onClick={() => addOptionVariant(idx)}
-                                className="text-[11px] font-bold text-sky-300 hover:text-sky-200 flex items-center gap-1 bg-sky-950/60 border border-sky-700/60 px-2.5 py-1 rounded cursor-pointer"
-                              >
-                                <Plus size={12} /> Add Threshold Variant
-                              </button>
-                            </div>
-
-                            {(opt.variants || []).length === 0 ? (
-                              <div className="text-[11px] text-stone-500 italic p-2 bg-stone-950/60 rounded border border-stone-800">
-                                No threshold variants yet. Click &ldquo;Add Threshold Variant&rdquo; to make this option change at different relation, trust, fear, or world variable levels.
-                              </div>
-                            ) : (
-                              <div className="space-y-3">
-                                {(opt.variants || []).map((variant, vIdx) => {
-                                  const vAction = variant.action || { id: `act_v_${vIdx}`, success: {} };
-                                  const vTemplate = actionTemplates[vAction.id];
-                                  const vEffects =
-                                    vAction.success?.effects !== undefined
-                                      ? vAction.success.effects
-                                      : vTemplate?.success?.effects || [];
-                                  const vTrigger =
-                                    vAction.success?.trigger ?? vTemplate?.success?.trigger ?? 'CLOSE';
-                                  const vLog =
-                                    vAction.success?.log ?? vTemplate?.success?.log ?? '';
-
-                                  return (
-                                    <div
-                                      key={variant.id || vIdx}
-                                      className="bg-stone-950 border border-sky-800/40 rounded-lg p-3 space-y-3"
-                                    >
-                                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2">
-                                        <span className="text-[10px] font-mono font-bold uppercase text-sky-300">
-                                          Variant #{vIdx + 1}
-                                        </span>
-                                        <button
-                                          type="button"
-                                          onClick={() => removeOptionVariant(idx, vIdx)}
-                                          className="text-stone-500 hover:text-red-400 text-[11px] flex items-center gap-1 cursor-pointer"
-                                        >
-                                          <Trash2 size={12} /> Remove Variant
-                                        </button>
-                                      </div>
-
-                                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                                        <div className="sm:col-span-5">
-                                          <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">
-                                            Morphed Option Label
-                                          </label>
-                                          <input
-                                            value={variant.label}
-                                            onChange={(e) =>
-                                              updateOptionVariant(idx, vIdx, {
-                                                label: e.target.value,
-                                              })
-                                            }
-                                            className="w-full bg-stone-900 border border-stone-700 rounded px-2 py-1 text-xs font-bold text-white"
-                                          />
-                                        </div>
-                                        <div className="sm:col-span-2">
-                                          <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">
-                                            Priority
-                                          </label>
-                                          <input
-                                            type="number"
-                                            value={variant.priority ?? 10}
-                                            onChange={(e) =>
-                                              updateOptionVariant(idx, vIdx, {
-                                                priority: parseInt(e.target.value, 10) || 0,
-                                              })
-                                            }
-                                            className="w-full bg-stone-900 border border-stone-700 rounded px-2 py-1 text-xs font-mono text-center text-white"
-                                          />
-                                        </div>
-                                        <div className="sm:col-span-5">
-                                          <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">
-                                            Outcome Trigger
-                                          </label>
-                                          <select
-                                            value={vTrigger}
-                                            onChange={(e) =>
-                                              updateOptionVariant(idx, vIdx, {
-                                                action: {
-                                                  ...vAction,
-                                                  success: {
-                                                    ...(vAction.success || {}),
-                                                    trigger: (e.target.value || undefined) as any,
-                                                  },
-                                                },
-                                              })
-                                            }
-                                            className="w-full bg-stone-900 border border-stone-700 rounded px-2 py-1 text-xs text-blue-300 font-bold"
-                                          >
-                                            <option value="">None (Effects Only)</option>
-                                            <option value="CLOSE">Close Card / Continue</option>
-                                            <option value="COMBAT">Start Combat</option>
-                                            <option value="SIEGE">Start Siege (Combat)</option>
-                                            <option value="DEFEND">Defend Settlement (Combat)</option>
-                                            <option value="TRADE">Open Trade</option>
-                                            <option value="ALCHEMY">Open Alchemy</option>
-                                            <option value="MAP">Open World Map</option>
-                                          </select>
-                                        </div>
-                                      </div>
-
-                                      <div>
-                                        <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">
-                                          Variant Outcome Log
-                                        </label>
-                                        <input
-                                          value={vLog}
-                                          onChange={(e) =>
-                                            updateOptionVariant(idx, vIdx, {
-                                              action: {
-                                                ...vAction,
-                                                success: {
-                                                  ...(vAction.success || {}),
-                                                  log: e.target.value,
-                                                },
-                                              },
-                                            })
-                                          }
-                                          className="w-full bg-stone-900 border border-stone-700 rounded px-2 py-1 text-xs text-stone-200"
-                                        />
-                                      </div>
-
-                                      <ConditionListEditor
-                                        conditions={variant.conditions || []}
-                                        onChange={(nextConds) =>
-                                          updateOptionVariant(idx, vIdx, { conditions: nextConds })
-                                        }
-                                        factions={factionsList}
-                                        compact
-                                        addButtonLabel="Add Threshold"
-                                        emptyText="Add at least one variable condition for this variant."
-                                      />
-
-                                      <EffectListEditor
-                                        effects={vEffects}
-                                        onChange={(nextEffs) =>
-                                          updateOptionVariant(idx, vIdx, {
-                                            action: {
-                                              ...vAction,
-                                              success: {
-                                                ...(vAction.success || {}),
-                                                effects: nextEffs,
-                                              },
-                                            },
-                                          })
-                                        }
-                                        agents={agentsMap}
-                                        worldNodes={worldNodesMap}
-                                        factions={factionsList}
-                                        items={itemsMap}
-                                        storyNodes={storyNodesList}
-                                        actionsMap={actionTemplates}
-                                        narratives={narrativesList}
-                                        quests={questsList}
-                                        customAudioAssets={customAudioList}
-                                        addButtonLabel="Add Variant Effect"
-                                      />
-
-                                      <CombatOutcomesSection
-                                        outcome={{
-                                          ...(vTemplate?.success || {}),
-                                          ...(vAction.success || {}),
-                                          trigger: vTrigger as any,
-                                        }}
-                                        onChange={(nextOutcome) =>
-                                          updateOptionVariant(idx, vIdx, {
-                                            action: {
-                                              ...vAction,
-                                              success: nextOutcome,
-                                            },
-                                          })
-                                        }
-                                        testIdPrefix={`opt-${idx}-var-${vIdx}-combat`}
-                                        renderEffectList={(effs, onEffsChange, prefix) => (
-                                          <EffectListEditor
-                                            effects={effs}
-                                            onChange={onEffsChange}
-                                            agents={agentsMap}
-                                            worldNodes={worldNodesMap}
-                                            factions={factionsList}
-                                            items={itemsMap}
-                                            storyNodes={storyNodesList}
-                                            actionsMap={actionTemplates}
-                                            narratives={narrativesList}
-                                            quests={questsList}
-                                            customAudioAssets={customAudioList}
-                                            addButtonLabel="Add Post-Combat Effect"
-                                            testIdPrefix={prefix}
-                                          />
-                                        )}
-                                      />
-                                    </div>
-                                  );
-                                })}
-                              </div>
+                                {badge.includes('DC') && <Dices size={10} className="text-amber-400" />}
+                                {badge === 'Cutscene' && <Film size={10} className="text-purple-400" />}
+                                {badge.includes('effect') && <Zap size={10} className="text-emerald-400" />}
+                                {badge}
+                              </span>
+                            ))}
+                            {resolvedAction?.success?.log && (
+                              <span className="text-[11px] text-stone-500 truncate max-w-sm">
+                                &ldquo;{resolvedAction.success.log}&rdquo;
+                              </span>
                             )}
                           </div>
-                        )}
+
+                          {onEditAction && linkedTemplate && (
+                            <button
+                              type="button"
+                              data-testid={`edit-linked-action-btn-${idx}`}
+                              onClick={() => {
+                                modService.saveAllEvents(events, deletedIds);
+                                actions.reloadMods();
+                                onEditAction(linkedTemplate.id);
+                              }}
+                              className="text-[11px] font-semibold text-amber-300 hover:text-amber-200 inline-flex items-center gap-1 cursor-pointer shrink-0"
+                            >
+                              Edit Card Action <ExternalLink size={11} />
+                            </button>
+                          )}
+                        </div>
                       </div>
                     );
                   })}
                 </div>
               </div>
+
+              {/* SECTION 3: OPTIONAL COLLAPSED GLOBAL FALLBACK CONDITIONS */}
+              <div className="bg-stone-900/40 rounded-xl border border-stone-800/80 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowFallbackConditions((prev) => !prev)}
+                  className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-stone-900/70 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-2">
+                    <Sliders size={14} className="text-stone-400" />
+                    <span className="text-xs font-bold uppercase tracking-wider text-stone-300">
+                      Global Fallback Match Conditions ({selectedEvent.conditions.length})
+                    </span>
+                  </div>
+                  <span className="text-stone-400 flex items-center gap-1 text-[11px]">
+                    <span>Optional · Use NPC Designer for per-NPC conditions</span>
+                    {showFallbackConditions ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                  </span>
+                </button>
+
+                {showFallbackConditions && (
+                  <div className="px-4 pb-4 pt-2 border-t border-stone-800/70 space-y-2">
+                    <p className="text-[11px] text-stone-400">
+                      Only needed if you want this template to auto-match NPCs by role/type when they do not have an attached event in <strong>NPC Designer → Attach Event to NPC</strong>.
+                    </p>
+                    <ConditionListEditor
+                      conditions={selectedEvent.conditions}
+                      onChange={(nextConds) => updateSelected({ conditions: nextConds })}
+                      addButtonLabel="Add Fallback Condition"
+                      emptyText="No global fallback conditions — attach this template directly to NPCs in NPC Designer."
+                      compact
+                      factions={factionsList}
+                      testIdPrefix="template-fallback-conds"
+                    />
+                  </div>
+                )}
+              </div>
             </div>
           ) : (
-            <div className="flex items-center justify-center h-full text-stone-600 font-bold uppercase text-xs tracking-widest flex-col gap-2">
-              <Book size={48} className="opacity-20" />
-              Select an Event from the left sidebar
+            <div className="h-full flex items-center justify-center text-stone-500 text-sm">
+              Select an Action Template or create a new one.
             </div>
           )}
         </div>

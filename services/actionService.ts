@@ -6,6 +6,7 @@ import {
   CombatOutcomesPayload,
   WorldNode,
   ActionOutcome,
+  OutcomeDisplayMode,
   QuestEffectDirective,
   QuestPathShift,
   SkillCheckOutcomeTier,
@@ -35,7 +36,9 @@ export const hasConfiguredOutcome = (outcome?: ActionOutcome): boolean => {
   return Boolean(
     (outcome.title && outcome.title.trim()) ||
       (outcome.log && outcome.log.trim()) ||
+      (outcome.customOutcomeText && outcome.customOutcomeText.trim()) ||
       outcome.trigger ||
+      (outcome.cutsceneId && outcome.cutsceneId.trim()) ||
       (outcome.effects && outcome.effects.length > 0) ||
       (outcome.nextDialogues && outcome.nextDialogues.length > 0) ||
       (outcome.setStoryFlags && outcome.setStoryFlags.length > 0) ||
@@ -164,6 +167,8 @@ export interface ActionResult {
   outcomeBranch?: SkillCheckBranchKey;
   outcomeTitle?: string;
   outcomeTier?: SkillCheckOutcomeTier;
+  outcomeDisplayMode?: OutcomeDisplayMode;
+  customOutcomeText?: string;
   updatedPlayer?: Agent;
   updatedTarget?: Agent;
   updatedLocation?: WorldNode;
@@ -220,19 +225,25 @@ class ActionService {
     let t = mutation.target;
     const l = mutation.location;
 
+    const resolvedLocation = l || location;
+    const templateCtx = {
+      player: p,
+      target: t,
+      location: resolvedLocation as WorldNode,
+      factionStandings: extraCtx.factionStandings,
+      worldVariables: mutation.worldVariables,
+      turnCount: extraCtx.turnCount,
+    };
+
     if (outcome.log) {
-      const resolvedLog = location
-        ? interpolateTemplate(outcome.log, {
-            player: p,
-            target: t,
-            location: l || location,
-            factionStandings: extraCtx.factionStandings,
-            worldVariables: mutation.worldVariables,
-            turnCount: extraCtx.turnCount,
-          })
-        : outcome.log;
+      const resolvedLog = interpolateTemplate(outcome.log, templateCtx);
       logs.push(resolvedLog);
     }
+
+    const resolvedCustomOutcomeText =
+      outcome.customOutcomeText && outcome.customOutcomeText.trim().length > 0
+        ? interpolateTemplate(outcome.customOutcomeText, templateCtx)
+        : undefined;
 
     // Silent narrative dialogue evolution for the next time the player meets this NPC
     if (Array.isArray(outcome.nextDialogues)) {
@@ -263,6 +274,7 @@ class ActionService {
       target: t,
       location: l,
       logs,
+      resolvedCustomOutcomeText,
     };
   }
 
@@ -310,10 +322,22 @@ class ActionService {
     result.turnDelta = outcomeRes.turnDelta;
     result.turnSet = outcomeRes.turnSet;
     result.audioDirectives = outcomeRes.audioDirectives;
-    result.cinematicDirectives = outcomeRes.cinematicDirectives;
+    const mergedCinematics: CinematicEffectDirective[] = [...(outcomeRes.cinematicDirectives || [])];
+    const directCutsceneId = activeOutcome.cutsceneId?.trim();
+    if (
+      directCutsceneId &&
+      !mergedCinematics.some((d) => d.kind === 'PLAY_SCENE_ID' && d.sceneId === directCutsceneId)
+    ) {
+      mergedCinematics.push({ kind: 'PLAY_SCENE_ID', sceneId: directCutsceneId });
+    }
+    if (mergedCinematics.length > 0) {
+      result.cinematicDirectives = mergedCinematics;
+    }
     result.questDirectives = outcomeRes.questDirectives;
     result.effectNotes = outcomeRes.effectNotes;
     result.logs.push(...outcomeRes.logs);
+    result.outcomeDisplayMode = activeOutcome.outcomeDisplayMode;
+    result.customOutcomeText = outcomeRes.resolvedCustomOutcomeText;
 
     if (activeOutcome.trigger) {
       result.triggerUi = activeOutcome.trigger;

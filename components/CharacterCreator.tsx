@@ -244,7 +244,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
       <div className="fixed inset-0 bg-gradient-to-b from-[#120f0c]/92 via-[#120f0c]/88 to-[#120f0c] pointer-events-none" />
 
       {/* Top Header Bar */}
-      <header className="relative z-10 px-4 sm:px-8 py-3 border-b-2 border-[#4d3c28] bg-[#1b1612]/98 flex items-center justify-between gap-4 shrink-0">
+      <header className="relative z-10 px-4 sm:px-8 py-3 bg-[#191410]/95 flex items-center justify-between gap-4 shrink-0">
         <button
           type="button"
           data-testid="creator-back-btn"
@@ -252,7 +252,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
             audioService.playUiSound('click');
             onBack();
           }}
-          className="inline-flex items-center gap-2 min-h-[40px] px-3.5 py-2 bg-[#241d17] hover:bg-[#2d251d] border-2 border-[#5c4830] text-xs font-medium text-[#f4ead5] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 min-h-[40px] px-3.5 py-2 bg-[#241d17] hover:bg-[#30271f] text-xs font-medium text-[#f4ead5] transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
           <ArrowLeft size={14} />
           <span>Menu</span>
@@ -277,7 +277,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
       {/* 4-Step Sequential Progress Bar */}
       <nav
         aria-label="Character creation steps"
-        className="relative z-10 px-4 sm:px-8 py-2.5 bg-[#16120e]/98 border-b-2 border-[#3c2f20] shrink-0"
+        className="relative z-10 px-4 sm:px-8 py-2.5 bg-[#15110d]/95 shrink-0"
       >
         <div className="max-w-4xl mx-auto grid grid-cols-4 gap-1.5 sm:gap-3">
           {STEP_META.map((item) => {
@@ -290,21 +290,21 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                 data-testid={`creator-step-${item.id}`}
                 aria-current={isActive ? 'step' : undefined}
                 onClick={() => goToStep(item.id)}
-                className={`min-h-[44px] px-2 sm:px-3 py-2 border-2 text-left transition-colors cursor-pointer flex items-center gap-2 ${
+                className={`min-h-[44px] px-2.5 sm:px-3 py-2 text-left transition-colors cursor-pointer flex items-center gap-2.5 ${
                   isActive
-                    ? 'bg-[#2a2117] border-[#dfb563] text-[#f4ead5]'
+                    ? 'bg-[#2a2117] text-[#f4ead5]'
                     : isCompleted
-                      ? 'bg-[#1d1813] border-[#59a976]/65 text-[#e4dac5] hover:border-[#dfb563]/70'
-                      : 'bg-[#14100d] border-[#3d3021] text-[#9d8e77] hover:border-[#665138] hover:text-[#ddd0b8]'
+                      ? 'bg-[#1b221c] text-[#e4dac5] hover:bg-[#222b23]'
+                      : 'bg-[#1a1511]/70 text-[#9d8e77] hover:bg-[#221c16] hover:text-[#ddd0b8]'
                 }`}
               >
                 <span
-                  className={`w-6 h-6 flex items-center justify-center text-[11px] font-mono font-bold border shrink-0 ${
+                  className={`w-6 h-6 flex items-center justify-center text-[11px] font-mono font-bold shrink-0 ${
                     isActive
-                      ? 'bg-[#dfb563] text-[#120f0c] border-[#f4d793]'
+                      ? 'bg-[#dfb563] text-[#120f0c]'
                       : isCompleted
-                        ? 'bg-[#213a2b] text-[#7ad69b] border-[#59a976]'
-                        : 'bg-[#1b1612] text-[#9d8e77] border-[#4d3c28]'
+                        ? 'bg-[#264533] text-[#7ad69b]'
+                        : 'bg-[#241d17] text-[#9d8e77]'
                   }`}
                 >
                   {isCompleted ? <Check size={13} /> : item.code}
@@ -339,11 +339,11 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0.85, x: 8 }}
                 transition={{ duration: 0.16 }}
-                className="bg-[#1b1612]/98 border-2 border-[#5c4830] p-5 sm:p-7 space-y-6"
+                className="bg-[#1b1612]/95 p-5 sm:p-7 space-y-6 shadow-xl"
               >
-                <div className="flex items-start justify-between gap-3 border-b border-[#4d3c28] pb-4">
+                <div className="flex items-start justify-between gap-3 pb-2">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-[#241d17] border-2 border-[#dfb563]/60 flex items-center justify-center text-[#dfb563] shrink-0">
+                    <div className="w-10 h-10 bg-[#241d17] flex items-center justify-center text-[#dfb563] shrink-0">
                       <User size={18} />
                     </div>
                     <div>
@@ -384,13 +384,13 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                           setDraft((prev) => ({ ...prev, name: e.target.value }));
                         }}
                         placeholder="Enter hero name..."
-                        className="flex-1 min-h-[48px] px-4 py-2.5 bg-[#120f0c] border-2 border-[#5c4830] focus:border-[#dfb563] focus:outline-none text-base font-serif text-[#f4ead5] placeholder:text-[#70624f] transition-colors"
+                        className="flex-1 min-h-[48px] px-4 py-2.5 bg-[#120f0c] focus:outline-none focus:ring-1 focus:ring-[#dfb563]/60 text-base font-serif text-[#f4ead5] placeholder:text-[#70624f] transition-colors"
                       />
                       <button
                         type="button"
                         data-testid="creator-random-name-btn"
                         onClick={handleRandomName}
-                        className="min-h-[48px] px-4 py-2.5 bg-[#241d17] hover:bg-[#2d251d] border-2 border-[#5c4830] hover:border-[#dfb563]/70 text-xs font-medium text-[#f4ead5] inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                        className="min-h-[48px] px-4 py-2.5 bg-[#241d17] hover:bg-[#30271f] text-xs font-medium text-[#f4ead5] inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                       >
                         <Dices size={15} className="text-[#dfb563]" />
                         <span>Random</span>
@@ -402,7 +402,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                     <p
                       data-testid="creator-error"
                       role="alert"
-                      className="text-xs text-rose-300 bg-rose-950/50 border border-rose-500/40 px-3 py-2"
+                      className="text-xs text-rose-300 bg-rose-950/60 px-3 py-2"
                     >
                       {error}
                     </p>
@@ -426,10 +426,10 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                               setError(null);
                               setDraft((prev) => ({ ...prev, name: presetName }));
                             }}
-                            className={`min-h-[38px] px-2 py-1.5 text-xs font-medium border transition-colors cursor-pointer truncate ${
+                            className={`min-h-[38px] px-2 py-1.5 text-xs font-medium transition-colors cursor-pointer truncate ${
                               isCurrent
-                                ? 'bg-[#2a2117] border-[#dfb563] text-[#dfb563]'
-                                : 'bg-[#14100d] border-[#3d3021] text-[#ddd0b8] hover:border-[#6e573b]'
+                                ? 'bg-[#dfb563] text-[#120f0c] font-semibold'
+                                : 'bg-[#14100d] text-[#ddd0b8] hover:bg-[#241d17]'
                             }`}
                           >
                             {presetName}
@@ -440,14 +440,14 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                   </div>
 
                   {/* Step 1 Footer Navigation */}
-                  <div className="pt-4 border-t border-[#4d3c28] flex items-center justify-between gap-3">
+                  <div className="pt-4 flex items-center justify-between gap-3">
                     <button
                       type="button"
                       onClick={() => {
                         audioService.playUiSound('click');
                         onBack();
                       }}
-                      className="min-h-[44px] px-4 py-2 bg-[#241d17] hover:bg-[#2d251d] border-2 border-[#5c4830] text-xs font-medium text-[#ddd0b8] inline-flex items-center gap-2 cursor-pointer transition-colors"
+                      className="min-h-[44px] px-4 py-2 bg-[#241d17] hover:bg-[#30271f] text-xs font-medium text-[#ddd0b8] inline-flex items-center gap-2 cursor-pointer transition-colors"
                     >
                       <ArrowLeft size={14} />
                       <span>Cancel</span>
@@ -456,7 +456,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                     <button
                       type="submit"
                       data-testid="creator-next-btn"
-                      className="min-h-[44px] px-5 py-2.5 bg-[#dfb563] hover:bg-[#ecc981] border-2 border-[#f4d793] text-[#120f0c] text-xs font-serif font-bold uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-colors"
+                      className="min-h-[44px] px-5 py-2.5 bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] text-xs font-serif font-bold uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-colors shadow-md"
                     >
                       <span>Next: Choose Class</span>
                       <ArrowRight size={14} />
@@ -475,13 +475,13 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0.85, x: 8 }}
                 transition={{ duration: 0.16 }}
-                className="space-y-4"
+                className="space-y-5"
               >
                 {/* Class Selection Panel */}
-                <div className="bg-[#1b1612]/98 border-2 border-[#5c4830] p-5 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#4d3c28] pb-3.5">
+                <div className="bg-[#18130f]/95 p-5 space-y-4 shadow-xl">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-1">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-[#241d17] border-2 border-[#dfb563]/60 flex items-center justify-center text-[#dfb563] shrink-0">
+                      <div className="w-10 h-10 bg-[#241d17] flex items-center justify-center text-[#dfb563] shrink-0">
                         <Sword size={18} />
                       </div>
                       <div>
@@ -502,7 +502,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                         type="button"
                         data-testid="creator-next-top-btn"
                         onClick={handleNextStep}
-                        className="min-h-[38px] px-3.5 py-1.5 bg-[#dfb563] hover:bg-[#ecc981] border-2 border-[#f4d793] text-[#120f0c] text-xs font-serif font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+                        className="min-h-[38px] px-3.5 py-1.5 bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] text-xs font-serif font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shadow-md"
                       >
                         <span>Next: Stats</span>
                         <ArrowRight size={13} />
@@ -510,7 +510,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-3">
+                  <div className="grid grid-cols-1 gap-3.5">
                     {classes.map((cls) => {
                       const selected = draft.classId === cls.id;
                       const preview = classPreviews.get(cls.id);
@@ -521,19 +521,15 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                           type="button"
                           data-testid={`creator-class-${cls.id}`}
                           onClick={() => handleSelectClass(cls.id)}
-                          className={`p-3.5 border-2 text-left transition-colors cursor-pointer flex flex-col sm:flex-row gap-3.5 ${
+                          className={`p-3.5 text-left transition-all cursor-pointer flex flex-col sm:flex-row gap-3.5 ${
                             selected
-                              ? 'bg-[#282017] border-[#dfb563]'
-                              : 'bg-[#14100d] border-[#3d3021] hover:border-[#6e573b] hover:bg-[#1a1510]'
+                              ? 'bg-[#261e16] rpg-card-frame-active'
+                              : 'bg-[#14100d] rpg-card-frame hover:bg-[#1c1611]'
                           }`}
                         >
                           {/* Class Pixel Portrait Thumbnail */}
                           <div className="flex sm:flex-col items-center gap-3 sm:gap-1.5 shrink-0">
-                            <div
-                              className={`w-16 h-16 sm:w-20 sm:h-20 bg-[#120f0c] border-2 overflow-hidden shrink-0 ${
-                                selected ? 'border-[#dfb563]' : 'border-[#4d3c28]'
-                              }`}
-                            >
+                            <div className="w-16 h-16 sm:w-20 sm:h-20 bg-[#120f0c] rpg-portrait-frame overflow-hidden shrink-0">
                               <img
                                 src={assetService.getAvatarUrl(cls.defaultPortrait)}
                                 alt={cls.name}
@@ -572,7 +568,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
 
                             <p className="text-xs text-[#c7b9a1] leading-snug">{cls.summary}</p>
 
-                            {/* Fixed 6 Base Attributes Grid */}
+                            {/* Fixed 6 Base Attributes Grid (borderless tonal cells) */}
                             <div className="grid grid-cols-6 gap-1.5 pt-0.5">
                               {ATTRIBUTE_LIST.map((attr) => {
                                 const val = cls.baseAttributes[attr] ?? 10;
@@ -580,10 +576,10 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                                 return (
                                   <div
                                     key={attr}
-                                    className={`px-1.5 py-1 text-center border font-mono tabular-nums ${
+                                    className={`px-1.5 py-1 text-center font-mono tabular-nums ${
                                       isPrimary
-                                        ? 'bg-[#2f2416] border-[#dfb563]/75'
-                                        : 'bg-[#120f0c] border-[#382c1e]'
+                                        ? 'bg-[#332617]'
+                                        : 'bg-[#1c1611]'
                                     }`}
                                   >
                                     <div
@@ -637,7 +633,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                 </div>
 
                 {/* Background Origin Selector */}
-                <div className="bg-[#1b1612]/98 border-2 border-[#5c4830] p-5 space-y-3.5">
+                <div className="bg-[#18130f]/95 p-5 space-y-3.5 shadow-xl">
                   <div className="flex items-baseline justify-between gap-2">
                     <h3 className="text-sm font-serif font-semibold text-[#f4ead5]">
                       Background Origin
@@ -656,10 +652,10 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                           type="button"
                           data-testid={`creator-origin-${origin.id}`}
                           onClick={() => handleSelectOrigin(origin.id)}
-                          className={`p-3 border-2 text-left transition-colors cursor-pointer space-y-1 ${
+                          className={`p-3.5 text-left transition-colors cursor-pointer space-y-1 ${
                             selected
-                              ? 'bg-[#282017] border-[#dfb563]'
-                              : 'bg-[#14100d] border-[#3d3021] hover:border-[#6e573b]'
+                              ? 'bg-[#2c2217] rpg-card-frame-active'
+                              : 'bg-[#14100d] hover:bg-[#1e1813]'
                           }`}
                         >
                           <div className="text-xs font-serif font-semibold text-[#f4ead5]">
@@ -677,12 +673,12 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                   </div>
 
                   {/* Step 2 Footer Navigation */}
-                  <div className="pt-3 border-t border-[#4d3c28] flex items-center justify-between gap-3">
+                  <div className="pt-3 flex items-center justify-between gap-3">
                     <button
                       type="button"
                       data-testid="creator-prev-btn"
                       onClick={handlePrevStep}
-                      className="min-h-[44px] px-4 py-2 bg-[#241d17] hover:bg-[#2d251d] border-2 border-[#5c4830] text-xs font-medium text-[#f4ead5] inline-flex items-center gap-2 cursor-pointer transition-colors"
+                      className="min-h-[44px] px-4 py-2 bg-[#241d17] hover:bg-[#30271f] text-xs font-medium text-[#f4ead5] inline-flex items-center gap-2 cursor-pointer transition-colors"
                     >
                       <ArrowLeft size={14} />
                       <span>Back: Name</span>
@@ -692,7 +688,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                       type="button"
                       data-testid="creator-next-btn"
                       onClick={handleNextStep}
-                      className="min-h-[44px] px-5 py-2.5 bg-[#dfb563] hover:bg-[#ecc981] border-2 border-[#f4d793] text-[#120f0c] text-xs font-serif font-bold uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-colors"
+                      className="min-h-[44px] px-5 py-2.5 bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] text-xs font-serif font-bold uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-colors shadow-md"
                     >
                       <span>Next: Allocate Stats</span>
                       <ArrowRight size={14} />
@@ -711,9 +707,9 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0.85, x: 8 }}
                 transition={{ duration: 0.16 }}
-                className="bg-[#1b1612]/98 border-2 border-[#5c4830] p-4 sm:p-5 space-y-3.5"
+                className="bg-[#18130f]/95 p-4 sm:p-6 space-y-4 shadow-xl"
               >
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#4d3c28] pb-3">
+                <div className="flex flex-wrap items-start justify-between gap-3 pb-2">
                   <div>
                     <h2 className="text-base font-serif font-semibold text-[#f4ead5]">
                       Step 3: Allocate Bonus Stats
@@ -726,10 +722,10 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                   <div className="flex items-center gap-2.5">
                     <span
                       data-testid="creator-remaining-points"
-                      className={`px-3 py-1.5 border-2 text-xs font-mono font-bold tabular-nums ${
+                      className={`px-3 py-1.5 text-xs font-mono font-bold tabular-nums ${
                         remainingPoints > 0
-                          ? 'bg-[#2a2117] border-[#dfb563] text-[#dfb563]'
-                          : 'bg-[#192b21] border-[#59a976] text-[#7ad69b]'
+                          ? 'bg-[#2a2117] text-[#dfb563]'
+                          : 'bg-[#192b21] text-[#7ad69b]'
                       }`}
                     >
                       {remainingPoints} / {config.bonusAttributePoints} pts left
@@ -744,7 +740,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                           bonusAllocation: createEmptyAllocation(),
                         }));
                       }}
-                      className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 bg-[#241d17] hover:bg-[#2d251d] border-2 border-[#5c4830] text-xs text-[#ddd0b8] cursor-pointer transition-colors"
+                      className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 bg-[#241d17] hover:bg-[#30271f] text-xs text-[#ddd0b8] cursor-pointer transition-colors"
                     >
                       <RotateCcw size={12} />
                       <span>Reset</span>
@@ -754,7 +750,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
 
                 {/* Compact Live Derived Vitals Strip (no portrait clutter) */}
                 <div className="grid grid-cols-4 gap-2 text-center font-mono tabular-nums">
-                  <div className="bg-[#14100d] border border-[#3d3021] py-1.5">
+                  <div className="bg-[#120f0c] py-2">
                     <div className="text-[10px] text-[#9d8e77]">HP</div>
                     <div
                       data-testid="creator-stats-hp"
@@ -763,7 +759,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                       {previewAgent.stats.maxHp}
                     </div>
                   </div>
-                  <div className="bg-[#14100d] border border-[#3d3021] py-1.5">
+                  <div className="bg-[#120f0c] py-2">
                     <div className="text-[10px] text-[#9d8e77]">Mana</div>
                     <div
                       data-testid="creator-stats-mp"
@@ -772,7 +768,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                       {previewAgent.stats.maxMana}
                     </div>
                   </div>
-                  <div className="bg-[#14100d] border border-[#3d3021] py-1.5">
+                  <div className="bg-[#120f0c] py-2">
                     <div className="text-[10px] text-[#9d8e77]">Stamina</div>
                     <div
                       data-testid="creator-stats-st"
@@ -781,7 +777,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                       {previewAgent.stats.maxStamina}
                     </div>
                   </div>
-                  <div className="bg-[#14100d] border border-[#3d3021] py-1.5">
+                  <div className="bg-[#120f0c] py-2">
                     <div className="text-[10px] text-[#9d8e77]">AC</div>
                     <div
                       data-testid="creator-stats-ac"
@@ -792,7 +788,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                   </div>
                 </div>
 
-                <div className="divide-y divide-[#3d3021]">
+                <div className="space-y-3">
                   {ATTRIBUTE_LIST.map((attr) => {
                     const meta = ATTRIBUTE_META[attr];
                     const classBase = selectedClass.baseAttributes[attr] ?? 10;
@@ -844,14 +840,14 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                           </div>
 
                           {/* Segmented Pixel Stat Bar */}
-                          <div className="h-2.5 w-full bg-[#120f0c] border border-[#4d3c28] flex overflow-hidden">
+                          <div className="h-2.5 w-full bg-[#120f0c] flex overflow-hidden">
                             <div
                               className={isPrimary ? 'bg-[#dfb563] h-full' : 'bg-[#8d7653] h-full'}
                               style={{ width: `${fixedPct}%` }}
                             />
                             {bonusPct > 0 && (
                               <div
-                                className="bg-[#59a976] h-full border-l border-[#120f0c]"
+                                className="bg-[#59a976] h-full ml-px"
                                 style={{ width: `${bonusPct}%` }}
                               />
                             )}
@@ -872,7 +868,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                                 adjustAttributeAllocation(prev, attr, -1, classes, origins, config)
                               );
                             }}
-                            className="w-10 h-10 bg-[#241d17] hover:bg-[#2d251d] disabled:opacity-35 disabled:cursor-not-allowed border-2 border-[#5c4830] flex items-center justify-center text-[#f4ead5] cursor-pointer transition-colors"
+                            className="w-10 h-10 bg-[#241d17] hover:bg-[#30271f] disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center text-[#f4ead5] cursor-pointer transition-colors"
                           >
                             <Minus size={14} />
                           </button>
@@ -900,7 +896,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                                 adjustAttributeAllocation(prev, attr, 1, classes, origins, config)
                               );
                             }}
-                            className="w-10 h-10 bg-[#241d17] hover:bg-[#2d251d] disabled:opacity-35 disabled:cursor-not-allowed border-2 border-[#5c4830] flex items-center justify-center text-[#f4ead5] cursor-pointer transition-colors"
+                            className="w-10 h-10 bg-[#241d17] hover:bg-[#30271f] disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center text-[#f4ead5] cursor-pointer transition-colors"
                           >
                             <Plus size={14} />
                           </button>
@@ -911,12 +907,12 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                 </div>
 
                 {/* Step 3 Footer Navigation */}
-                <div className="pt-4 border-t border-[#4d3c28] flex flex-wrap items-center justify-between gap-3">
+                <div className="pt-4 flex flex-wrap items-center justify-between gap-3">
                   <button
                     type="button"
                     data-testid="creator-prev-btn"
                     onClick={handlePrevStep}
-                    className="min-h-[46px] px-4 py-2 bg-[#241d17] hover:bg-[#2d251d] border-2 border-[#5c4830] text-xs font-medium text-[#f4ead5] inline-flex items-center gap-2 cursor-pointer transition-colors"
+                    className="min-h-[46px] px-4 py-2 bg-[#241d17] hover:bg-[#30271f] text-xs font-medium text-[#f4ead5] inline-flex items-center gap-2 cursor-pointer transition-colors"
                   >
                     <ArrowLeft size={14} />
                     <span>Back: Class</span>
@@ -926,7 +922,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                     type="button"
                     data-testid="creator-next-btn"
                     onClick={handleNextStep}
-                    className="min-h-[46px] px-5 py-2.5 bg-[#dfb563] hover:bg-[#ecc981] border-2 border-[#f4d793] text-[#120f0c] font-serif font-bold text-xs uppercase tracking-wider inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                    className="min-h-[46px] px-5 py-2.5 bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-serif font-bold text-xs uppercase tracking-wider inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shadow-md"
                   >
                     <span>Review &amp; Confirm</span>
                     <ArrowRight size={14} />
@@ -948,11 +944,11 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
               >
                 <div
                   data-testid="creator-hero-preview"
-                  className="bg-[#1b1612]/98 border-2 border-[#dfb563]/80 overflow-hidden shadow-2xl"
+                  className="bg-[#1b1612]/98 rpg-card-frame-active overflow-hidden"
                 >
                   <div className="grid grid-cols-1 md:grid-cols-12">
                     {/* Left: Bound Class Pixel Portrait Showcase */}
-                    <div className="md:col-span-5 relative bg-[#120f0c] border-b-2 md:border-b-0 md:border-r-2 border-[#4d3c28] min-h-[280px] sm:min-h-[340px] flex flex-col">
+                    <div className="md:col-span-5 relative bg-[#120f0c] min-h-[280px] sm:min-h-[340px] flex flex-col">
                       <div className="relative flex-1 overflow-hidden">
                         <img
                           src={assetService.getAvatarUrl(selectedClass.defaultPortrait)}
@@ -961,7 +957,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                           className="w-full h-full object-cover object-top"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-[#120f0c] via-[#120f0c]/25 to-transparent" />
-                        <div className="absolute top-3 left-3 px-2.5 py-1 bg-[#120f0c]/90 border border-[#dfb563]/70 text-[10px] font-mono uppercase tracking-wider text-[#dfb563]">
+                        <div className="absolute top-3 left-3 px-2.5 py-1 bg-[#120f0c]/88 text-[10px] font-mono uppercase tracking-wider text-[#dfb563]">
                           {selectedClass.name}
                         </div>
                         <div className="absolute bottom-4 left-4 right-4">
@@ -986,7 +982,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                     {/* Right: Complete Final Sheet & Confirmation */}
                     <div className="md:col-span-7 p-5 sm:p-6 flex flex-col justify-between gap-5">
                       <div className="space-y-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#4d3c28] pb-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
                           <div>
                             <h3 className="text-sm font-serif font-semibold text-[#f4ead5]">
                               Confirm Your Hero
@@ -1008,7 +1004,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                                 key={jump.s}
                                 type="button"
                                 onClick={() => goToStep(jump.s)}
-                                className="px-2 py-1 bg-[#241d17] hover:bg-[#2d251d] border border-[#5c4830] text-[10px] font-mono text-[#ddd0b8] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                                className="px-2.5 py-1 bg-[#241d17] hover:bg-[#30271f] text-[10px] font-mono text-[#ddd0b8] inline-flex items-center gap-1 cursor-pointer transition-colors"
                               >
                                 <Pencil size={10} className="text-[#dfb563]" />
                                 <span>{jump.label}</span>
@@ -1021,7 +1017,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                           <p
                             data-testid="creator-error"
                             role="alert"
-                            className="text-xs text-rose-300 bg-rose-950/50 border border-rose-500/40 px-3 py-2"
+                            className="text-xs text-rose-300 bg-rose-950/60 px-3 py-2"
                           >
                             {error}
                           </p>
@@ -1029,7 +1025,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
 
                         {/* Derived Vitals */}
                         <div className="grid grid-cols-4 gap-2 text-center font-mono tabular-nums">
-                          <div className="bg-[#14100d] border border-[#3d3021] py-2.5">
+                          <div className="bg-[#14100d] py-2.5">
                             <div className="text-[10px] text-[#9d8e77]">HP</div>
                             <div
                               data-testid="creator-preview-hp"
@@ -1038,7 +1034,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                               {previewAgent.stats.maxHp}
                             </div>
                           </div>
-                          <div className="bg-[#14100d] border border-[#3d3021] py-2.5">
+                          <div className="bg-[#14100d] py-2.5">
                             <div className="text-[10px] text-[#9d8e77]">Mana</div>
                             <div
                               data-testid="creator-preview-mp"
@@ -1047,7 +1043,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                               {previewAgent.stats.maxMana}
                             </div>
                           </div>
-                          <div className="bg-[#14100d] border border-[#3d3021] py-2.5">
+                          <div className="bg-[#14100d] py-2.5">
                             <div className="text-[10px] text-[#9d8e77]">Stamina</div>
                             <div
                               data-testid="creator-preview-st"
@@ -1056,7 +1052,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                               {previewAgent.stats.maxStamina}
                             </div>
                           </div>
-                          <div className="bg-[#14100d] border border-[#3d3021] py-2.5">
+                          <div className="bg-[#14100d] py-2.5">
                             <div className="text-[10px] text-[#9d8e77]">AC</div>
                             <div
                               data-testid="creator-preview-ac"
@@ -1076,12 +1072,12 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                             return (
                               <div
                                 key={attr}
-                                className={`py-2 px-1 text-center border ${
+                                className={`py-2 px-1 text-center ${
                                   added > 0
-                                    ? 'bg-[#192b21] border-[#59a976]/80'
+                                    ? 'bg-[#192b21]'
                                     : isPrimary
-                                      ? 'bg-[#2a2117] border-[#dfb563]/60'
-                                      : 'bg-[#14100d] border-[#382c1e]'
+                                      ? 'bg-[#2a2117]'
+                                      : 'bg-[#14100d]'
                                 }`}
                               >
                                 <div className="text-[9px] text-[#9d8e77]">
@@ -1100,7 +1096,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
 
                         {/* Loadout Summary */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-xs">
-                          <div className="p-3 bg-[#14100d] border border-[#382c1e] space-y-1">
+                          <div className="p-3 bg-[#14100d] space-y-1">
                             <div className="text-[10px] font-mono uppercase tracking-wider text-[#9d8e77]">
                               Starting Gear
                             </div>
@@ -1111,7 +1107,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                             </div>
                           </div>
 
-                          <div className="p-3 bg-[#14100d] border border-[#382c1e] space-y-1">
+                          <div className="p-3 bg-[#14100d] space-y-1">
                             <div className="text-[10px] font-mono uppercase tracking-wider text-[#9d8e77]">
                               Spells &amp; Combat Skills
                             </div>
@@ -1127,7 +1123,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                         </div>
 
                         {remainingPoints > 0 && (
-                          <div className="px-3 py-2 bg-[#2a2117] border border-[#dfb563]/50 text-[11px] text-[#dfb563] flex items-center justify-between gap-2">
+                          <div className="px-3 py-2 bg-[#2a2117] text-[11px] text-[#dfb563] flex items-center justify-between gap-2">
                             <span>
                               You still have {remainingPoints} unspent bonus stat point
                               {remainingPoints === 1 ? '' : 's'}.
@@ -1144,12 +1140,12 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                       </div>
 
                       {/* Final Confirmation Footer */}
-                      <div className="pt-4 border-t border-[#4d3c28] flex flex-wrap items-center justify-between gap-3">
+                      <div className="pt-4 flex flex-wrap items-center justify-between gap-3">
                         <button
                           type="button"
                           data-testid="creator-prev-btn"
                           onClick={handlePrevStep}
-                          className="min-h-[46px] px-4 py-2 bg-[#241d17] hover:bg-[#2d251d] border-2 border-[#5c4830] text-xs font-medium text-[#f4ead5] inline-flex items-center gap-2 cursor-pointer transition-colors"
+                          className="min-h-[46px] px-4 py-2 bg-[#241d17] hover:bg-[#30271f] text-xs font-medium text-[#f4ead5] inline-flex items-center gap-2 cursor-pointer transition-colors"
                         >
                           <ArrowLeft size={14} />
                           <span>Back: Stats</span>
@@ -1159,7 +1155,7 @@ export const CharacterCreator: React.FC<CharacterCreatorProps> = ({
                           type="button"
                           data-testid="creator-begin-btn"
                           onClick={handleSubmit}
-                          className="min-h-[48px] px-6 py-2.5 bg-[#dfb563] hover:bg-[#ecc981] border-2 border-[#f4d793] text-[#120f0c] font-serif font-bold text-xs uppercase tracking-wider inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                          className="min-h-[48px] px-6 py-2.5 bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-serif font-bold text-xs uppercase tracking-wider inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shadow-lg"
                         >
                           <Sparkles size={15} />
                           <span>Begin Adventure</span>

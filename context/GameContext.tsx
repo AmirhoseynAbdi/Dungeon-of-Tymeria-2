@@ -44,6 +44,8 @@ import { statService } from '../services/statService';
 import { audioService } from '../services/audioService';
 import { AmbientGameState } from '../services/AmbientAudioManager';
 import { modService } from '../services/modService';
+import { assetService } from '../services/assetService';
+import { applyPackWorldNodeOverlay } from '../services/packContentService';
 import { storyPackLibraryService } from '../services/storyPackLibraryService';
 import { populateAgentInventoryWithChance } from '../services/spawnService';
 import {
@@ -1467,8 +1469,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const nextSeenNarratives = Array.isArray(saved.seenNarrativeIds) ? [...saved.seenNarrativeIds] : [];
     const nextTurnCount = saved.turnCount || 0;
     const nextLastGathered = { ...(saved.resourceNpcLastGatheredTurn || {}) };
+    const hydratedWorldNodes = applyPackWorldNodeOverlay(
+      saved.worldNodes,
+      assetService.getPackAssetTheme()
+    );
     agentsRef.current = normalizedAgents;
-    worldNodesRef.current = saved.worldNodes;
+    worldNodesRef.current = hydratedWorldNodes;
     questStateRef.current = nextQuestState;
     storyTreeStateRef.current = nextStoryTreeState;
     factionsRef.current = mergedFactions;
@@ -1484,7 +1490,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     activeProfileIdRef.current = targetProfileId;
     storageService.setActiveProfileId(targetProfileId);
     setAgents(normalizedAgents);
-    setWorldNodes(saved.worldNodes);
+    setWorldNodes(hydratedWorldNodes);
     setLogs(saved.logs);
     setPlayerAgentId(saved.playerAgentId);
     setCombatState(saved.combatState);

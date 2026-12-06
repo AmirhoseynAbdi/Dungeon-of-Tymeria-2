@@ -113,16 +113,61 @@ const DIRECTION_MAP: Array<{ direction: CardActionDirection; arrow: string }> = 
   { direction: 'DOWN', arrow: '↓' },
 ];
 
+const ARROW_BY_DIRECTION: Record<CardActionDirection, string> = {
+  LEFT: '←',
+  RIGHT: '→',
+  UP: '↑',
+  DOWN: '↓',
+};
+
+/**
+ * Resolves up to 4 encounter options into their exact directional swipe slots.
+ * Options with an explicit `slot` ('LEFT' | 'RIGHT' | 'UP' | 'DOWN') are placed in
+ * that exact direction first; any unslotted options fill remaining directions in
+ * LEFT -> RIGHT -> UP -> DOWN order.
+ */
+export function resolveDirectionalCardSlots(
+  options: EventOption[]
+): Record<CardActionDirection, EventOption | undefined> {
+  const assigned: Record<CardActionDirection, EventOption | undefined> = {
+    LEFT: undefined,
+    RIGHT: undefined,
+    UP: undefined,
+    DOWN: undefined,
+  };
+  const overflow: EventOption[] = [];
+
+  for (const option of (options || []).slice(0, 8)) {
+    if (option.slot && !assigned[option.slot]) {
+      assigned[option.slot] = option;
+    } else {
+      overflow.push(option);
+    }
+  }
+
+  for (const dir of ['LEFT', 'RIGHT', 'UP', 'DOWN'] as CardActionDirection[]) {
+    if (!assigned[dir] && overflow.length > 0) {
+      assigned[dir] = overflow.shift();
+    }
+  }
+
+  return assigned;
+}
+
 export function buildVisibleCardActionItems(options: EventOption[]): CardActionBarItem[] {
-  return (options || []).slice(0, 4).map((option, idx) => {
-    const slot = DIRECTION_MAP[idx] || DIRECTION_MAP[0];
-    return {
+  const slots = resolveDirectionalCardSlots(options);
+  const items: CardActionBarItem[] = [];
+  for (const dir of ['LEFT', 'RIGHT', 'UP', 'DOWN'] as CardActionDirection[]) {
+    const option = slots[dir];
+    if (!option) continue;
+    items.push({
       option,
-      direction: slot.direction,
-      arrow: slot.arrow,
+      direction: dir,
+      arrow: ARROW_BY_DIRECTION[dir],
       tone: classifyCardOptionTone(option),
-    };
-  });
+    });
+  }
+  return items;
 }
 
 export function buildVisibleQuestActionItems(options: QuestStepOption[]): QuestActionBarItem[] {

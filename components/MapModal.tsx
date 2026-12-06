@@ -4,6 +4,7 @@ import { WorldNode, Agent, StoryTreeNode, StoryTreeState } from '../types';
 import { mapService } from '../services/mapService';
 import { audioService } from '../services/audioService';
 import { assetService } from '../services/assetService';
+import { getPackMapTitle } from '../services/packContentService';
 import { getStoryLocationMarkers } from '../services/storyTreeService';
 
 interface MapModalProps {
@@ -16,6 +17,16 @@ interface MapModalProps {
   initialFocusedLocationId?: string | null;
   onTravel?: (toNodeId: string) => void;
   onChooseStoryNode?: (nodeId: string) => void;
+}
+
+function formatFactionName(raw?: string): string {
+  if (!raw) return 'Neutral';
+  const upper = raw.trim().toUpperCase();
+  if (upper === 'GCPD') return 'GCPD';
+  return raw
+    .replace(/_/g, ' ')
+    .toLowerCase()
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
 export const MapModal: React.FC<MapModalProps> = ({
@@ -116,21 +127,23 @@ export const MapModal: React.FC<MapModalProps> = ({
     return a.name.localeCompare(b.name);
   });
 
+  const mapTitle = getPackMapTitle(assetService.getPackAssetTheme());
+
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-[100] flex items-center justify-center p-2.5 sm:p-4 bg-[#0b0907]/85 backdrop-blur-md"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-2.5 sm:p-4 bg-[#090706]/85 backdrop-blur-md"
     >
       <div
         data-testid="map-hub-modal"
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-5xl bg-[#1b1612] rounded-2xl shadow-2xl border border-[#e8ce9e]/16 flex flex-col max-h-[92vh] overflow-hidden"
+        className="relative w-full max-w-5xl bg-[#14100d] rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.75)] flex flex-col max-h-[92vh] overflow-hidden"
       >
-        {/* Header */}
-        <div className="flex justify-between items-center px-4 sm:px-5 py-3.5 border-b border-[#e8ce9e]/14 bg-[#241d17] shrink-0">
+        {/* Borderless Header */}
+        <div className="flex justify-between items-center px-4 sm:px-6 py-3.5 bg-[#1d1712] shrink-0">
           <div>
             <h2 className="text-base sm:text-lg font-serif text-[#f4ead5] font-semibold tracking-tight">
-              World Map
+              {mapTitle}
             </h2>
             <p className="text-[11px] text-[#b6a68d]">
               Click any pin on the map or pick a neighboring destination to travel
@@ -141,7 +154,7 @@ export const MapModal: React.FC<MapModalProps> = ({
             data-testid="close-map-btn"
             onClick={onClose}
             aria-label="Close World Map"
-            className="text-[#b6a68d] hover:text-[#f4ead5] p-1.5 rounded-lg bg-[#120f0c] border border-[#e8ce9e]/16 transition-colors cursor-pointer"
+            className="text-[#b6a68d] hover:text-[#f4ead5] p-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] transition-colors cursor-pointer"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -158,8 +171,8 @@ export const MapModal: React.FC<MapModalProps> = ({
         {/* Responsive 2-Column Body on Desktop, Stacked Scroll on Mobile */}
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden bg-[#120f0c]">
           {/* Left Pane: Full Interactive World Map */}
-          <div className="p-3 sm:p-4 lg:w-[56%] flex items-center justify-center shrink-0 lg:border-r lg:border-[#e8ce9e]/12">
-            <div className="w-full max-w-[520px] mx-auto">
+          <div className="p-3.5 sm:p-5 lg:w-[56%] flex items-center justify-center shrink-0">
+            <div className="w-full max-w-[530px] mx-auto">
               <WorldMap
                 nodes={nodes}
                 activeNodeId={currentLocationId}
@@ -172,11 +185,11 @@ export const MapModal: React.FC<MapModalProps> = ({
           </div>
 
           {/* Right Pane: Selected Location Details + Realm Destinations */}
-          <div className="flex-1 min-h-0 flex flex-col lg:overflow-hidden">
+          <div className="flex-1 min-h-0 flex flex-col lg:overflow-hidden bg-[#16120e]">
             {/* Selected Location Details / Travel CTA */}
-            <div className="px-4 py-3.5 bg-[#241d17] border-y lg:border-t-0 border-[#e8ce9e]/14 shrink-0">
+            <div className="px-4 sm:px-5 py-4 bg-[#1d1712] shrink-0">
               {selectedNode ? (
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-2.5">
                   <div className="flex justify-between items-start gap-3">
                     <div className="min-w-0">
                       <h3 className="text-sm sm:text-base font-serif font-semibold text-[#f4ead5] truncate">
@@ -193,8 +206,8 @@ export const MapModal: React.FC<MapModalProps> = ({
                       </p>
                     </div>
                     <div className="text-right shrink-0">
-                      <div className="text-[11px] text-[#b6a68d] capitalize">
-                        Faction: {selectedNode.controllingFaction}
+                      <div className="text-[11px] text-[#b6a68d]">
+                        {formatFactionName(selectedNode.controllingFaction)}
                       </div>
                       <div className="text-[11px] font-mono tabular-nums text-[#f4ead5]">
                         Stability {selectedNode.stability}%
@@ -210,7 +223,7 @@ export const MapModal: React.FC<MapModalProps> = ({
                     const linkedFocus = marker?.activeNode || marker?.availableNodes?.[0];
                     if (!linkedFocus) return null;
                     return (
-                      <div className="mt-0.5 p-2.5 rounded-lg bg-[#120f0c] border border-[#dfb563]/35 flex flex-wrap items-center justify-between gap-2">
+                      <div className="mt-0.5 p-2.5 rounded-lg bg-[#120f0c] ring-1 ring-[#dfb563]/35 flex flex-wrap items-center justify-between gap-2">
                         <div className="min-w-0">
                           <div className="text-[10px] font-mono uppercase text-[#dfb563]">
                             {marker?.activeNode ? '★ Active Story Focus' : '★ Story Focus Available'}
@@ -237,7 +250,7 @@ export const MapModal: React.FC<MapModalProps> = ({
                   })()}
 
                   {selectedNodeId !== currentLocationId ? (
-                    <div className="mt-1 pt-2 border-t border-[#e8ce9e]/12">
+                    <div className="mt-1 pt-2.5 bg-[#16120e] -mx-4 sm:-mx-5 px-4 sm:px-5 pb-0.5 rounded-b-none">
                       {travelCheck?.allowed ? (
                         <div className="flex items-center justify-between gap-2">
                           <div className="text-xs text-[#b6a68d]">
@@ -263,7 +276,7 @@ export const MapModal: React.FC<MapModalProps> = ({
                           <button
                             type="button"
                             disabled
-                            className="px-3 py-1.5 bg-[#120f0c] text-[#b6a68d]/60 border border-[#e8ce9e]/14 font-semibold uppercase tracking-wider text-xs rounded-lg cursor-not-allowed whitespace-nowrap shrink-0"
+                            className="px-3 py-1.5 bg-white/[0.04] text-[#b6a68d]/60 font-semibold uppercase tracking-wider text-xs rounded-lg cursor-not-allowed whitespace-nowrap shrink-0"
                           >
                             Distant
                           </button>
@@ -271,12 +284,12 @@ export const MapModal: React.FC<MapModalProps> = ({
                       )}
                     </div>
                   ) : (
-                    <div className="mt-1 pt-2 border-t border-[#e8ce9e]/12 flex items-center justify-between text-xs">
+                    <div className="mt-1 pt-2 flex items-center justify-between text-xs">
                       <span className="text-[#6c9be8] font-mono uppercase tracking-wider font-semibold">
                         Current Location
                       </span>
                       <span className="text-[#b6a68d] font-mono text-[11px]">
-                        {reachableNodeIds.length} adjacent roads
+                        {reachableNodeIds.length} adjacent routes
                       </span>
                     </div>
                   )}
@@ -288,13 +301,13 @@ export const MapModal: React.FC<MapModalProps> = ({
               )}
             </div>
 
-            {/* Destination Directory */}
+            {/* Borderless Destination Directory */}
             <div className="p-3.5 sm:p-4 flex-1 lg:overflow-y-auto space-y-2">
-              <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-widest text-[#b6a68d] mb-1">
-                <span>Realm Destinations ({sortedNodes.length})</span>
+              <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-widest text-[#b6a68d] mb-1.5 px-1">
+                <span>Destinations ({sortedNodes.length})</span>
                 <span className="text-[#59a976] font-mono">{reachableNodeIds.length} Reachable</span>
               </div>
-              <div className="grid grid-cols-1 gap-2">
+              <div className="grid grid-cols-1 gap-1.5">
                 {sortedNodes.map((node) => {
                   const isCurrent = node.id === currentLocationId;
                   const isReachable = reachableNodeIds.includes(node.id);
@@ -309,26 +322,35 @@ export const MapModal: React.FC<MapModalProps> = ({
                     <div
                       key={node.id}
                       onClick={() => handleNodeClick(node.id)}
-                      className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border cursor-pointer transition-colors ${
+                      className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl cursor-pointer transition-colors ${
                         isSelected
-                          ? 'bg-[#241d17] border-[#dfb563]'
+                          ? 'bg-[#2a221b] ring-1 ring-[#dfb563]/65'
                           : isReachable
-                            ? 'bg-[#1b1612] border-[#59a976]/45 hover:border-[#dfb563]/60'
-                            : 'bg-[#1b1612] border-[#e8ce9e]/12 opacity-75 hover:opacity-100'
+                            ? 'bg-[#1b1a15] hover:bg-[#232018]'
+                            : 'bg-[#191511]/85 opacity-75 hover:opacity-100 hover:bg-[#201b16]'
                       }`}
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
+                          {isReachable && !isCurrent && (
+                            <span
+                              aria-hidden="true"
+                              className="w-1.5 h-1.5 rounded-full bg-[#55c67a] shrink-0"
+                            />
+                          )}
+                          {isCurrent && (
+                            <span
+                              aria-hidden="true"
+                              className="w-1.5 h-1.5 rounded-full bg-[#dfb563] shrink-0"
+                            />
+                          )}
                           <span className="text-xs font-serif font-semibold text-[#f4ead5] truncate">
                             {node.name}
                           </span>
-                          <span className="text-[9px] font-mono uppercase text-[#b6a68d] shrink-0">
-                            · {stageBg.label}
-                          </span>
                         </div>
                         <div className="text-[10px] text-[#b6a68d]/85 truncate mt-0.5">
-                          {node.type} ·{' '}
-                          {isCurrent ? 'You are here' : isReachable ? '1 Turn Travel' : 'Via neighboring road'}
+                          {stageBg.label} ·{' '}
+                          {isCurrent ? 'You are here' : isReachable ? '1 Turn Travel' : 'Via neighboring route'}
                           {storyLocationMarkers[node.id]?.activeNode ? (
                             <span className="text-[#dfb563] font-medium">
                               {' '}· ★ {storyLocationMarkers[node.id].activeNode!.title}

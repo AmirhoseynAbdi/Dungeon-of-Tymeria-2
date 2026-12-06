@@ -3,6 +3,8 @@ import { INITIAL_PLAYER } from '../static/agentData';
 import { SPELLS } from '../static/spellData';
 import { statService } from './statService';
 import { normalizeAgentVariables } from './variableEngine';
+import { assetService } from './assetService';
+import { getPackRandomNames } from './packContentService';
 
 export type HeroClassId = string;
 export type HeroOriginId = string;
@@ -411,7 +413,9 @@ export const createDefaultCharacterDraft = (
 };
 
 export const generateRandomHeroName = (classId: HeroClassId, currentName?: string): string => {
-  const pool = RANDOM_NAMES[classId] || RANDOM_NAMES.spellblade;
+  const themedNames = getPackRandomNames(assetService.getPackAssetTheme());
+  const sourceMap = themedNames || RANDOM_NAMES;
+  const pool = sourceMap[classId] || sourceMap.spellblade || RANDOM_NAMES.spellblade;
   const filtered = pool.filter((n) => n.toLowerCase() !== (currentName || '').trim().toLowerCase());
   const source = filtered.length > 0 ? filtered : pool;
   return source[Math.floor(Math.random() * source.length)];

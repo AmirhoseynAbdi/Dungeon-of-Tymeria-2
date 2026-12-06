@@ -104,9 +104,9 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
           onClick={onOpenHero}
           title="Open Character Hub (Stats, Inventory & Grimoire)"
           aria-label="Open Character Hub"
-          className="text-left cursor-pointer group flex items-center gap-2.5 p-2 sm:p-2.5 pixel-panel bg-[#1b1612]/95 hover:bg-[#241d17] hover:border-[#dfb563] transition-colors"
+          className="text-left cursor-pointer group flex items-center gap-2.5 p-2 sm:p-2.5 bg-[#16120e]/88 hover:bg-[#221c16]/95 shadow-lg transition-colors"
         >
-          <div className="relative w-11 h-11 sm:w-12 sm:h-12 border-2 border-[#dfb563]/60 bg-[#120f0c] overflow-hidden shrink-0">
+          <div className="relative w-11 h-11 sm:w-12 sm:h-12 rpg-portrait-frame bg-[#120f0c] overflow-hidden shrink-0">
             <img
               src={assetService.getAvatarUrl(agent.icon)}
               alt={agent.name}
@@ -197,7 +197,7 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
       >
         <nav
           aria-label="Primary Game Hubs"
-          className="flex items-center gap-1 p-1 rounded-xl bg-[#1b1612]/92 border border-[#e8ce9e]/16 shadow-lg backdrop-blur-md"
+          className="flex items-center gap-1 p-1 bg-[#16120e]/88 shadow-lg"
         >
           <button
             type="button"
@@ -275,7 +275,7 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
         {moreOpen && (
           <div
             data-testid="hud-more-menu"
-            className="w-52 rounded-xl bg-[#1b1612]/98 border border-[#e8ce9e]/18 shadow-2xl overflow-hidden divide-y divide-[#e8ce9e]/10 text-xs text-[#f4ead5]"
+            className="w-52 bg-[#16120e]/96 shadow-2xl overflow-hidden divide-y divide-[#e8ce9e]/8 text-xs text-[#f4ead5]"
           >
             <div className="p-1.5 space-y-0.5">
               {onShuffleTurn && (

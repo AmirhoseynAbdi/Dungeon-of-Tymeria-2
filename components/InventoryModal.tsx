@@ -35,6 +35,14 @@ const RARITY_COLOR: Record<string, string> = {
   legendary: 'text-[#d9b664]',
 };
 
+const RARITY_ACCENT_BAR: Record<string, string> = {
+  common: 'bg-stone-500/35',
+  uncommon: 'bg-emerald-400/75',
+  rare: 'bg-sky-400/80',
+  epic: 'bg-violet-400/85',
+  legendary: 'bg-[#dfb563]',
+};
+
 function isLoreItemDef(def?: ItemDefinition | null): boolean {
   if (!def) return false;
   return def.type === 'LORE' || Boolean(def.loreText) || Boolean(def.loreImage);
@@ -140,85 +148,97 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
     emptyText: string
   ) => (
     <div className="mb-5 last:mb-0">
-      <h3 className="text-[10px] font-semibold text-stone-500 uppercase tracking-widest mb-2.5">
-        {title} ({items.length})
-      </h3>
-      <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 gap-2.5">
-        {items.map((item, idx) => {
-          const def = itemsCatalog[item.itemId] || ITEM_DEFINITIONS[item.itemId];
-          if (!def) return null;
-          const isSelected =
-            selected?.itemId === item.itemId &&
-            Boolean(selected?.isEquipped) === Boolean(item.isEquipped) &&
-            selected?.slot === item.slot;
-          const isLore = isLoreItemDef(def);
+      <div className="flex items-baseline justify-between mb-2">
+        <h3 className="text-[10px] font-semibold text-[#b6a68d] uppercase tracking-widest">
+          {title}
+        </h3>
+        <span className="text-[10px] font-mono tabular-nums text-[#8a7b66]">
+          {items.length}
+        </span>
+      </div>
+      {items.length === 0 ? (
+        <div className="text-center text-xs text-[#7c6e5b] py-5 bg-[#15110e]/70">
+          {emptyText}
+        </div>
+      ) : (
+        <div
+          data-testid={`inventory-grid-${category}`}
+          className="rpg-inv-grid grid-cols-4 sm:grid-cols-6 md:grid-cols-7"
+        >
+          {items.map((item, idx) => {
+            const def = itemsCatalog[item.itemId] || ITEM_DEFINITIONS[item.itemId];
+            if (!def) return null;
+            const isSelected =
+              selected?.itemId === item.itemId &&
+              Boolean(selected?.isEquipped) === Boolean(item.isEquipped) &&
+              selected?.slot === item.slot;
+            const isLore = isLoreItemDef(def);
+            const rarityBar = RARITY_ACCENT_BAR[def.rarity] || RARITY_ACCENT_BAR.common;
 
-          return (
-            <button
-              key={`${item.itemId}-${item.slot || 'bag'}-${idx}`}
-              type="button"
-              data-testid={`inventory-item-${item.itemId}`}
-              onClick={() => {
-                audioService.playUiSound('click');
-                setSelected({
-                  itemId: item.itemId,
-                  isEquipped: Boolean(item.isEquipped),
-                  slot: item.slot,
-                  quantity: item.quantity || 1,
-                  category,
-                });
-                if (isLore) {
-                  setActiveLoreItem(def);
-                }
-              }}
-              className={`flex flex-col items-center border rounded-xl p-2 relative aspect-square justify-center transition-colors cursor-pointer ${
-                isSelected
-                  ? 'bg-[#1a1e24] border-[#d9b664] ring-1 ring-[#d9b664]/45'
-                  : item.isEquipped
-                    ? 'bg-[#16191e] border-[#d9b664]/50 hover:border-[#d9b664]'
-                    : isLore
-                      ? 'bg-[#171410] border-[#d9b664]/35 hover:border-[#d9b664] hover:bg-[#1f1a14]'
-                      : 'bg-[#111316] border-white/8 hover:border-white/25 hover:bg-[#16191e]'
-              }`}
-            >
-              <div className="relative">
-                <img
-                  src={assetService.getItemUrl(def.icon)}
-                  alt={def.name}
-                  className="w-10 h-10 md:w-12 md:h-12 mb-1 object-contain"
-                />
-                {!item.isEquipped && item.quantity > 1 && (
-                  <span className="absolute -bottom-1 -right-1 text-[10px] font-mono tabular-nums bg-[#0b0d0e] border border-white/10 px-1.5 rounded text-stone-200">
-                    x{item.quantity}
-                  </span>
-                )}
-                {item.isEquipped && (
-                  <span className="absolute -top-1.5 -right-2 text-[8px] font-semibold bg-[#d9b664] text-[#0b0d0e] px-1.5 py-0.5 rounded uppercase">
-                    Eqp
-                  </span>
-                )}
-                {!item.isEquipped && isLore && (
-                  <span className="absolute -top-1.5 -right-2 text-[8px] font-semibold bg-[#d9b664]/20 text-[#d9b664] border border-[#d9b664]/40 px-1.5 py-0.5 rounded uppercase">
-                    Read
-                  </span>
-                )}
-              </div>
-              <span
-                className={`text-[10px] font-medium truncate w-full text-center mt-1 ${
-                  item.isEquipped || isLore ? 'text-[#d9b664]' : 'text-stone-300'
+            return (
+              <button
+                key={`${item.itemId}-${item.slot || 'bag'}-${idx}`}
+                type="button"
+                data-testid={`inventory-item-${item.itemId}`}
+                title={`${def.name}${item.isEquipped ? ' (Equipped)' : ''}`}
+                onClick={() => {
+                  audioService.playUiSound('click');
+                  setSelected({
+                    itemId: item.itemId,
+                    isEquipped: Boolean(item.isEquipped),
+                    slot: item.slot,
+                    quantity: item.quantity || 1,
+                    category,
+                  });
+                  if (isLore) {
+                    setActiveLoreItem(def);
+                  }
+                }}
+                className={`rpg-inv-cell flex flex-col items-center justify-center p-2 aspect-square cursor-pointer ${
+                  isSelected
+                    ? 'rpg-inv-cell-selected'
+                    : item.isEquipped
+                      ? 'rpg-inv-cell-equipped'
+                      : ''
                 }`}
               >
-                {def.name}
-              </span>
-            </button>
-          );
-        })}
-        {items.length === 0 && (
-          <div className="col-span-4 sm:col-span-5 md:col-span-6 text-center text-xs text-stone-500 py-5">
-            {emptyText}
-          </div>
-        )}
-      </div>
+                <span aria-hidden="true" className={`absolute top-0 inset-x-0 h-[2px] ${rarityBar}`} />
+                <div className="relative flex items-center justify-center flex-1 w-full">
+                  <img
+                    src={assetService.getItemUrl(def.icon)}
+                    alt={def.name}
+                    className="w-9 h-9 md:w-10 md:h-10 object-contain"
+                  />
+                  {!item.isEquipped && item.quantity > 1 && (
+                    <span className="absolute bottom-0 right-0 text-[10px] font-mono tabular-nums font-semibold text-[#f4ead5] bg-[#0b0907]/85 px-1 leading-tight">
+                      ×{item.quantity}
+                    </span>
+                  )}
+                  {item.isEquipped && (
+                    <span className="absolute top-0 left-0 text-[8px] font-mono font-bold text-[#dfb563] uppercase tracking-wider">
+                      EQ
+                    </span>
+                  )}
+                  {!item.isEquipped && isLore && (
+                    <span className="absolute top-0 left-0 text-[8px] font-mono font-semibold text-[#dfb563] uppercase">
+                      LORE
+                    </span>
+                  )}
+                </div>
+                <span
+                  className={`text-[10px] font-medium truncate w-full text-center mt-0.5 ${
+                    item.isEquipped || isLore
+                      ? 'text-[#dfb563]'
+                      : RARITY_COLOR[def.rarity] || 'text-[#d9cbb3]'
+                  }`}
+                >
+                  {def.name}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 
@@ -233,29 +253,29 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
       data-testid="inventory-modal"
       className="fixed inset-0 z-[160] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md"
     >
-      <div className="relative w-full max-w-md md:max-w-3xl bg-[#111316] rounded-2xl shadow-2xl border border-white/12 flex flex-col max-h-[88vh] overflow-hidden">
+      <div className="relative w-full max-w-md md:max-w-3xl bg-[#14100d] shadow-2xl flex flex-col max-h-[88vh] overflow-hidden">
         {/* Header */}
-        <div className="flex justify-between items-center px-5 py-3.5 border-b border-white/10 bg-[#16191e] shrink-0">
+        <div className="flex justify-between items-center px-5 py-3.5 bg-[#1b1612] shrink-0">
           <div>
             <h2 className="text-base md:text-lg font-serif font-semibold text-[#f3efe7] tracking-tight">
               Inventory
             </h2>
-            <p className="text-[11px] text-stone-400">
-              Select an item to inspect stats or tap a notebook to read lore entries
+            <p className="text-[11px] text-[#a59680]">
+              Select any slot in the grid to inspect, equip, or read
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close Inventory"
-            className="p-1.5 text-stone-400 hover:text-white bg-[#0b0d0e] border border-white/10 rounded-lg transition-colors cursor-pointer"
+            className="p-2 text-[#b6a68d] hover:text-white bg-[#120f0c] hover:bg-[#241d17] transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Category Filter Tabs */}
-        <div className="px-4 py-2 border-b border-white/10 bg-[#111316] flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+        <div className="px-4 py-2 bg-[#16120e] flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
           {(
             [
               { id: 'ALL', label: `All (${totalCount})` },
@@ -273,10 +293,10 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                 audioService.playUiSound('click');
                 setActiveTab(tab.id);
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+              className={`px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 activeTab === tab.id
-                  ? 'bg-[#d9b664] text-[#0b0d0e] border-[#d9b664] font-semibold'
-                  : 'bg-[#16191e] text-stone-400 border-white/10 hover:text-stone-200'
+                  ? 'bg-[#dfb563] text-[#120f0c] font-semibold'
+                  : 'bg-[#1f1914] text-[#b6a68d] hover:text-[#f4ead5]'
               }`}
             >
               {tab.label}
@@ -285,7 +305,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
         </div>
 
         {/* Main Item Grid */}
-        <div className="p-4 sm:p-5 overflow-y-auto no-scrollbar flex-1 bg-[#0b0d0e]">
+        <div className="p-4 sm:p-5 overflow-y-auto no-scrollbar flex-1 bg-[#110e0b]">
           {(activeTab === 'ALL' || activeTab === 'LORE') &&
             (activeTab === 'LORE' || displayItems.lore.length > 0) &&
             renderGridSection(
@@ -319,11 +339,11 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
         {selected && selectedDef && (
           <div
             data-testid="inventory-inspector"
-            className="px-4 sm:px-5 py-3.5 border-t border-white/12 bg-[#16191e] shrink-0"
+            className="px-4 sm:px-5 py-3.5 bg-[#1b1612] shrink-0"
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start gap-3 min-w-0">
-                <div className="w-12 h-12 rounded-xl bg-[#0b0d0e] border border-white/10 flex items-center justify-center shrink-0">
+                <div className="w-12 h-12 bg-[#120f0c] flex items-center justify-center shrink-0">
                   <img
                     src={assetService.getItemUrl(selectedDef.icon)}
                     alt={selectedDef.name}
@@ -345,11 +365,11 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                       {selectedDef.value}g
                     </span>
                   </div>
-                  <p className="text-xs text-stone-300 mt-0.5 leading-snug">
+                  <p className="text-xs text-[#d6c8b2] mt-0.5 leading-snug">
                     {selectedDef.description}
                   </p>
                   {selectedStatLines.length > 0 && (
-                    <div className="mt-1 text-[11px] font-mono text-[#d9b664] tabular-nums">
+                    <div className="mt-1 text-[11px] font-mono text-[#dfb563] tabular-nums">
                       {selectedStatLines.join(' · ')}
                     </div>
                   )}
@@ -365,7 +385,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                       audioService.playUiSound('click');
                       setActiveLoreItem(selectedDef);
                     }}
-                    className="px-4 py-2 rounded-lg text-xs font-semibold uppercase tracking-wider bg-[#d9b664] hover:bg-[#e5c67a] text-[#0b0d0e] transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5"
+                    className="px-4 py-2 text-xs font-semibold uppercase tracking-wider bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5"
                   >
                     <BookOpen size={14} /> Open & Read
                   </button>
@@ -382,10 +402,10 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                         onEquip?.(selected.itemId);
                       }
                     }}
-                    className={`px-4 py-2 rounded-lg text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`px-4 py-2 text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap ${
                       selected.isEquipped
-                        ? 'bg-rose-950/60 hover:bg-rose-900/80 text-rose-100 border border-rose-500/40'
-                        : 'bg-[#d9b664] hover:bg-[#e5c67a] text-[#0b0d0e]'
+                        ? 'bg-[#361c1a] hover:bg-[#492320] text-[#f4c6c3]'
+                        : 'bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c]'
                     }`}
                   >
                     {selected.isEquipped ? 'Unequip' : 'Equip'}
@@ -397,14 +417,14 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                     type="button"
                     data-testid="inventory-action-btn"
                     onClick={() => onUse?.(selected.itemId)}
-                    className="px-4 py-2 rounded-lg text-xs font-semibold uppercase tracking-wider bg-[#d9b664] hover:bg-[#e5c67a] text-[#0b0d0e] transition-colors cursor-pointer whitespace-nowrap"
+                    className="px-4 py-2 text-xs font-semibold uppercase tracking-wider bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     {selectedDef.teachesSpellId ? 'Learn Spell' : 'Use'}
                   </button>
                 )}
 
                 {selected.category === 'materials' && !isLoreItemDef(selectedDef) && (
-                  <span className="text-[11px] font-mono text-stone-400 px-2.5 py-1.5 rounded-lg bg-[#0b0d0e] border border-white/10 whitespace-nowrap">
+                  <span className="text-[11px] font-mono text-[#a59680] px-2.5 py-1.5 bg-[#120f0c] whitespace-nowrap">
                     Crafting / Quest
                   </span>
                 )}
@@ -414,17 +434,17 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
         )}
 
         {/* Footer */}
-        <div className="px-5 py-3 border-t border-white/10 flex justify-between items-center bg-[#111316] shrink-0">
-          <span className="text-xs text-stone-400">
+        <div className="px-5 py-3 flex justify-between items-center bg-[#14100d] shrink-0">
+          <span className="text-xs text-[#a59680]">
             Gold{' '}
-            <span className="font-mono font-semibold tabular-nums text-[#d9b664] text-sm ml-1">
+            <span className="font-mono font-semibold tabular-nums text-[#dfb563] text-sm ml-1">
               {agent.gold}
             </span>
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 bg-[#0b0d0e] hover:bg-[#1e2229] border border-white/10 rounded-lg text-xs font-medium text-stone-200 transition-colors cursor-pointer whitespace-nowrap"
+            className="px-4 py-1.5 bg-[#1f1914] hover:bg-[#2a221b] text-xs font-medium text-[#f4ead5] transition-colors cursor-pointer whitespace-nowrap"
           >
             Close Bag
           </button>

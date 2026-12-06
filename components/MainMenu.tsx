@@ -251,31 +251,103 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
         className="z-10 flex flex-col items-center w-full max-w-4xl my-auto"
       >
-        {/* 16-Bit Pixel Art Crest */}
-        <svg
-          width="40"
-          height="40"
-          viewBox="0 0 16 16"
-          fill="none"
-          aria-hidden="true"
-          shapeRendering="crispEdges"
-          className="mb-3 drop-shadow-[3px_3px_0_#080605]"
-        >
-          <rect x="7" y="1" width="2" height="2" fill="#dfb563" />
-          <rect x="5" y="3" width="2" height="2" fill="#dfb563" />
-          <rect x="9" y="3" width="2" height="2" fill="#dfb563" />
-          <rect x="3" y="5" width="2" height="2" fill="#dfb563" />
-          <rect x="11" y="5" width="2" height="2" fill="#dfb563" />
-          <rect x="1" y="7" width="2" height="2" fill="#f7dc9c" />
-          <rect x="13" y="7" width="2" height="2" fill="#f7dc9c" />
-          <rect x="3" y="9" width="2" height="2" fill="#b88836" />
-          <rect x="11" y="9" width="2" height="2" fill="#b88836" />
-          <rect x="5" y="11" width="2" height="2" fill="#b88836" />
-          <rect x="9" y="11" width="2" height="2" fill="#b88836" />
-          <rect x="7" y="13" width="2" height="2" fill="#8f6722" />
-          <rect x="6" y="6" width="4" height="4" fill="#f7dc9c" />
-          <rect x="7" y="7" width="2" height="2" fill="#cf564e" />
-        </svg>
+        {/* 16-Bit Pixel Art Crest (pack-scoped: Gotham Bat-Signal, Mario Super Star, or Tymeria Diamond) */}
+        {assetService.getPackAssetTheme() === 'gotham' ? (
+          <svg
+            width="60"
+            height="40"
+            viewBox="0 0 24 16"
+            fill="none"
+            aria-hidden="true"
+            shapeRendering="crispEdges"
+            data-testid="menu-gotham-crest"
+            className="mb-3 drop-shadow-[3px_3px_0_#04060a]"
+          >
+            {/* Glowing Golden Spotlight Oval */}
+            <rect x="6" y="1" width="12" height="1" fill="#dfb563" opacity="0.55" />
+            <rect x="3" y="2" width="18" height="1" fill="#f5c46b" opacity="0.85" />
+            <rect x="2" y="3" width="20" height="10" fill="#f5c46b" />
+            <rect x="1" y="5" width="22" height="6" fill="#f5c46b" />
+            <rect x="3" y="13" width="18" height="1" fill="#f5c46b" opacity="0.85" />
+            <rect x="6" y="14" width="12" height="1" fill="#dfb563" opacity="0.55" />
+            {/* Iconic Pixel Bat Silhouette */}
+            {/* Ears & Head */}
+            <rect x="10" y="4" width="1" height="2" fill="#080b14" />
+            <rect x="13" y="4" width="1" height="2" fill="#080b14" />
+            <rect x="10" y="5" width="4" height="3" fill="#080b14" />
+            {/* Upper Sweeping Wings */}
+            <rect x="2" y="5" width="5" height="2" fill="#080b14" />
+            <rect x="17" y="5" width="5" height="2" fill="#080b14" />
+            <rect x="3" y="6" width="18" height="3" fill="#080b14" />
+            {/* Mid Wing Scallops */}
+            <rect x="5" y="9" width="4" height="2" fill="#080b14" />
+            <rect x="15" y="9" width="4" height="2" fill="#080b14" />
+            <rect x="10" y="8" width="4" height="3" fill="#080b14" />
+            {/* Center Pointed Tail */}
+            <rect x="11" y="11" width="2" height="2" fill="#080b14" />
+          </svg>
+        ) : assetService.getPackAssetTheme() === 'mario' ? (
+          <svg
+            width="44"
+            height="44"
+            viewBox="0 0 16 16"
+            fill="none"
+            aria-hidden="true"
+            shapeRendering="crispEdges"
+            data-testid="menu-mario-crest"
+            className="mb-3 drop-shadow-[3px_3px_0_#1a0f04]"
+          >
+            {/* Outer Dark Pixel Outline */}
+            <rect x="7" y="0" width="2" height="1" fill="#1a0f04" />
+            <rect x="6" y="1" width="4" height="2" fill="#1a0f04" />
+            <rect x="5" y="3" width="6" height="2" fill="#1a0f04" />
+            <rect x="0" y="5" width="16" height="3" fill="#1a0f04" />
+            <rect x="1" y="8" width="14" height="2" fill="#1a0f04" />
+            <rect x="3" y="10" width="10" height="2" fill="#1a0f04" />
+            <rect x="2" y="12" width="5" height="3" fill="#1a0f04" />
+            <rect x="9" y="12" width="5" height="3" fill="#1a0f04" />
+            {/* Golden Super Star Body */}
+            <rect x="7" y="1" width="2" height="3" fill="#facc15" />
+            <rect x="6" y="3" width="4" height="3" fill="#facc15" />
+            <rect x="1" y="6" width="14" height="2" fill="#facc15" />
+            <rect x="2" y="8" width="12" height="2" fill="#eab308" />
+            <rect x="4" y="10" width="8" height="2" fill="#eab308" />
+            <rect x="3" y="12" width="3" height="2" fill="#eab308" />
+            <rect x="10" y="12" width="3" height="2" fill="#eab308" />
+            {/* Bright SNES Highlight */}
+            <rect x="7" y="2" width="1" height="2" fill="#fef08a" />
+            <rect x="3" y="6" width="4" height="1" fill="#fef08a" />
+            <rect x="6" y="5" width="4" height="5" fill="#fde047" />
+            {/* Classic Super Star Vertical Eyes */}
+            <rect x="6" y="6" width="1" height="3" fill="#1a0f04" />
+            <rect x="9" y="6" width="1" height="3" fill="#1a0f04" />
+          </svg>
+        ) : (
+          <svg
+            width="40"
+            height="40"
+            viewBox="0 0 16 16"
+            fill="none"
+            aria-hidden="true"
+            shapeRendering="crispEdges"
+            className="mb-3 drop-shadow-[3px_3px_0_#080605]"
+          >
+            <rect x="7" y="1" width="2" height="2" fill="#dfb563" />
+            <rect x="5" y="3" width="2" height="2" fill="#dfb563" />
+            <rect x="9" y="3" width="2" height="2" fill="#dfb563" />
+            <rect x="3" y="5" width="2" height="2" fill="#dfb563" />
+            <rect x="11" y="5" width="2" height="2" fill="#dfb563" />
+            <rect x="1" y="7" width="2" height="2" fill="#f7dc9c" />
+            <rect x="13" y="7" width="2" height="2" fill="#f7dc9c" />
+            <rect x="3" y="9" width="2" height="2" fill="#b88836" />
+            <rect x="11" y="9" width="2" height="2" fill="#b88836" />
+            <rect x="5" y="11" width="2" height="2" fill="#b88836" />
+            <rect x="9" y="11" width="2" height="2" fill="#b88836" />
+            <rect x="7" y="13" width="2" height="2" fill="#8f6722" />
+            <rect x="6" y="6" width="4" height="4" fill="#f7dc9c" />
+            <rect x="7" y="7" width="2" height="2" fill="#cf564e" />
+          </svg>
+        )}
 
         {/* Active Story Pack Title Lockup */}
         <div className="text-center mb-5 max-w-2xl">
@@ -346,15 +418,15 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               <div
                 key={profile.profileId}
                 data-testid={`save-profile-card-${profile.profileId}`}
-                className={`bg-[#1b1612]/94 p-4 sm:p-5 flex flex-col justify-between gap-4 transition-colors ${
+                className={`bg-[#18130f]/92 p-4 sm:p-5 flex flex-col justify-between gap-4 transition-colors ${
                   isSelected
-                    ? 'pixel-panel-gold'
-                    : 'pixel-panel hover:border-[#dfb563]/65'
+                    ? 'rpg-card-frame-active'
+                    : 'rpg-card-frame hover:border-[#dfb563]/65'
                 }`}
               >
                 <div>
                   {/* Unboxed Header Row */}
-                  <div className="flex items-center justify-between gap-2 text-xs pb-3 border-b border-[#e8ce9e]/10">
+                  <div className="flex items-center justify-between gap-2 text-xs pb-2.5">
                     <span className="font-semibold text-[#f4ead5] whitespace-nowrap">
                       {profile.label}
                     </span>
@@ -378,9 +450,12 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                     </div>
                   ) : (
                     <div className="pt-4 pb-1 flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-xl overflow-hidden border border-[#e8ce9e]/18 bg-[#120f0c] shrink-0">
+                      <div className="w-12 h-12 overflow-hidden rpg-portrait-frame bg-[#120f0c] shrink-0">
                         <img
-                          src={assetService.getAvatarUrl(profile.characterPortrait || 'valerius.png')}
+                          src={assetService.getAvatarUrl(
+                            profile.characterPortrait || 'valerius.png',
+                            profile.characterName || 'Hero'
+                          )}
                           alt={profile.characterName || 'Hero'}
                           referrerPolicy="no-referrer"
                           className="w-full h-full object-cover object-top"
@@ -413,10 +488,10 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                     data-testid={`profile-start-${profile.profileId}`}
                     data-start={isPrimaryCta ? 'true' : undefined}
                     onClick={() => handleAction(() => onStartNewProfile(profile.profileId))}
-                    className={`w-full min-h-[42px] py-2.5 px-4 rounded-xl font-semibold text-xs tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.99] whitespace-nowrap ${
+                    className={`w-full min-h-[42px] py-2.5 px-4 font-semibold text-xs tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.99] whitespace-nowrap ${
                       isPrimaryCta
                         ? 'bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c]'
-                        : 'bg-[#241d17] hover:bg-[#dfb563] text-[#f4ead5] hover:text-[#120f0c] border border-[#e8ce9e]/16'
+                        : 'bg-[#241d17] hover:bg-[#dfb563] text-[#f4ead5] hover:text-[#120f0c]'
                     }`}
                   >
                     <Plus size={14} />
@@ -435,14 +510,14 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                           setPendingConfirm(null);
                           handleAction(() => onStartNewProfile(profile.profileId));
                         }}
-                        className="flex-1 min-h-[40px] py-2 px-3 rounded-xl bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-xs cursor-pointer transition-colors whitespace-nowrap"
+                        className="flex-1 min-h-[40px] py-2 px-3 bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-xs cursor-pointer transition-colors whitespace-nowrap"
                       >
                         Start Fresh
                       </button>
                       <button
                         type="button"
                         onClick={() => setPendingConfirm(null)}
-                        className="min-h-[40px] py-2 px-3 rounded-xl bg-[#241d17] hover:bg-[#2d251d] text-[#ddd0b8] border border-[#e8ce9e]/14 text-xs font-medium cursor-pointer transition-colors whitespace-nowrap"
+                        className="min-h-[40px] py-2 px-3 bg-[#241d17] hover:bg-[#2d251d] text-[#ddd0b8] text-xs font-medium cursor-pointer transition-colors whitespace-nowrap"
                       >
                         Cancel
                       </button>

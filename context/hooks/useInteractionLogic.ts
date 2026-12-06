@@ -953,6 +953,16 @@ export const useInteractionLogic = ({
       setActiveEvent(null);
       setUiState((prev: any) => ({ ...prev, isMapOpen: true }));
       return;
+    } else if (result.triggerUi === 'CUTSCENE') {
+      setActiveEvent(null);
+      setActiveEncounterOutcome?.(null);
+      if (!resolvedCinematic && onPlayNarrativeScene) {
+        const allScenes = narratives.length > 0 ? narratives : modService.getMergedNarratives();
+        if (allScenes[0]) {
+          onPlayNarrativeScene(allScenes[0]);
+        }
+      }
+      return;
     }
 
     setActiveEvent(null);
@@ -983,6 +993,8 @@ export const useInteractionLogic = ({
         rollSummary,
         outcomeTitle: result.outcomeTitle,
         outcomeTier: result.outcomeTier,
+        outcomeDisplayMode: result.outcomeDisplayMode,
+        customOutcomeText: result.customOutcomeText,
         success: !checkFailed,
         itemsCatalog,
       });

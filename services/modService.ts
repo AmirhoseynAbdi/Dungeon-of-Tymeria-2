@@ -27,9 +27,26 @@ import { STORY_TREE_NODES } from '../static/storyTreeData';
 import { INITIAL_FACTIONS } from '../static/factionData';
 import { INITIAL_NARRATIVES } from '../static/narrativeData';
 import { assetService } from './assetService';
+import { resolvePackAssetTheme } from './gothamAssetPack';
 import { audioService } from './audioService';
 import { pruneDeletedCustomBackgroundFromNodes } from './backgroundService';
 import { mergeNarrativeScenes } from './narrativeService';
+import {
+  applyPackActionOverlay,
+  applyPackAgentOverlay,
+  applyPackCreatorConfigOverlay,
+  applyPackEventOverlay,
+  applyPackFactionOverlay,
+  applyPackHeroClassOverlay,
+  applyPackHeroOriginOverlay,
+  applyPackItemOverlay,
+  applyPackMobOverlay,
+  applyPackNarrativeOverlay,
+  applyPackQuestOverlay,
+  applyPackSpawnTableOverlay,
+  applyPackStoryNodeOverlay,
+  applyPackWorldNodeOverlay,
+} from './packContentService';
 import {
   CharacterCreatorConfig,
   DEFAULT_CREATOR_CONFIG,
@@ -325,7 +342,9 @@ class ModService {
   }
 
   public getMergedItems(mods: ModStorageData = this.loadMods()): Record<string, ItemDefinition> {
-    return mergeEntityRecord(BASE_ITEMS, mods.items, mods.deletedIds?.items);
+    const merged = mergeEntityRecord(BASE_ITEMS, mods.items, mods.deletedIds?.items);
+    const packTheme = resolvePackAssetTheme(mods.activeStoryPack);
+    return applyPackItemOverlay(merged, BASE_ITEMS, packTheme, mods.deletedIds?.items);
   }
 
   public getMergedSpells(mods: ModStorageData = this.loadMods()): Record<string, Spell> {
@@ -341,39 +360,57 @@ class ModService {
   }
 
   public getMergedActions(mods: ModStorageData = this.loadMods()): Record<string, ActionDefinition> {
-    return mergeEntityRecord(BASE_ACTIONS, mods.actionTemplates, mods.deletedIds?.actionTemplates);
+    const merged = mergeEntityRecord(BASE_ACTIONS, mods.actionTemplates, mods.deletedIds?.actionTemplates);
+    const packTheme = resolvePackAssetTheme(mods.activeStoryPack);
+    return applyPackActionOverlay(merged, packTheme, mods.deletedIds?.actionTemplates);
   }
 
   public getMergedEvents(mods: ModStorageData = this.loadMods()): EventDefinition[] {
-    return mergeEventDefinitions(BASE_EVENTS, mods.events, mods.deletedIds?.events);
+    const merged = mergeEventDefinitions(BASE_EVENTS, mods.events, mods.deletedIds?.events);
+    const packTheme = resolvePackAssetTheme(mods.activeStoryPack);
+    return applyPackEventOverlay(merged, packTheme, mods.deletedIds?.events);
   }
 
   public getMergedQuests(mods: ModStorageData = this.loadMods()): QuestDefinition[] {
-    return mergeQuestDefinitions(BASE_QUESTS, mods.quests, mods.deletedIds?.quests);
+    const merged = mergeQuestDefinitions(BASE_QUESTS, mods.quests, mods.deletedIds?.quests);
+    const packTheme = resolvePackAssetTheme(mods.activeStoryPack);
+    return applyPackQuestOverlay(merged, BASE_QUESTS, packTheme, mods.deletedIds?.quests);
   }
 
   public getMergedStoryNodes(mods: ModStorageData = this.loadMods()): StoryTreeNode[] {
-    return mergeStoryTreeNodes(BASE_STORY_NODES, mods.storyNodes, mods.deletedIds?.storyNodes);
+    const merged = mergeStoryTreeNodes(BASE_STORY_NODES, mods.storyNodes, mods.deletedIds?.storyNodes);
+    const packTheme = resolvePackAssetTheme(mods.activeStoryPack);
+    return applyPackStoryNodeOverlay(merged, BASE_STORY_NODES, packTheme, mods.deletedIds?.storyNodes);
   }
 
   public getMergedFactions(mods: ModStorageData = this.loadMods()): FactionDefinition[] {
-    return mergeFactionDefinitions(BASE_FACTIONS, mods.factions, mods.deletedIds?.factions);
+    const merged = mergeFactionDefinitions(BASE_FACTIONS, mods.factions, mods.deletedIds?.factions);
+    const packTheme = resolvePackAssetTheme(mods.activeStoryPack);
+    return applyPackFactionOverlay(merged, BASE_FACTIONS, packTheme, mods.deletedIds?.factions);
   }
 
   public getMergedNarratives(mods: ModStorageData = this.loadMods()): NarrativeScene[] {
-    return mergeNarrativeScenes(BASE_NARRATIVES, mods.narratives, mods.deletedIds?.narratives);
+    const merged = mergeNarrativeScenes(BASE_NARRATIVES, mods.narratives, mods.deletedIds?.narratives);
+    const packTheme = resolvePackAssetTheme(mods.activeStoryPack);
+    return applyPackNarrativeOverlay(merged, packTheme, mods.deletedIds?.narratives);
   }
 
   public getMergedHeroClasses(mods: ModStorageData = this.loadMods()): HeroClassPreset[] {
-    return mergeHeroClasses(BASE_HERO_CLASSES, mods.heroClasses, mods.deletedIds?.heroClasses);
+    const merged = mergeHeroClasses(BASE_HERO_CLASSES, mods.heroClasses, mods.deletedIds?.heroClasses);
+    const packTheme = resolvePackAssetTheme(mods.activeStoryPack);
+    return applyPackHeroClassOverlay(merged, packTheme, mods.deletedIds?.heroClasses);
   }
 
   public getMergedHeroOrigins(mods: ModStorageData = this.loadMods()): HeroOriginPreset[] {
-    return mergeHeroOrigins(BASE_HERO_ORIGINS, mods.heroOrigins, mods.deletedIds?.heroOrigins);
+    const merged = mergeHeroOrigins(BASE_HERO_ORIGINS, mods.heroOrigins, mods.deletedIds?.heroOrigins);
+    const packTheme = resolvePackAssetTheme(mods.activeStoryPack);
+    return applyPackHeroOriginOverlay(merged, packTheme, mods.deletedIds?.heroOrigins);
   }
 
   public getCharacterCreatorConfig(mods: ModStorageData = this.loadMods()): CharacterCreatorConfig {
-    return normalizeCreatorConfig(mods.characterCreatorConfig || DEFAULT_CREATOR_CONFIG);
+    const normalized = normalizeCreatorConfig(mods.characterCreatorConfig || DEFAULT_CREATOR_CONFIG);
+    const packTheme = resolvePackAssetTheme(mods.activeStoryPack);
+    return applyPackCreatorConfigOverlay(normalized, packTheme);
   }
 
   public getActiveStoryPack(mods: ModStorageData = this.loadMods()): StoryPackManifest | null {
@@ -423,11 +460,17 @@ class ModService {
         merged[m.id] = clone(m);
       }
     });
-    return merged;
+    const packTheme = resolvePackAssetTheme(mods.activeStoryPack);
+    return applyPackMobOverlay(merged, packTheme, [
+      ...(mods.deletedIds?.mobs || []),
+      ...(mods.deletedIds?.agents || [])
+    ]);
   }
 
   public getMergedAgents(mods: ModStorageData = this.loadMods()): Record<string, Agent> {
-    return mergeEntityRecord(BASE_AGENTS, mods.agents, mods.deletedIds?.agents);
+    const merged = mergeEntityRecord(BASE_AGENTS, mods.agents, mods.deletedIds?.agents);
+    const packTheme = resolvePackAssetTheme(mods.activeStoryPack);
+    return applyPackAgentOverlay(merged, BASE_AGENTS, packTheme, mods.deletedIds?.agents);
   }
 
   public getAllAgentsAndMobs(mods: ModStorageData = this.loadMods()): Record<string, Agent> {
@@ -442,44 +485,47 @@ class ModService {
       mods.worldNodes,
       mods.deletedIds?.worldNodes
     );
+    const activeWorldAgents = this.getMergedAgents(mods);
     const mergedAgents = this.getAllAgentsAndMobs(mods);
     const deletedAgentSet = new Set([
       ...(mods.deletedIds?.agents || []),
       ...(mods.deletedIds?.mobs || [])
     ]);
 
-    // Ensure custom agents with a locationId are present in that node's presentAgentIds,
-    // and deleted agents are pruned from all nodes
+    // Ensure only active pack/world agents remain in presentAgentIds and deleted/replaced agents are pruned
     Object.values(mergedNodes).forEach(node => {
-      node.presentAgentIds = (node.presentAgentIds || []).filter(id => !deletedAgentSet.has(id));
+      node.presentAgentIds = (node.presentAgentIds || []).filter(
+        id => !deletedAgentSet.has(id) && (id === 'player' || Boolean(mergedAgents[id]))
+      );
       node.neighbors = (node.neighbors || []).filter(nId => Boolean(mergedNodes[nId]));
     });
 
-    Object.values(mergedAgents).forEach(agent => {
+    Object.values(activeWorldAgents).forEach(agent => {
       if (agent.id === 'player') return;
       const targetNode = mergedNodes[agent.locationId];
-      // Only auto-attach if it's a world instance in INITIAL_AGENTS or custom mods.agents
-      const isWorldAgent = Boolean(BASE_AGENTS[agent.id]) || (mods.agents || []).some(a => a.id === agent.id);
-      if (isWorldAgent && targetNode && !targetNode.presentAgentIds.includes(agent.id)) {
+      if (targetNode && !targetNode.presentAgentIds.includes(agent.id)) {
         targetNode.presentAgentIds.push(agent.id);
       }
     });
 
-    return mergedNodes;
+    const packTheme = resolvePackAssetTheme(mods.activeStoryPack);
+    return applyPackWorldNodeOverlay(mergedNodes, packTheme, mods.deletedIds?.worldNodes);
   }
 
   public getMergedSpawnTable(mods: ModStorageData = this.loadMods()): Record<string, string[]> {
     const base = clone(BASE_SPAWN_TABLE);
     const custom = mods.spawnTable || {};
     const merged = { ...base, ...custom };
-    const deletedMobs = new Set([
+    const deletedMobList = [
       ...(mods.deletedIds?.mobs || []),
       ...(mods.deletedIds?.agents || [])
-    ]);
+    ];
+    const deletedMobs = new Set(deletedMobList);
     Object.keys(merged).forEach(locId => {
       merged[locId] = (merged[locId] || []).filter(id => !deletedMobs.has(id));
     });
-    return merged;
+    const packTheme = resolvePackAssetTheme(mods.activeStoryPack);
+    return applyPackSpawnTableOverlay(merged, packTheme, deletedMobList);
   }
 
   // --- CRUD HELPERS ---
@@ -847,6 +893,7 @@ class ModService {
     Object.keys(MOB_SPAWN_TABLE).forEach(k => delete MOB_SPAWN_TABLE[k]);
     Object.assign(MOB_SPAWN_TABLE, mergedSpawns);
 
+    assetService.setPackAssetTheme(resolvePackAssetTheme(mods.activeStoryPack));
     assetService.setCustomBackgrounds(mods.customBackgrounds || []);
     assetService.setCustomMapImage(mods.customMapImage || null);
     audioService.setCustomAudioAssets(mods.customAudioAssets || []);
@@ -931,6 +978,16 @@ class ModService {
 
     if (mods.deletedIds?.narratives) {
       mods.deletedIds.narratives = mods.deletedIds.narratives.filter(id => id !== scene.id);
+    }
+    this.saveMods(mods);
+  }
+
+  public saveAllNarratives(scenes: NarrativeScene[]): void {
+    const mods = this.loadMods();
+    mods.narratives = clone(scenes);
+    if (mods.deletedIds?.narratives) {
+      const kept = new Set(scenes.map(s => s.id));
+      mods.deletedIds.narratives = mods.deletedIds.narratives.filter(id => !kept.has(id));
     }
     this.saveMods(mods);
   }

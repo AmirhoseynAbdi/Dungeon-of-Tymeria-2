@@ -85,3 +85,30 @@ test('hubNavigationService classifies quest-shifting, story, combat, and leave o
     ]
   );
 });
+
+test('hubNavigationService honors explicit option.slot directions even with fewer than 4 actions', () => {
+  const options: EventOption[] = [
+    {
+      id: 'opt_up',
+      label: 'Ascend Tower',
+      slot: 'UP',
+      action: { id: 'a_up' },
+    },
+    {
+      id: 'opt_down',
+      label: 'Retreat',
+      slot: 'DOWN',
+      action: { id: 'a_down' },
+    },
+  ];
+
+  const items = buildVisibleCardActionItems(options);
+  assert.equal(items.length, 2);
+  assert.deepEqual(
+    items.map((i) => ({ id: i.option.id, dir: i.direction, arrow: i.arrow })),
+    [
+      { id: 'opt_up', dir: 'UP', arrow: '↑' },
+      { id: 'opt_down', dir: 'DOWN', arrow: '↓' },
+    ]
+  );
+});

@@ -936,171 +936,108 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
   );
 
   const renderNarrativesTab = () => {
-    const directorSequences = journalNarratives.filter((item) => item.scene.kind === 'DIRECTOR');
-    const cinematics = journalNarratives.filter((item) => item.scene.kind === 'CINEMATIC');
-    const writings = journalNarratives.filter((item) => item.scene.kind === 'WRITING');
-
-    const renderNarrativeCard = (item: { scene: NarrativeScene; unlocked: boolean; seen: boolean }) => {
-      const { scene, unlocked, seen } = item;
-      const isDirector = scene.kind === 'DIRECTOR';
-      const isCinematic = scene.kind === 'CINEMATIC';
-      const count = isDirector ? scene.directorSteps?.length || 0 : scene.beats.length;
-      const countUnit = isDirector
-        ? count === 1
-          ? 'step'
-          : 'steps'
-        : isCinematic
-          ? count === 1
-            ? 'beat'
-            : 'beats'
-          : count === 1
-            ? 'page'
-            : 'pages';
-
-      return (
-        <div
-          key={scene.id}
-          data-testid={`journal-narrative-card-${scene.id}`}
-          className={`p-4 rounded-xl border flex flex-col justify-between gap-3.5 transition-colors ${
-            unlocked
-              ? 'bg-[#1b1612] border-[#e8ce9e]/16 hover:border-[#dfb563]/45'
-              : 'bg-[#15110e] border-[#e8ce9e]/8 opacity-70'
-          }`}
-        >
-          <div className="space-y-2">
-            <div className="flex items-start justify-between gap-2.5">
-              <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-widest text-[#dfb563] flex items-center gap-1.5">
-                  {isDirector ? (
-                    <Clapperboard size={11} />
-                  ) : isCinematic ? (
-                    <Film size={11} />
-                  ) : (
-                    <Feather size={11} />
-                  )}
-                  <span>
-                    {isDirector
-                      ? 'Director Sequence'
-                      : isCinematic
-                        ? 'Tiny Cinematic'
-                        : 'Parchment Writing'}
-                  </span>
-                  {scene.eraLabel ? ` · ${scene.eraLabel}` : ''}
-                </p>
-                <h4 className="font-serif font-semibold text-base text-[#f4ead5] mt-0.5 leading-snug">
-                  {scene.title}
-                </h4>
-                {scene.subtitle && (
-                  <p className="text-xs text-[#b6a68d] mt-0.5">{scene.subtitle}</p>
-                )}
-              </div>
-              <span className="text-[10px] font-mono text-[#9d8e77] tabular-nums shrink-0 whitespace-nowrap">
-                {count} {countUnit}
-              </span>
-            </div>
-
-            <p className="text-xs text-[#ddd0b8] leading-relaxed">
-              {unlocked
-                ? scene.summary
-                : 'Discover this moment in the realm to unlock it in your library.'}
-            </p>
-          </div>
-
-          <div className="pt-2.5 border-t border-[#e8ce9e]/10 flex items-center justify-between gap-2">
-            <span className="text-[11px] text-[#9d8e77] truncate">
-              {scene.author
-                ? `By ${scene.author}`
-                : seen
-                  ? 'Viewed in Chronicle'
-                  : unlocked
-                    ? 'Ready to experience'
-                    : 'Locked until discovered'}
-            </span>
-
-            {unlocked ? (
-              <button
-                type="button"
-                data-testid={`open-narrative-${scene.id}`}
-                onClick={() => onOpenNarrative?.(scene)}
-                className="min-h-[36px] px-3.5 py-1.5 rounded-lg bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
-              >
-                {isDirector || isCinematic ? <Play size={12} /> : <BookOpen size={12} />}
-                <span>{isDirector ? 'Play Sequence' : isCinematic ? 'Watch' : 'Read'}</span>
-              </button>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-[11px] text-[#8e7f69] shrink-0">
-                <Lock size={11} />
-                <span>Locked</span>
-              </span>
-            )}
-          </div>
-        </div>
-      );
-    };
+    const unlockedCount = journalNarratives.filter((item) => item.unlocked).length;
 
     return (
       <div
         data-testid="journal-narratives-tab"
-        className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 bg-[#120f0c] space-y-6"
+        className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 bg-[#120f0c] space-y-5"
       >
-        {directorSequences.length > 0 && (
-          <section>
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <h3 className="text-[11px] font-semibold uppercase tracking-widest text-[#dfb563] flex items-center gap-1.5">
-                <Clapperboard size={13} />
-                <span>Director Sequences</span>
-              </h3>
-              <span className="text-[11px] font-mono text-[#9d8e77] tabular-nums">
-                {directorSequences.filter((d) => d.unlocked).length}/{directorSequences.length} unlocked
-              </span>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {directorSequences.map(renderNarrativeCard)}
-            </div>
-          </section>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-[11px] font-semibold uppercase tracking-widest text-[#dfb563] flex items-center gap-1.5">
+            <Film size={13} />
+            <span>Staged Cutscenes</span>
+          </h3>
+          <span className="text-[11px] font-mono text-[#9d8e77] tabular-nums">
+            {unlockedCount}/{journalNarratives.length} unlocked
+          </span>
+        </div>
+
+        {journalNarratives.length === 0 ? (
+          <p className="text-xs text-[#9d8e77] p-4 rounded-xl bg-[#1b1612]">
+            No cutscenes authored yet. Create staged cutscenes in the Cutscene Studio.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {journalNarratives.map((item) => {
+              const { scene, unlocked, seen } = item;
+              const beatCount = scene.beats.length;
+              const actorCount = scene.beats.reduce(
+                (acc, b) => acc + (Array.isArray(b.actors) ? b.actors.length : b.portrait ? 1 : 0),
+                0
+              );
+
+              return (
+                <div
+                  key={scene.id}
+                  data-testid={`journal-narrative-card-${scene.id}`}
+                  className={`p-4 rounded-xl flex flex-col justify-between gap-3.5 transition-colors ${
+                    unlocked
+                      ? 'bg-[#1b1612] hover:bg-[#231d17] shadow-[0_8px_24px_rgba(0,0,0,0.38)]'
+                      : 'bg-[#15110e] opacity-65'
+                  }`}
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold uppercase tracking-widest text-[#dfb563] flex items-center gap-1.5">
+                          <Film size={11} />
+                          <span>Cutscene</span>
+                          {scene.eraLabel ? ` · ${scene.eraLabel}` : ''}
+                        </p>
+                        <h4 className="font-serif font-semibold text-base text-[#f4ead5] mt-0.5 leading-snug">
+                          {scene.title}
+                        </h4>
+                        {scene.subtitle && (
+                          <p className="text-xs text-[#b6a68d] mt-0.5">{scene.subtitle}</p>
+                        )}
+                      </div>
+                      <span className="text-[10px] font-mono text-[#9d8e77] tabular-nums shrink-0 whitespace-nowrap">
+                        {beatCount} {beatCount === 1 ? 'beat' : 'beats'}
+                        {actorCount > 0 ? ` · ${actorCount} staged` : ''}
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-[#ddd0b8] leading-relaxed">
+                      {unlocked
+                        ? scene.summary
+                        : 'Discover this moment in the realm to unlock it in your library.'}
+                    </p>
+                  </div>
+
+                  <div className="pt-2.5 flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-[#9d8e77] truncate">
+                      {scene.author
+                        ? `By ${scene.author}`
+                        : seen
+                          ? 'Viewed in Chronicle'
+                          : unlocked
+                            ? 'Ready to watch'
+                            : 'Locked until discovered'}
+                    </span>
+
+                    {unlocked ? (
+                      <button
+                        type="button"
+                        data-testid={`open-narrative-${scene.id}`}
+                        onClick={() => onOpenNarrative?.(scene)}
+                        className="min-h-[36px] px-3.5 py-1.5 rounded-lg bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                      >
+                        <Play size={12} />
+                        <span>Watch Cutscene</span>
+                      </button>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[11px] text-[#8e7f69] shrink-0">
+                        <Lock size={11} />
+                        <span>Locked</span>
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         )}
-
-        <section>
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <h3 className="text-[11px] font-semibold uppercase tracking-widest text-[#dfb563] flex items-center gap-1.5">
-              <Film size={13} />
-              <span>Tiny Cinematics</span>
-            </h3>
-            <span className="text-[11px] font-mono text-[#9d8e77] tabular-nums">
-              {cinematics.filter((c) => c.unlocked).length}/{cinematics.length} unlocked
-            </span>
-          </div>
-          {cinematics.length === 0 ? (
-            <p className="text-xs text-[#9d8e77] p-4 rounded-xl bg-[#1b1612] border border-[#e8ce9e]/12">
-              No cinematics authored yet. Add tiny cinematics in the Realm Editor Studio.
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {cinematics.map(renderNarrativeCard)}
-            </div>
-          )}
-        </section>
-
-        <section>
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <h3 className="text-[11px] font-semibold uppercase tracking-widest text-[#dfb563] flex items-center gap-1.5">
-              <Feather size={13} />
-              <span>Writings &amp; Manuscripts</span>
-            </h3>
-            <span className="text-[11px] font-mono text-[#9d8e77] tabular-nums">
-              {writings.filter((w) => w.unlocked).length}/{writings.length} unlocked
-            </span>
-          </div>
-          {writings.length === 0 ? (
-            <p className="text-xs text-[#9d8e77] p-4 rounded-xl bg-[#1b1612] border border-[#e8ce9e]/12">
-              No writings authored yet. Add manuscripts and lore letters in the Realm Editor Studio.
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {writings.map(renderNarrativeCard)}
-            </div>
-          )}
-        </section>
       </div>
     );
   };
@@ -1111,7 +1048,7 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
       : activeTab === 'chronicle'
         ? 'Chronicle & Factions'
         : activeTab === 'narratives'
-          ? 'Cinematics & Writings'
+          ? 'Cutscenes'
           : 'Journal & Objectives';
 
   const renderHeaderCues = () => {

@@ -26,6 +26,7 @@ import {
   ACT_SCOUT_WEAKNESS,
   ACT_PICKPOCKET,
   ACT_FORAGE_SUPPLIES,
+  ACT_TRIGGER_CUTSCENE,
 } from './actionData';
 
 export const EVENT_DEFINITIONS: EventDefinition[] = [
@@ -136,7 +137,13 @@ export const EVENT_DEFINITIONS: EventDefinition[] = [
       {
         id: 'opt_merch_quest',
         label: 'Ask for Work',
-        action: ACT_START_MERCHANT_QUEST,
+        action: {
+          ...ACT_START_MERCHANT_QUEST,
+          success: {
+            ...ACT_START_MERCHANT_QUEST.success,
+            cutsceneId: 'nar_crossroads_prelude',
+          },
+        },
         variants: [
           {
             id: 'var_merch_patron_gift',
@@ -173,7 +180,17 @@ export const EVENT_DEFINITIONS: EventDefinition[] = [
       { id: 'opt_city_trade', label: 'Enter Market', action: ACT_TRADE },
       { id: 'opt_city_leave', label: 'Patrol District', action: ACT_LEAVE },
       { id: 'opt_city_rest', label: 'Rest & Pray (+HP/MP)', action: ACT_PRAY },
-      { id: 'opt_city_rumors', label: 'Gather Rumors (+XP)', action: ACT_LISTEN_SECRETS },
+      {
+        id: 'opt_city_rumors',
+        label: 'Watch Realm Overture',
+        action: {
+          ...ACT_TRIGGER_CUTSCENE,
+          success: {
+            ...ACT_TRIGGER_CUTSCENE.success,
+            cutsceneId: 'nar_director_storm_overture',
+          },
+        },
+      },
     ],
   },
 

@@ -236,7 +236,12 @@ export const HeroModal: React.FC<HeroModalProps> = ({
                 className="relative w-14 h-14 rounded-full border border-white/15 bg-[#0b0d0e] overflow-hidden shrink-0"
                 style={portraitGlow ? { boxShadow: `0 0 14px ${portraitGlow}` } : undefined}
               >
-                <img src={assetService.getAvatarUrl(agent.icon)} alt={agent.name} className="w-full h-full object-cover" />
+                <img
+                  src={assetService.getAvatarUrl(agent.icon, `${agent.name} ${agent.role} ${agent.type}`)}
+                  alt={agent.name}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="text-xs font-semibold text-stone-100 truncate">{agent.name}</div>
@@ -347,7 +352,12 @@ export const HeroModal: React.FC<HeroModalProps> = ({
                       : undefined
                   }
                 >
-                  <img src={assetService.getAvatarUrl(agent.icon)} alt={agent.name} className="w-full h-full object-cover" />
+                  <img
+                    src={assetService.getAvatarUrl(agent.icon, `${agent.name} ${agent.role} ${agent.type}`)}
+                    alt={agent.name}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
                 </div>
               </div>
 

@@ -4,6 +4,8 @@ import {
   WorldNode,
 } from '../types';
 import { ModStorageData, modService } from './modService';
+import { assetService } from './assetService';
+import { resolvePackAssetTheme } from './gothamAssetPack';
 import { DEFAULT_LEGACY_PACK_ID, storageService } from './storageService';
 import {
   StoryPackEntityCounts,
@@ -520,6 +522,8 @@ class StoryPackLibraryService {
         this.isSwitchingPack = false;
       }
       this.writePayloadLocalSync(activeEntry.id, hydrated);
+    } else {
+      assetService.setPackAssetTheme(resolvePackAssetTheme(activeEntry.manifest));
     }
 
     if (!this.isBootstrapped) {
@@ -647,7 +651,7 @@ class StoryPackLibraryService {
       payload = buildBlankStoryPackData(manifest);
     } else if (template === 'DEFAULT_COPY') {
       payload = {
-        ...clone(modService.getCompleteDesignedData({})),
+        ...clone(modService.getCompleteDesignedData({ activeStoryPack: clone(manifest) })),
         activeStoryPack: clone(manifest),
       };
     } else {
@@ -660,7 +664,7 @@ class StoryPackLibraryService {
         };
       } else {
         payload = {
-          ...clone(modService.getCompleteDesignedData({})),
+          ...clone(modService.getCompleteDesignedData({ activeStoryPack: clone(manifest) })),
           activeStoryPack: clone(manifest),
         };
       }

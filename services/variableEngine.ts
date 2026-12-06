@@ -487,10 +487,16 @@ export const resolveDynamicOption = (
       }
     : resolvedAction;
 
+  const effectiveLabel =
+    (resolvedLabel || '').trim() ||
+    (mergedAction?.label || '').trim() ||
+    mergedAction?.id ||
+    'Action';
+
   return {
     ...option,
     id: resolvedId,
-    label: interpolateTemplate(resolvedLabel, ctx),
+    label: interpolateTemplate(effectiveLabel, ctx),
     action: mergedAction,
   };
 };

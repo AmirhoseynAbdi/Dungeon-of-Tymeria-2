@@ -28,9 +28,12 @@ import {
   Sparkles,
   Flame,
   Dices,
+  SlidersHorizontal,
+  FileText,
 } from 'lucide-react';
 import { modService } from '../../services/modService';
 import { hasConfiguredOutcome } from '../../services/actionService';
+import { renameRecordKey } from '../../services/editorInputService';
 import { useGame } from '../../context/GameContext';
 import { EffectListEditor } from './shared/VariableRuleBuilder';
 import { CombatOutcomesSection } from './shared/UniversalEffectEditors';
@@ -43,6 +46,239 @@ interface ActionEditorProps {
 const ATTRIBUTES: Attribute[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
 type OutcomeTabKey = 'SUCCESS' | 'SUCCESS_ALT' | 'FAILURE' | 'FAILURE_ALT';
+
+interface OutcomeEditorProps {
+  outcome: ActionOutcome;
+  onChange: (o: ActionOutcome) => void;
+  testIdPrefix: string;
+  titlePlaceholder: string;
+  logPlaceholder: string;
+  agentsMap: Record<string, Agent>;
+  worldNodesMap: Record<string, WorldNode>;
+  factionsList: FactionDefinition[];
+  itemsMap: Record<string, ItemDefinition>;
+  storyNodesList: StoryTreeNode[];
+  actionsMap: Record<string, ActionDefinition>;
+  narrativesList: NarrativeScene[];
+  questsList: QuestDefinition[];
+  customAudioList: CustomAudioAsset[];
+}
+
+const OutcomeEditor: React.FC<OutcomeEditorProps> = ({
+  outcome,
+  onChange,
+  testIdPrefix,
+  titlePlaceholder,
+  logPlaceholder,
+  agentsMap,
+  worldNodesMap,
+  factionsList,
+  itemsMap,
+  storyNodesList,
+  actionsMap,
+  narrativesList,
+  questsList,
+  customAudioList,
+}) => {
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+        <div className="md:col-span-5">
+          <label className="block text-[10px] uppercase font-bold text-amber-400/90 mb-1">
+            Outcome Title (Shown on Result Card)
+          </label>
+          <input
+            data-testid={`${testIdPrefix}-title`}
+            value={outcome.title || ''}
+            onChange={e => onChange({ ...outcome, title: e.target.value })}
+            className="w-full bg-stone-900 border border-stone-800 rounded p-2 text-sm text-amber-200 font-semibold"
+            placeholder={titlePlaceholder}
+          />
+        </div>
+
+        <div className="md:col-span-4">
+          <label className="block text-[10px] uppercase font-bold text-stone-500 mb-1">
+            Trigger UI
+          </label>
+          <select
+            data-testid={`${testIdPrefix}-trigger`}
+            value={outcome.trigger || ''}
+            onChange={e => {
+              const nextTrigger = (e.target.value || undefined) as any;
+              onChange({
+                ...outcome,
+                trigger: nextTrigger,
+                ...(nextTrigger === 'CUTSCENE' && !outcome.cutsceneId && narrativesList[0]
+                  ? { cutsceneId: narrativesList[0].id }
+                  : {}),
+              });
+            }}
+            className="w-full bg-stone-900 border border-stone-800 rounded p-2 text-xs text-blue-300 font-bold"
+          >
+            <option value="">None (Just Logic)</option>
+            <option value="CLOSE">Close Event (Show Outcome Card)</option>
+            <option value="CUTSCENE">Trigger Cutscene</option>
+            <option value="COMBAT">Start Combat</option>
+            <option value="TRADE">Open Trade</option>
+            <option value="SIEGE">Start Siege</option>
+            <option value="DEFEND">Defend Settlement (Combat)</option>
+            <option value="ALCHEMY">Open Alchemy</option>
+            <option value="MAP">Open Map</option>
+          </select>
+        </div>
+
+        <div className="md:col-span-3">
+          <label className="block text-[10px] uppercase font-bold text-purple-300 mb-1">
+            Play Cutscene
+          </label>
+          <select
+            data-testid={`${testIdPrefix}-cutscene`}
+            value={outcome.cutsceneId || ''}
+            onChange={e => onChange({ ...outcome, cutsceneId: e.target.value || undefined })}
+            className="w-full bg-stone-900 border border-stone-800 rounded p-2 text-xs text-purple-200"
+          >
+            <option value="">None</option>
+            {narrativesList.map((scene) => (
+              <option key={scene.id} value={scene.id}>
+                {scene.title}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label className="block text-[10px] uppercase font-bold text-stone-500 mb-1">
+          Log Message (supports {'{{target.name}}'}, {'{{target.variables.relation}}'})
+        </label>
+        <input
+          data-testid={`${testIdPrefix}-log`}
+          value={outcome.log || ''}
+          onChange={e => onChange({ ...outcome, log: e.target.value })}
+          className="w-full bg-stone-900 border border-stone-800 rounded p-2 text-sm text-white"
+          placeholder={logPlaceholder}
+        />
+      </div>
+
+      {/* Outcome Card Display Mode: Systemic Auto vs Designer Custom Text */}
+      <div className="p-3 rounded-xl bg-stone-950/80 border border-stone-800 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-[10px] uppercase font-bold text-amber-300/90 tracking-wider">
+              Outcome Card Summary Mode
+            </div>
+            <p className="text-[11px] text-stone-400 mt-0.5">
+              Choose whether the outcome card lists automatic stat/item modules or your own custom text.
+            </p>
+          </div>
+          <div className="inline-flex rounded-lg bg-stone-900 p-0.5 border border-stone-700/80">
+            <button
+              type="button"
+              data-testid={`${testIdPrefix}-display-mode-auto`}
+              onClick={() => onChange({ ...outcome, outcomeDisplayMode: 'AUTO' })}
+              className={`px-2.5 py-1.5 rounded-md text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer ${
+                (outcome.outcomeDisplayMode || 'AUTO') === 'AUTO'
+                  ? 'bg-emerald-900/80 text-emerald-200 border border-emerald-500/60'
+                  : 'text-stone-400 hover:text-stone-200 border border-transparent'
+              }`}
+            >
+              <SlidersHorizontal size={12} /> Systemic Auto
+            </button>
+            <button
+              type="button"
+              data-testid={`${testIdPrefix}-display-mode-custom`}
+              onClick={() => onChange({ ...outcome, outcomeDisplayMode: 'CUSTOM' })}
+              className={`px-2.5 py-1.5 rounded-md text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer ${
+                outcome.outcomeDisplayMode === 'CUSTOM'
+                  ? 'bg-amber-900/80 text-amber-200 border border-amber-500/70'
+                  : 'text-stone-400 hover:text-stone-200 border border-transparent'
+              }`}
+            >
+              <FileText size={12} /> Custom Text
+            </button>
+          </div>
+        </div>
+
+        {outcome.outcomeDisplayMode === 'CUSTOM' ? (
+          <div className="space-y-1">
+            <label className="block text-[10px] uppercase font-bold text-amber-400/90">
+              Custom Outcome Text (Replaces systemic modules · One line per entry · Supports {'{{target.name}}'}, {'{{player.name}}'})
+            </label>
+            <textarea
+              data-testid={`${testIdPrefix}-custom-outcome-text`}
+              rows={3}
+              value={outcome.customOutcomeText || ''}
+              onChange={e => onChange({ ...outcome, customOutcomeText: e.target.value })}
+              className="w-full bg-stone-900 border border-amber-700/50 focus:border-amber-400 outline-none rounded p-2.5 text-sm text-amber-50 font-serif"
+              placeholder="e.g. Gotham's docks fall silent as the Falcone informants scatter into the fog."
+            />
+          </div>
+        ) : (
+          <div className="text-[11px] text-stone-400 bg-stone-900/60 border border-stone-800/80 rounded-lg px-2.5 py-2">
+            Automatically displays gold, XP, HP, item, NPC relation, faction, and world changes from this action&apos;s effects.
+          </div>
+        )}
+      </div>
+
+      <div>
+        <label className="block text-[10px] uppercase font-bold text-amber-400/90 mb-1">
+          Silent Next-Encounter NPC Dialogues (One line per row)
+        </label>
+        <textarea
+          rows={2}
+          value={(outcome.nextDialogues || []).join('\n')}
+          onChange={e => {
+            const raw = e.target.value;
+            const lines = raw.length > 0 ? raw.split('\n') : undefined;
+            onChange({ ...outcome, nextDialogues: lines });
+          }}
+          className="w-full bg-stone-900 border border-stone-800 rounded p-2 text-xs text-stone-200 font-serif"
+          placeholder="Optional: updates the NPC's dialogue lines for the next time the player meets them (hidden from outcome card)."
+        />
+      </div>
+
+      <div className="border-t border-stone-800 pt-3">
+        <EffectListEditor
+          effects={outcome.effects || []}
+          onChange={(nextEffects) => onChange({ ...outcome, effects: nextEffects })}
+          agents={agentsMap}
+          worldNodes={worldNodesMap}
+          factions={factionsList}
+          items={itemsMap}
+          storyNodes={storyNodesList}
+          actionsMap={actionsMap}
+          narratives={narrativesList}
+          quests={questsList}
+          customAudioAssets={customAudioList}
+          testIdPrefix={`${testIdPrefix}-effects`}
+        />
+      </div>
+
+      <CombatOutcomesSection
+        outcome={outcome}
+        onChange={onChange}
+        testIdPrefix={`${testIdPrefix}-combat`}
+        renderEffectList={(effs, onEffsChange, prefix) => (
+          <EffectListEditor
+            effects={effs}
+            onChange={onEffsChange}
+            agents={agentsMap}
+            worldNodes={worldNodesMap}
+            factions={factionsList}
+            items={itemsMap}
+            storyNodes={storyNodesList}
+            actionsMap={actionsMap}
+            narratives={narrativesList}
+            quests={questsList}
+            customAudioAssets={customAudioList}
+            addButtonLabel="Add Post-Combat Effect"
+            testIdPrefix={prefix}
+          />
+        )}
+      />
+    </div>
+  );
+};
 
 export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelectedId }) => {
   const { actions } = useGame();
@@ -57,9 +293,14 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
   const [customAudioList, setCustomAudioList] = useState<CustomAudioAsset[]>([]);
   const [deletedIds, setDeletedIds] = useState<string[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [actionIdDraft, setActionIdDraft] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [outcomeTab, setOutcomeTab] = useState<OutcomeTabKey>('SUCCESS');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    setActionIdDraft(selectedId || '');
+  }, [selectedId]);
 
   const showToast = (msg: string) => {
     setStatusMsg(msg);
@@ -97,8 +338,43 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
     }
   }, [initialSelectedId]);
 
+  const commitActionIdRename = (): {
+    nextTemplates: Record<string, ActionDefinition>;
+    nextDeletedIds: string[];
+  } | null => {
+    if (!selectedId) return { nextTemplates: templates, nextDeletedIds: deletedIds };
+    const res = renameRecordKey(templates, selectedId, actionIdDraft);
+    if (!res.ok) {
+      showToast(res.error);
+      setActionIdDraft(selectedId);
+      return null;
+    }
+    if (!res.renamed) {
+      setActionIdDraft(selectedId);
+      return { nextTemplates: templates, nextDeletedIds: deletedIds };
+    }
+    const nextDeletedIds = [
+      ...deletedIds.filter((id) => id !== res.nextId && id !== selectedId),
+      selectedId,
+    ];
+    setTemplates(res.nextRecord);
+    setDeletedIds(nextDeletedIds);
+    setSelectedId(res.nextId);
+    setActionIdDraft(res.nextId);
+    showToast(`Renamed action ID to "${res.nextId}"`);
+    return { nextTemplates: res.nextRecord, nextDeletedIds };
+  };
+
   const handleSave = () => {
-    modService.saveAllActions(templates, deletedIds);
+    let templatesToSave = templates;
+    let deletedToSave = deletedIds;
+    if (selectedId && actionIdDraft.trim() !== selectedId) {
+      const committed = commitActionIdRename();
+      if (!committed) return;
+      templatesToSave = committed.nextTemplates;
+      deletedToSave = committed.nextDeletedIds;
+    }
+    modService.saveAllActions(templatesToSave, deletedToSave);
     actions.reloadMods();
     showToast('Saved all action templates!');
   };
@@ -146,130 +422,6 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
       ...prev,
       [selectedId]: { ...prev[selectedId], ...updates }
     }));
-  };
-
-  const OutcomeEditor = ({
-    outcome,
-    onChange,
-    testIdPrefix,
-    titlePlaceholder,
-    logPlaceholder,
-  }: {
-    outcome: ActionOutcome;
-    onChange: (o: ActionOutcome) => void;
-    testIdPrefix: string;
-    titlePlaceholder: string;
-    logPlaceholder: string;
-  }) => {
-    return (
-      <div className="space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-          <div className="md:col-span-5">
-            <label className="block text-[10px] uppercase font-bold text-amber-400/90 mb-1">
-              Outcome Title (Shown on Result Card)
-            </label>
-            <input
-              data-testid={`${testIdPrefix}-title`}
-              value={outcome.title || ''}
-              onChange={e => onChange({ ...outcome, title: e.target.value })}
-              className="w-full bg-stone-900 border border-stone-800 rounded p-2 text-sm text-amber-200 font-semibold"
-              placeholder={titlePlaceholder}
-            />
-          </div>
-
-          <div className="md:col-span-7">
-            <label className="block text-[10px] uppercase font-bold text-stone-500 mb-1">
-              Trigger UI
-            </label>
-            <select
-              data-testid={`${testIdPrefix}-trigger`}
-              value={outcome.trigger || ''}
-              onChange={e => onChange({ ...outcome, trigger: (e.target.value || undefined) as any })}
-              className="w-full bg-stone-900 border border-stone-800 rounded p-2 text-xs text-blue-300 font-bold"
-            >
-              <option value="">None (Just Logic)</option>
-              <option value="CLOSE">Close Event (Show Outcome Card)</option>
-              <option value="COMBAT">Start Combat</option>
-              <option value="TRADE">Open Trade</option>
-              <option value="SIEGE">Start Siege</option>
-              <option value="DEFEND">Defend Settlement (Combat)</option>
-              <option value="ALCHEMY">Open Alchemy</option>
-              <option value="MAP">Open Map</option>
-            </select>
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-[10px] uppercase font-bold text-stone-500 mb-1">
-            Log Message (supports {'{{target.name}}'}, {'{{target.variables.relation}}'})
-          </label>
-          <input
-            data-testid={`${testIdPrefix}-log`}
-            value={outcome.log || ''}
-            onChange={e => onChange({ ...outcome, log: e.target.value })}
-            className="w-full bg-stone-900 border border-stone-800 rounded p-2 text-sm text-white"
-            placeholder={logPlaceholder}
-          />
-        </div>
-
-        <div>
-          <label className="block text-[10px] uppercase font-bold text-amber-400/90 mb-1">
-            Silent Next-Encounter NPC Dialogues (One line per row)
-          </label>
-          <textarea
-            rows={2}
-            value={(outcome.nextDialogues || []).join('\n')}
-            onChange={e => {
-              const raw = e.target.value;
-              const lines = raw.trim() ? raw.split('\n') : undefined;
-              onChange({ ...outcome, nextDialogues: lines });
-            }}
-            className="w-full bg-stone-900 border border-stone-800 rounded p-2 text-xs text-stone-200 font-serif"
-            placeholder="Optional: updates the NPC's dialogue lines for the next time the player meets them (hidden from outcome card)."
-          />
-        </div>
-
-        <div className="border-t border-stone-800 pt-3">
-          <EffectListEditor
-            effects={outcome.effects || []}
-            onChange={(nextEffects) => onChange({ ...outcome, effects: nextEffects })}
-            agents={agentsMap}
-            worldNodes={worldNodesMap}
-            factions={factionsList}
-            items={itemsMap}
-            storyNodes={storyNodesList}
-            actionsMap={templates}
-            narratives={narrativesList}
-            quests={questsList}
-            customAudioAssets={customAudioList}
-            testIdPrefix={`${testIdPrefix}-effects`}
-          />
-        </div>
-
-        <CombatOutcomesSection
-          outcome={outcome}
-          onChange={onChange}
-          testIdPrefix={`${testIdPrefix}-combat`}
-          renderEffectList={(effs, onEffsChange, prefix) => (
-            <EffectListEditor
-              effects={effs}
-              onChange={onEffsChange}
-              agents={agentsMap}
-              worldNodes={worldNodesMap}
-              factions={factionsList}
-              items={itemsMap}
-              storyNodes={storyNodesList}
-              actionsMap={templates}
-              narratives={narrativesList}
-              quests={questsList}
-              customAudioAssets={customAudioList}
-              addButtonLabel="Add Post-Combat Effect"
-              testIdPrefix={prefix}
-            />
-          )}
-        />
-      </div>
-    );
   };
 
   const selectedAction = selectedId ? templates[selectedId] : null;
@@ -323,7 +475,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
             <ArrowLeft size={16} /> Back
           </button>
           <h2 className="text-base md:text-lg font-serif font-bold text-rpg-gold tracking-widest uppercase flex items-center gap-2">
-            <Terminal size={18} /> Action Templates Manager
+            <Terminal size={18} /> Card Actions
           </h2>
         </div>
 
@@ -453,15 +605,35 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
                 <h3 className="text-xs font-bold text-stone-400 uppercase mb-4 flex items-center gap-2">
                   <ShieldAlert size={16} className="text-rpg-gold" /> Configuration
                 </h3>
-                <div className="grid grid-cols-2 gap-4 mb-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                   <div>
                     <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">
-                      ID
+                      Action ID
                     </label>
                     <input
-                      disabled
-                      value={selectedAction.id}
-                      className="w-full bg-stone-950 border border-stone-800 rounded p-2 text-xs font-mono text-stone-500"
+                      data-testid="action-id-input"
+                      value={actionIdDraft}
+                      onChange={e => setActionIdDraft(e.target.value)}
+                      onBlur={() => commitActionIdRename()}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') {
+                          e.currentTarget.blur();
+                        }
+                      }}
+                      placeholder="e.g. act_custom_bribe"
+                      className="w-full bg-stone-950 border border-stone-700 focus:border-rpg-gold outline-none rounded p-2 text-xs font-mono text-amber-300"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">
+                      Default Swipe Label
+                    </label>
+                    <input
+                      data-testid="action-label-input"
+                      value={selectedAction.label || ''}
+                      onChange={e => updateSelected({ label: e.target.value })}
+                      placeholder="e.g. Bribe Guard"
+                      className="w-full bg-stone-950 border border-stone-700 focus:border-rpg-gold outline-none rounded p-2 text-xs text-stone-100"
                     />
                   </div>
                   <div>
@@ -636,6 +808,15 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
                     testIdPrefix="outcome-success"
                     titlePlaceholder="e.g. Trusted Ally / Solid Vein"
                     logPlaceholder="e.g. You succeed and gain their trust."
+                    agentsMap={agentsMap}
+                    worldNodesMap={worldNodesMap}
+                    factionsList={factionsList}
+                    itemsMap={itemsMap}
+                    storyNodesList={storyNodesList}
+                    actionsMap={templates}
+                    narrativesList={narrativesList}
+                    questsList={questsList}
+                    customAudioList={customAudioList}
                   />
                 )}
 
@@ -722,6 +903,15 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
                         testIdPrefix="outcome-successAlt"
                         titlePlaceholder="e.g. Watch Commendation / Master Heist"
                         logPlaceholder="e.g. Your exceptional roll earns bonus gold and respect!"
+                        agentsMap={agentsMap}
+                        worldNodesMap={worldNodesMap}
+                        factionsList={factionsList}
+                        itemsMap={itemsMap}
+                        storyNodesList={storyNodesList}
+                        actionsMap={templates}
+                        narrativesList={narrativesList}
+                        questsList={questsList}
+                        customAudioList={customAudioList}
                       />
                     ) : (
                       <div className="p-4 rounded-lg bg-stone-950/70 border border-stone-800 text-xs text-stone-400">
@@ -739,6 +929,15 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
                     testIdPrefix="outcome-failure"
                     titlePlaceholder="e.g. Road Inspection Fine / Caught & Fined"
                     logPlaceholder="e.g. You fail the check and suffer a costly setback."
+                    agentsMap={agentsMap}
+                    worldNodesMap={worldNodesMap}
+                    factionsList={factionsList}
+                    itemsMap={itemsMap}
+                    storyNodesList={storyNodesList}
+                    actionsMap={templates}
+                    narrativesList={narrativesList}
+                    questsList={questsList}
+                    customAudioList={customAudioList}
                   />
                 )}
 
@@ -825,6 +1024,15 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({ onBack, initialSelec
                         testIdPrefix="outcome-failureAlt"
                         titlePlaceholder="e.g. Warrant Alert! / Alarm Raised!"
                         logPlaceholder="e.g. A catastrophic blunder triggers an ambush or severe penalty!"
+                        agentsMap={agentsMap}
+                        worldNodesMap={worldNodesMap}
+                        factionsList={factionsList}
+                        itemsMap={itemsMap}
+                        storyNodesList={storyNodesList}
+                        actionsMap={templates}
+                        narrativesList={narrativesList}
+                        questsList={questsList}
+                        customAudioList={customAudioList}
                       />
                     ) : (
                       <div className="p-4 rounded-lg bg-stone-950/70 border border-stone-800 text-xs text-stone-400">
