@@ -1,5 +1,6 @@
 import { Agent, Attribute, CharacterStats, EquipmentSlot, ItemDefinition } from '../types';
 import { PackAssetThemeId, GOTHAM_GENERATED_ASSETS } from './gothamAssetPack';
+import { MARIO_GENERATED_ASSETS } from './marioAssetPack';
 import { statService } from './statService';
 import type { SpotlightTargetId } from './tutorialService';
 
@@ -72,7 +73,7 @@ export const INTRO_STAGE_ORDER: readonly IntroStageMeta[] = [
     key: 'campaignLaunch',
     mechanic: 'LAUNCH_CAMPAIGN',
     mechanicBadge: 'Stage 6 · Chronicle & Launch',
-    editorSummary: 'Final briefing highlighting Quests, Story Tree, World Map, and Chronicle Log.',
+    editorSummary: 'Final briefing highlighting Quests, Factions, World Map, and Chronicle Log.',
   },
 ] as const;
 
@@ -309,7 +310,7 @@ export const DEFAULT_GOTHAM_INTRO_CONFIG: IntroSequenceConfig = {
         itemId: 'gotham_bat_cowl',
         displayName: 'Tactical Bat-Cowl',
         slot: 'head',
-        subtitle: '+2 AC · +1 INT · +1 WIS · Forensic HUD & Voice Scrambler',
+        subtitle: '+1 AC · +1 INT · Forensic HUD & Voice Scrambler',
         claimButtonLabel: 'Claim & Equip Bat-Cowl',
         iconKey: 'cowl',
       },
@@ -318,7 +319,7 @@ export const DEFAULT_GOTHAM_INTRO_CONFIG: IntroSequenceConfig = {
       eyebrow: 'Prologue 3 of 6 · Claim the Utility Belt',
       title: 'Arm the WayneTech Utility Belt',
       storyBeat:
-        'As the Cowl seals over your brow, tactical readouts paint across your visor—Health (HP), Gadget Energy (MP), Stamina (STA), Armor Class (AC), and Credits. Below the console, a brass-plated Utility Belt slides forward packed with Cryo-Batarangs, Smoke Pellets, and a Trauma Kit.',
+        'As the Cowl seals over your brow, tactical readouts paint across your visor—Health (HP), Gadget Energy (MP), Stamina (STA), Armor Class (AC), and Credits. Below the console, a brass-plated Utility Belt slides forward packed with a Cryo-Batarang and a Smoke Pellet.',
       tipText:
         'Watch your Hero HUD in the top-left corner: equipping gear and carrying consumables updates your AC, Energy, Stamina, and combat options immediately.',
       backdropUrl: GOTHAM_GENERATED_ASSETS.asylumAlleyBg,
@@ -341,14 +342,13 @@ export const DEFAULT_GOTHAM_INTRO_CONFIG: IntroSequenceConfig = {
         itemId: 'gotham_utility_belt',
         displayName: 'WayneTech Utility Belt',
         slot: 'amulet',
-        subtitle: '+1 DEX · +10 Max MP · +10 Max STA · Quick-Draw Rig',
+        subtitle: '+1 DEX · +4 Max MP · +4 Max STA · Quick-Draw Rig',
         claimButtonLabel: 'Equip Utility Belt & Stock Gadgets',
         iconKey: 'belt',
       },
       bonusConsumables: [
-        { itemId: 'gotham_cryo_batarang', quantity: 2, displayName: 'Cryo-Batarang ×2' },
-        { itemId: 'gotham_smoke_pellet', quantity: 2, displayName: 'WayneTech Smoke Pellet ×2' },
-        { itemId: 'gotham_trauma_kit', quantity: 1, displayName: 'Field Trauma Kit ×1' },
+        { itemId: 'gotham_cryo_batarang', quantity: 1, displayName: 'Cryo-Batarang ×1' },
+        { itemId: 'gotham_smoke_pellet', quantity: 1, displayName: 'WayneTech Smoke Pellet ×1' },
       ],
     },
     suitAndCombatDrill: {
@@ -368,7 +368,7 @@ export const DEFAULT_GOTHAM_INTRO_CONFIG: IntroSequenceConfig = {
         itemId: 'gotham_kevlar_batsuit',
         displayName: 'Kevlar Nomex Batsuit',
         slot: 'body',
-        subtitle: '+4 AC · +12 Max HP · +1 CON · Ballistic Weave',
+        subtitle: '+2 AC · +5 Max HP · Ballistic Weave',
         claimButtonLabel: 'Don Kevlar Batsuit',
         iconKey: 'suit',
       },
@@ -414,13 +414,13 @@ export const DEFAULT_GOTHAM_INTRO_CONFIG: IntroSequenceConfig = {
       storyBeat:
         'Clad in the Cowl, Utility Belt, and Kevlar Batsuit, you ascend the hidden freight lift to the storm-lashed rooftop relay. The police floodlight sits dark and cracked. One switch will tell every cop, citizen, and lunatic in Gotham that Batman did not stay buried.',
       tipText:
-        'Major choices send lasting shockwaves through Gotham\'s 4 Factions, 6 Districts, and the Story Tree. Watch how the city fractures the moment the Bat-Signal burns.',
+        'Major choices send lasting shockwaves through Gotham\'s 4 Factions, 6 Districts, and connected Quests. Watch how the city fractures the moment the Bat-Signal burns.',
       backdropUrl: GOTHAM_GENERATED_ASSETS.skylineBackdrop,
       guideName: "Alfred's Hologram",
       guideTitle: 'Cowl Comms Uplink · Live',
       guidePortrait: 'batman.png',
       spotlightTarget: 'game-menu',
-      spotlightLabel: 'Top-Right Menu · World Map, Factions & Story Tree',
+      spotlightLabel: 'Top-Right Menu · World Map, Quests & Factions',
       signalButtonLabel: 'IGNITE THE BAT-SIGNAL',
       signalIgnitedTitle: 'THE BAT HAS RISEN OVER GOTHAM',
       signalIgnitedSubtitle:
@@ -472,7 +472,7 @@ export const DEFAULT_GOTHAM_INTRO_CONFIG: IntroSequenceConfig = {
       storyBeat:
         'Sirens wail from Midtown Plaza to Arkham Island. Alfred\'s voice crackles one final time over your cowl link: "Every ally will doubt you, and every monster will hunt you to prove you are a fraud. Forged by your choices—not Bruce\'s name—decide what kind of Batman Gotham gets tonight."',
       tipText:
-        'Track active objectives in Quests, inspect branching consequences in Story Tree, travel districts on the World Map, and review every roll in the Chronicle Log.',
+        'Track active and connected stories in Quests, inspect Faction standings, travel districts on the World Map, and review every roll in the Chronicle Log.',
       backdropUrl: GOTHAM_GENERATED_ASSETS.skylineBackdrop,
       guideName: "Alfred's Hologram",
       guideTitle: 'Batcomputer Link Active',
@@ -486,8 +486,8 @@ export const DEFAULT_GOTHAM_INTRO_CONFIG: IntroSequenceConfig = {
           detail: 'Meet Commissioner Gordon on the Midtown rooftop—he knows you are not the original Batman.',
         },
         {
-          label: 'Consequence & Story Tree',
-          detail: 'Save Harvey Dent, earn Oracle\'s trust, or rule through fear—every choice reshapes Gotham.',
+          label: 'Connected Quests & Factions',
+          detail: 'Save Harvey Dent, earn Oracle\'s trust, or rule through fear—every quest reshapes Gotham.',
         },
         {
           label: 'Replay Anytime',
@@ -507,79 +507,88 @@ export const DEFAULT_TYMERIA_INTRO_CONFIG: IntroSequenceConfig = {
       eyebrow: 'Prologue 1 of 6 · The Crossroads Gate',
       title: 'War Drums Beyond the Obsidian Gate',
       storyBeat:
-        'Smoke rises above the northern timberline as Iron Horde raiders probe the Crossroads watchfires. At the lantern-lit stone waypost, a weathered scout stumbles toward you clutching a sealed war-dispatch.',
+        'Smoke curls over the northern pines as Warlord Grok\'s Iron Horde probes the Crossroads watchfires. At the lantern-lit stone waypost, a bloodied royal sentinel stumbles out of the mist clutching a wax-sealed war dispatch from High King Alaric.',
       tipText:
-        'Encounter Cards drive every region in Tymeria. Swipe or click a directional choice to parley, inspect, trade, or draw steel.',
-      backdropUrl: '',
-      guideName: 'Quartermaster Eldric',
-      guideTitle: 'Crossroads Warden',
+        'Encounter Cards drive every region in Tymeria. Swipe or click a directional choice to parley, inspect, aid, or draw steel.',
+      backdropUrl: '/assets/images/lowres_bg_forest.png',
+      guideName: 'Merchant Eldric',
+      guideTitle: 'Crossroads Quartermaster',
       guidePortrait: 'npc_eldric.png',
-      cardName: 'Wounded Wayfarer Scout',
-      cardPortrait: 'guard.png',
+      cardName: 'Wounded Citadel Sentinel',
+      cardPortrait: 'npc_gorim.png',
       cardDialogue:
-        'Wait—traveler! The Iron Horde broke the northern bridge! Take this dispatch before the road closes!',
+        'Hold—wayfarer! The Iron Horde shattered the northern bridge! Carry this Sun-Crown dispatch before the roads seal shut!',
       spotlightTarget: 'card-stage',
       spotlightLabel: 'Center Stage · Encounter Card & Directional Choices',
       choices: [
         {
           id: 'tymeria_read',
           direction: 'RIGHT',
-          label: 'Break the Wax Seal',
-          responseSpeaker: 'Quartermaster Eldric',
-          responseTitle: 'Royal Summons Verified',
+          label: 'Break the Sun-Crown Seal',
+          responseSpeaker: 'Merchant Eldric',
+          responseTitle: 'Royal Mandate Verified',
           responseText:
-            '"By the Sun Shrine—the King\'s marshal needs a champion at the Crossroads tonight. Come to the armory chest before the raiders arrive."',
+            '"By the Sun Shrine—King Alaric calls for a road-champion at the Crossroads tonight. Step inside the watchpost armory before the raiders arrive."',
         },
         {
           id: 'tymeria_aid',
           direction: 'LEFT',
-          label: 'Steady the Wounded Scout',
-          responseSpeaker: 'Quartermaster Eldric',
+          label: 'Steady the Wounded Sentinel',
+          responseSpeaker: 'Merchant Eldric',
           responseTitle: 'A Steadfast Ally',
           responseText:
-            '"Well met, traveler. Compassion is rarer than gold on these roads. Take what you need from the Warden\'s supply chest."',
+            '"Well met, traveler. A steady hand is rarer than gold on these roads. Take the Citadel vanguard relics waiting in the footlocker."',
+        },
+        {
+          id: 'tymeria_scout',
+          direction: 'UP',
+          label: 'Scan the Northern Timberline',
+          responseSpeaker: 'Merchant Eldric',
+          responseTitle: 'Raider Torches Spotted',
+          responseText:
+            '"Sharp eyes—those are Iron Horde outriders crossing the ridge. We have minutes to arm you and light the Crossroads Watchfire."',
         },
       ],
     },
     skillCheckGear: {
       eyebrow: 'Prologue 2 of 6 · D20 Skill Check',
-      title: 'Unseal the Warden\'s Footlocker',
+      title: 'Unseal the Citadel Footlocker',
       storyBeat:
-        'Eldric points to a rune-clasped chest left by the Citadel vanguard. Test your wit against the iron latch with a live D20 check to claim your first piece of frontier protection.',
+        'Eldric raises his brass lantern over a rune-clasped chest left by the Ironhold vanguard. Test your wit against the ancient Sun-Crown ward with a live D20 check to claim your first piece of frontier protection.',
       tipText:
         'D20 checks combine your base roll (1–20) with your attribute modifier against the target DC.',
-      backdropUrl: '',
-      guideName: 'Quartermaster Eldric',
-      guideTitle: 'Crossroads Warden',
+      backdropUrl: '/assets/images/lowres_bg_dungeon.png',
+      guideName: 'Merchant Eldric',
+      guideTitle: 'Crossroads Quartermaster',
       guidePortrait: 'npc_eldric.png',
       spotlightTarget: 'stage',
       spotlightLabel: 'Live D20 Skill Check & Relic Unlock',
-      checkTitle: 'Citadel Rune-Latch Check',
+      checkTitle: 'Sun-Crown Rune-Latch Check',
       attribute: 'wis',
       dc: 10,
       successHeadline: 'Rune Clasp Opens Cleanly',
       successText:
-        'The amber ward clicks open without a scratch. Eldric nods approvingly: "Take the helm—it has turned goblin arrows before."',
-      overrideHeadline: 'Iron Crowbar Override',
+        'The amber ward resonates and springs open without a scratch. Eldric nods approvingly: "Take the Ironhold helm—it has turned goblin shafts before."',
+      overrideHeadline: 'Quartermaster Crowbar Override',
       overrideText:
-        'The ward sparks stubbornly, so Eldric snaps the rusty pin with a wrench. "No ceremony needed—strap it on."',
+        'The ward sparks stubbornly, so Eldric pops the rusted pin with an iron pry-bar. "No ceremony needed—strap it on before the raiders reach the gate."',
       gear: {
         itemId: 'iron_helmet',
         displayName: 'Wayfarer Iron Helm',
         slot: 'head',
-        subtitle: '+1 AC · Forged Citadel Headgear',
+        subtitle: '+1 AC · +1 WIS · Forged Ironhold Headgear',
         claimButtonLabel: 'Claim & Equip Helm',
         iconKey: 'cowl',
       },
     },
     hudAndGear: {
-      eyebrow: 'Prologue 3 of 6 · Hero HUD & Supplies',
-      title: 'Check Your Vitals & Frontier Pack',
+      eyebrow: 'Prologue 3 of 6 · Hero HUD & Apothecary Pack',
+      title: 'Check Your Vitals & Frontier Relics',
       storyBeat:
-        'Before stepping into the wilds, review your live Hero HUD in the top-left corner. Claim Eldric\'s protective ward charm and travel draughts to prepare for ambushers.',
+        'Alchemist Elara steps from the lantern glow with a silver Sun-Ward charm and a freshly brewed draught. Review your live Hero HUD in the top-left corner as you equip the charm and watch your vitality rise.',
       tipText:
         'Your Hero HUD tracks HP, Mana (MP), Stamina (STA), Armor Class (AC), and Gold in real time.',
-      backdropUrl: '',
+      backdropUrl: '/assets/images/lowres_bg_forest.png',
       guideName: 'Alchemist Elara',
       guideTitle: 'Crossroads Apothecary',
       guidePortrait: 'npc_elara.png',
@@ -588,53 +597,53 @@ export const DEFAULT_TYMERIA_INTRO_CONFIG: IntroSequenceConfig = {
       hudCallouts: [
         {
           label: 'HP & Armor Class',
-          detail: 'Higher AC deflects blows; potions and shrines restore lost HP.',
+          detail: 'Higher AC deflects steel; potions and Sun Shrines restore lost HP.',
         },
         {
           label: 'Mana & Stamina',
-          detail: 'Spend MP for arcane spells and STA for martial combat techniques.',
+          detail: 'Spend MP for arcane spells and STA for disciplined martial techniques.',
         },
       ],
       gear: {
         itemId: 'amulet_health',
-        displayName: 'Warden\'s Vitality Charm',
+        displayName: "Warden's Vitality Charm",
         slot: 'amulet',
-        subtitle: '+5 Max HP · Protective Frontier Talisman',
+        subtitle: '+5 Max HP · +2 Max MP · Sun-Ward Talisman',
         claimButtonLabel: 'Equip Charm & Pack Draughts',
         iconKey: 'belt',
       },
       bonusConsumables: [
-        { itemId: 'potion_heal_minor', quantity: 2, displayName: 'Minor Healing Potion ×2' },
+        { itemId: 'potion_heal_minor', quantity: 1, displayName: 'Minor Healing Potion ×1' },
         { itemId: 'potion_mana_minor', quantity: 1, displayName: 'Minor Mana Potion ×1' },
       ],
     },
     suitAndCombatDrill: {
-      eyebrow: 'Prologue 4 of 6 · Armor & Sparring Drill',
-      title: 'Strap On Frontier Armor',
+      eyebrow: 'Prologue 4 of 6 · Vanguard Armor & Skirmish',
+      title: 'Strap On the Frontier Brigandine',
       storyBeat:
-        'A goblin scout lunges from the treeline to test the Crossroads perimeter! Equip your reinforced cuirass and run a quick turn-based clash.',
+        'An Iron Horde goblin outrider vaults the low stone wall with a jagged cleaver! Fasten your Sun-Crown Frontier Brigandine and test Tymeria\'s turn-based combat in a live clash.',
       tipText:
-        'Combat alternates strictly 1 Action per Turn. Combine weapon strikes, spells, and Guard stances.',
-      backdropUrl: '',
-      guideName: 'Quartermaster Eldric',
-      guideTitle: 'Crossroads Warden',
-      guidePortrait: 'npc_eldric.png',
+        'Combat alternates strictly 1 Action per Turn. Combine weapon strikes, arcane spells, and Guard stances.',
+      backdropUrl: '/assets/images/lowres_bg_forest.png',
+      guideName: 'Captain Gorim',
+      guideTitle: 'Ironhold Vanguard Sentinel',
+      guidePortrait: 'npc_gorim.png',
       spotlightTarget: 'card-stage',
       spotlightLabel: 'Live Tactical Drill · Combat Actions',
       gear: {
-        itemId: 'leather_armor',
-        displayName: 'Reinforced Frontier Armor',
+        itemId: 'frontier_brigandine',
+        displayName: 'Sun-Crown Frontier Brigandine',
         slot: 'body',
-        subtitle: '+2 AC · Hardened Brigandine',
-        claimButtonLabel: 'Equip Frontier Armor',
+        subtitle: '+2 AC · Riveted Vanguard Armor',
+        claimButtonLabel: 'Equip Frontier Brigandine',
         iconKey: 'suit',
       },
-      drillEnemyName: 'Iron Horde Scout',
+      drillEnemyName: 'Iron Horde Goblin Scout',
       drillEnemyPortrait: 'goblin.png',
       drillEnemyMaxHp: 18,
-      drillEnemyTelegraph: 'Lunging with a jagged cleaver — strike or brace!',
+      drillEnemyTelegraph: 'Lunging with a serrated cleaver — strike, cast, or brace!',
       drillVictoryText:
-        'The goblin scout retreats into the brush, leaving the road clear. "Well fought!" Eldric calls out.',
+        'The goblin outrider flees into the dark pines, dropping his torch. Captain Gorim salutes: "Clean steel—the Crossroads stands!"',
       moves: [
         {
           id: 'tymeria_strike',
@@ -659,7 +668,7 @@ export const DEFAULT_TYMERIA_INTRO_CONFIG: IntroSequenceConfig = {
           kind: 'guard',
           label: 'Shield Brace',
           resourceLabel: '0 Cost · +4 Guard',
-          description: 'Deflect the incoming blow and counter cleanly.',
+          description: 'Deflect the incoming cleaver and counter cleanly.',
           baseDamage: 6,
           bonusDefense: 4,
         },
@@ -667,47 +676,55 @@ export const DEFAULT_TYMERIA_INTRO_CONFIG: IntroSequenceConfig = {
     },
     signalClimax: {
       eyebrow: 'Prologue 5 of 6 · Light the Watchfire',
-      title: 'Sound the Crossroads Beacon',
+      title: 'Ignite the Crossroads Beacon',
       storyBeat:
-        'With the scout repelled, the Crossroads signal brazier awaits your torch. Lighting it rallies the realm\'s factions and warns neighboring settlements.',
+        'With the outrider routed, the great iron brazier atop the Crossroads milestone awaits your torch. Lighting it warns every citadel from Alerion to Ironhold—and tells Warlord Grok that a champion stands in his path.',
       tipText:
-        'Your actions shift diplomatic standing across Tymeria\'s factions and unlock Story Tree focuses.',
-      backdropUrl: '',
-      guideName: 'Quartermaster Eldric',
-      guideTitle: 'Crossroads Warden',
-      guidePortrait: 'npc_eldric.png',
+        'Your deeds shift faction standing across Tymeria and unlock connected high-stakes Quests.',
+      backdropUrl: '/assets/images/lowres_bg_realm.png',
+      guideName: 'High King Alaric',
+      guideTitle: 'Sovereign of the Sun-Crown',
+      guidePortrait: 'king_alaric.png',
       spotlightTarget: 'game-menu',
-      spotlightLabel: 'Top-Right Menu · World Map, Factions & Story Tree',
+      spotlightLabel: 'Top-Right Menu · World Map, Quests & Factions',
       signalButtonLabel: 'LIGHT THE WATCHFIRE',
       signalIgnitedTitle: 'THE CROSSROADS BEACON BURNS',
       signalIgnitedSubtitle:
-        'Amber flames rise into the twilight sky, calling allies and foes alike toward the Crossroads.',
+        'Golden fire erupts against the twilight clouds, rallying allied citadels and drawing Iron Horde banners toward the borderlands.',
       chronicleEntry:
-        'A new champion lit the Crossroads Watchfire, rallying the Crown, Merchant Guild, and Arcane Conclave against the encroaching Iron Horde.',
+        'A new champion lit the Crossroads Watchfire, rallying the Crown, Merchant Guild, and Arcane Conclave against Warlord Grok\'s Iron Horde.',
       reactions: [
         {
           id: 'tymeria_r1',
           factionName: 'Kingdom of Tymeria',
-          district: 'Highhaven Citadel',
+          district: 'Highhaven & Alerion',
           tone: 'ALLY',
           headline: 'Citadel Watchtowers Answer the Flame',
-          detail: 'Royal patrols tighten their perimeter and dispatch scouts to the Crossroads.',
+          detail: 'Royal patrols tighten their perimeter and dispatch silver-cloaked outriders to support the Crossroads.',
         },
         {
           id: 'tymeria_r2',
           factionName: 'Merchant Guild',
           district: 'Oakhaven Market',
           tone: 'MYSTERY',
-          headline: 'Caravans Seek Armed Escorts',
-          detail: 'Quartermasters raise supply bounties along the northern roads.',
+          headline: 'Caravans Post Armed Escort Bounties',
+          detail: 'Brokers like Silas and Eldric double gold payouts for iron, timber, and safe road passage.',
         },
         {
           id: 'tymeria_r3',
+          factionName: 'Arcane Conclave',
+          district: 'Starlight Spire · Eldoria',
+          tone: 'ALLY',
+          headline: 'Ley-Line Wards Hum Awake',
+          detail: 'Elven star-weavers unseal ancient spell-scrolls and send apothecary reagents down the river road.',
+        },
+        {
+          id: 'tymeria_r4',
           factionName: 'Iron Horde Raiders',
-          district: 'Obsidian Pass',
+          district: 'Obsidian Gate',
           tone: 'CHAOS',
-          headline: 'Warlord Banners Advance',
-          detail: 'Raiding packs howl across the valley, eager to test the beacon\'s defender.',
+          headline: 'Warlord Grok Sounds the War-Horns',
+          detail: 'Orc reavers and highway cutthroats surge across the northern passes to test the beacon\'s defender.',
         },
       ],
     },
@@ -715,24 +732,24 @@ export const DEFAULT_TYMERIA_INTRO_CONFIG: IntroSequenceConfig = {
       eyebrow: 'Prologue 6 of 6 · Begin Your Chronicle',
       title: 'Step Into the Crossroads',
       storyBeat:
-        'Your gear is strapped, your watchfire burns, and the roads of Tymeria stretch open before you. Trade, brew potions, forge alliances, and carve your legend.',
+        'Your helm is buckled, your Sun-Crown brigandine is set, and the watchfire blazes across the northern valley. Trade with townsfolk, brew alchemy, rally the citadels, and confront Warlord Grok at the Obsidian Gate.',
       tipText:
-        'Open the Chronicle Log, Quest Journal, Story Tree, or World Map anytime from the HUD.',
-      backdropUrl: '',
-      guideName: 'Quartermaster Eldric',
-      guideTitle: 'Crossroads Warden',
-      guidePortrait: 'npc_eldric.png',
+        'Open the Chronicle Log, Quests & Factions, or World Map anytime from the HUD.',
+      backdropUrl: '/assets/images/lowres_bg_realm.png',
+      guideName: 'High King Alaric',
+      guideTitle: 'Sovereign of the Sun-Crown',
+      guidePortrait: 'king_alaric.png',
       spotlightTarget: 'chronicle-log',
       spotlightLabel: 'Bottom-Right Chronicle Log · Live Rolls & Realm History',
       launchButtonLabel: 'Begin Adventure',
       systemHighlights: [
         {
           label: 'Living Location Decks',
-          detail: 'Every village, ruin, and road holds townsfolk, shrines, resources, and monsters.',
+          detail: 'Every village, shrine, wood, and ruin holds distinct townsfolk, resources, and monsters.',
         },
         {
-          label: 'Quests & Story Tree',
-          detail: 'Take branching D20 quests and claim Story Tree focuses to reshape Tymeria.',
+          label: 'Unified Quests & Factions',
+          detail: 'Pursue short local contracts or sweeping connected questlines that reshape Tymeria.',
         },
         {
           label: 'Replay Anytime',
@@ -743,9 +760,274 @@ export const DEFAULT_TYMERIA_INTRO_CONFIG: IntroSequenceConfig = {
   },
 };
 
+export const DEFAULT_MARIO_INTRO_CONFIG: IntroSequenceConfig = {
+  enabled: true,
+  themeTone: 'ARCANE_CHRONICLE',
+  packTitle: 'Super Mario: Kingdom of the Seven Stars — Call of Toad Town',
+  stages: {
+    discoveryCard: {
+      eyebrow: 'Prologue 1 of 6 · Toad Town Plaza',
+      title: 'Shadows Over Peach’s Castle',
+      storyBeat:
+        'Airship propellers thunder across the blue sky above Toad Town! Bowser Jr.’s Clown Car just shattered the stained-glass Star Vault at Peach’s Castle, scattering Power Stars across the kingdom as Captain Toad skids into the plaza waving a golden dispatch.',
+      tipText:
+        'Encounter Cards drive every region in the Mushroom Kingdom. Swipe or click a directional choice to talk, inspect, or jump into action.',
+      backdropUrl: MARIO_GENERATED_ASSETS.kingdomBackdrop,
+      guideName: 'Captain Toad',
+      guideTitle: 'Toad Brigade Quartermaster',
+      guidePortrait: 'toad.png',
+      cardName: 'Captain Toad',
+      cardPortrait: 'toad.png',
+      cardDialogue:
+        'Hero! Bowser’s armada just cracked the Castle Star Seal! Grab Princess Peach’s Star Call before the Warp Pipes lock down!',
+      spotlightTarget: 'card-stage',
+      spotlightLabel: 'Center Stage · Encounter Card & Directional Choices',
+      choices: [
+        {
+          id: 'mario_intro_read_letter',
+          direction: 'RIGHT',
+          label: 'Open Princess Peach’s Star Call',
+          responseSpeaker: 'Captain Toad',
+          responseTitle: 'Royal Star Alert',
+          responseText:
+            '"Peach says Bowser took the Grand Star to his Lava Fortress—and Kamek’s hexing Yoshi’s Island! Follow me to the Brigade supply ? Block!"',
+        },
+        {
+          id: 'mario_intro_check_pipe',
+          direction: 'LEFT',
+          label: 'Inspect the Rattling Warp Pipe',
+          responseSpeaker: 'Captain Toad',
+          responseTitle: 'Koopa Scouts Inbound',
+          responseText:
+            '"Goombas and Shy Guys are already popping out of the eastern pipes! Let’s unlock your Hero Cap and Star Brooch before we head out."',
+        },
+        {
+          id: 'mario_intro_rally_toads',
+          direction: 'UP',
+          label: 'Rally the Toad Town Watch',
+          responseSpeaker: 'Captain Toad',
+          responseTitle: 'Brigade Ready!',
+          responseText:
+            '"That’s the spirit! The Brigade will keep the plaza lights burning while you gear up at Professor E. Gadd’s field crate."',
+        },
+      ],
+    },
+    skillCheckGear: {
+      eyebrow: 'Prologue 2 of 6 · D20 Skill Check',
+      title: 'Pop Open the Locked Star ? Block',
+      storyBeat:
+        'Professor E. Gadd rolls out a star-sealed golden ? Block humming with celestial energy. Test your wits with a live D20 check to release the Starlight latch and claim your Hero Red Cap.',
+      tipText:
+        'D20 Skill Checks roll 1–20 plus your attribute modifier against the Difficulty Class (DC). Even a tough roll pushes the story forward.',
+      backdropUrl: MARIO_GENERATED_ASSETS.kingdomBackdrop,
+      guideName: 'Professor E. Gadd',
+      guideTitle: 'Star-Tech Inventor',
+      guidePortrait: 'egadd.png',
+      spotlightTarget: 'stage',
+      spotlightLabel: 'Live D20 Skill Check & Relic Unlock',
+      checkTitle: 'Star-Lock ? Block Calibration',
+      attribute: 'wis',
+      dc: 10,
+      successHeadline: 'Star-Lock Pops Open!',
+      successText:
+        'Ding-ding! Sparks of golden stardust burst from the block as the lid springs wide. "Splendid form! Put on that Hero Red Cap!"',
+      overrideHeadline: 'E. Gadd Emergency Wrench!',
+      overrideText:
+        'The ? Block buzzes stubbornly until E. Gadd gives it a sharp whap with his Poltergust wrench. "Close enough—put on the Hero Cap!"',
+      gear: {
+        itemId: 'mario_hero_cap',
+        displayName: 'Hero Red Cap',
+        slot: 'head',
+        subtitle: '+1 AC · +1 WIS · Star-Blessed Adventure Cap',
+        claimButtonLabel: 'Claim & Equip Hero Cap',
+        iconKey: 'cowl',
+      },
+    },
+    hudAndGear: {
+      eyebrow: 'Prologue 3 of 6 · Hero HUD & Power-Ups',
+      title: 'Equip the Starlight Brooch',
+      storyBeat:
+        'Princess Peach’s courier hands you a gleaming Starlight Brooch along with emergency Mushrooms and Honey Syrup. Watch your top-left Hero HUD update live as you fasten the brooch.',
+      tipText:
+        'Your Hero HUD shows HP, Flower Magic (MP), Stamina (STA), Armor Class (AC), and Gold Coins at all times.',
+      backdropUrl: MARIO_GENERATED_ASSETS.kingdomBackdrop,
+      guideName: 'Princess Peach',
+      guideTitle: 'Starlight Sovereign',
+      guidePortrait: 'peach.png',
+      spotlightTarget: 'hero-hud',
+      spotlightLabel: 'Top-Left Hero HUD · Live HP, MP, STA & AC',
+      hudCallouts: [
+        {
+          label: 'HP & Armor Class',
+          detail: 'Super Mushrooms restore HP; higher AC shrugs off Koopa shells and hammers.',
+        },
+        {
+          label: 'Magic & Stamina',
+          detail: 'MP fuels Fire & Ice Flowers; STA powers acrobatic strikes and stomps.',
+        },
+      ],
+      gear: {
+        itemId: 'mario_star_brooch',
+        displayName: 'Starlight Brooch',
+        slot: 'amulet',
+        subtitle: '+5 Max HP · +3 Max MP · Star Road Talisman',
+        claimButtonLabel: 'Equip Starlight Brooch & Pack Shrooms',
+        iconKey: 'belt',
+      },
+      bonusConsumables: [
+        { itemId: 'potion_heal_minor', quantity: 1, displayName: 'Mini Red Mushroom ×1' },
+        { itemId: 'potion_mana_minor', quantity: 1, displayName: 'Honey Syrup ×1' },
+      ],
+    },
+    suitAndCombatDrill: {
+      eyebrow: 'Prologue 4 of 6 · Star Overalls & Skirmish',
+      title: 'Gear Up & Stomp the Goomba Scout',
+      storyBeat:
+        'A grumpy Goomba Scout leaps right out of the eastern Warp Pipe! Pull on your reinforced Star-Stitched Overalls and clear the plaza in a quick turn-based clash alongside Luigi.',
+      tipText:
+        'Combat runs strictly 1 Action per Turn. Mix jump-strikes, elemental Fire/Ice spells, and Guard blocks to outsmart tougher foes.',
+      backdropUrl: MARIO_GENERATED_ASSETS.kingdomBackdrop,
+      guideName: 'Luigi',
+      guideTitle: 'Green Thunder Scout',
+      guidePortrait: 'luigi.png',
+      spotlightTarget: 'card-stage',
+      spotlightLabel: 'Live Tactical Clash · Combat Actions',
+      gear: {
+        itemId: 'mario_star_overalls',
+        displayName: 'Star-Stitched Overalls',
+        slot: 'body',
+        subtitle: '+2 AC · +4 Max HP · Reinforced Hero Denim',
+        claimButtonLabel: 'Equip Star-Stitched Overalls',
+        iconKey: 'suit',
+      },
+      drillEnemyName: 'Koopa Vanguard Goomba',
+      drillEnemyPortrait: 'goomba.png',
+      drillEnemyMaxHp: 16,
+      drillEnemyTelegraph: 'Lowering its cap for a headbonk charge — strike, blast, or guard!',
+      drillVictoryText:
+        'POOF! The Goomba tumbles back into the Warp Pipe in a burst of stars. Luigi cheers: "Okey-dokey! Toad Town is safe!"',
+      moves: [
+        {
+          id: 'mario_drill_stomp',
+          kind: 'strike',
+          label: 'Super Jump Stomp',
+          resourceLabel: '3 STA · Physical',
+          description: 'Vault high and land a crisp heroic stomp scaled by STR/DEX.',
+          baseDamage: 10,
+          bonusDefense: 0,
+        },
+        {
+          id: 'mario_drill_fire',
+          kind: 'gadget',
+          label: 'Fire Flower Toss',
+          resourceLabel: '4 MP · Fire Magic',
+          description: 'Hurl a bouncing fireball scaled by INT to scorch Koopa foes.',
+          baseDamage: 11,
+          bonusDefense: 1,
+        },
+        {
+          id: 'mario_drill_guard',
+          kind: 'guard',
+          label: 'Shell Deflect Guard',
+          resourceLabel: '0 Cost · +4 Guard',
+          description: 'Brace behind your guard to blunt the attack and counter cleanly.',
+          baseDamage: 6,
+          bonusDefense: 4,
+        },
+      ],
+    },
+    signalClimax: {
+      eyebrow: 'Prologue 5 of 6 · Ring the Star Bell',
+      title: 'Ring the Toad Town Star Bell',
+      storyBeat:
+        'With the plaza cleared, the golden Star Bell above Toad Town awaits your strike. Ringing it alerts Princess Peach, Yoshi’s Island, and E. Gadd’s Observatory—and echoes all the way to Bowser’s Lava Fortress!',
+      tipText:
+        'Every quest and choice shifts standing across the 4 Mushroom Kingdom Factions and unlocks connected adventures.',
+      backdropUrl: MARIO_GENERATED_ASSETS.lavaFortressBg,
+      guideName: 'Princess Peach',
+      guideTitle: 'Starlight Sovereign',
+      guidePortrait: 'peach.png',
+      spotlightTarget: 'game-menu',
+      spotlightLabel: 'Top-Right Menu · World Map, Quests & Factions',
+      signalButtonLabel: 'RING THE STAR BELL',
+      signalIgnitedTitle: 'THE STAR CALL ECHOES ACROSS THE KINGDOM',
+      signalIgnitedSubtitle:
+        'Golden star-chimes ripple over Peach’s Castle, Yoshi’s waterfalls, and the Comet Observatory while Bowser’s airships roar on the horizon.',
+      chronicleEntry:
+        'The hero rang the Toad Town Star Bell, rallying the Mushroom Royal Court, Toad Brigade, and Star Observatory to reclaim the stolen Power Stars from King Bowser.',
+      reactions: [
+        {
+          id: 'mario_r1',
+          factionName: 'Mushroom Royal Court',
+          district: "Peach's Royal Castle",
+          tone: 'ALLY',
+          headline: 'Princess Peach Unlocks the Castle Courtyard',
+          detail: '"The Star Bell! Meet me at the shattered Castle Vault—Bowser Jr. left a glowing trail!"',
+        },
+        {
+          id: 'mario_r2',
+          factionName: 'Comet Star Observatory',
+          district: 'E. Gadd Lab',
+          tone: 'MYSTERY',
+          headline: 'Professor E. Gadd Fires Up the Star Radar',
+          detail: '"Jibber-jabber! Power Star signals pinged in three regions—swing by the Observatory!"',
+        },
+        {
+          id: 'mario_r3',
+          factionName: 'Toad Brigade & Yoshi Clan',
+          district: "Yoshi's Tropical Island",
+          tone: 'ALLY',
+          headline: 'Yoshi & Captain Toad Rally the Warp Pipes',
+          detail: 'Brigade scouts open the Warp Pipe roads while Yoshi defends the island nests from Kamek.',
+        },
+        {
+          id: 'mario_r4',
+          factionName: "Bowser's Koopa Armada",
+          district: "Bowser's Lava Fortress",
+          tone: 'CHAOS',
+          headline: 'King Bowser Seals the Lava Bridge',
+          detail: '"BWAHAHAHA! Bring all the mushrooms you want—the Grand Star stays right here in my keep!"',
+        },
+      ],
+    },
+    campaignLaunch: {
+      eyebrow: 'Prologue 6 of 6 · Here We Go!',
+      title: 'Step Into Toad Town Plaza',
+      storyBeat:
+        'Your Hero Cap is set, your Starlight Brooch is gleaming, and every Warp Pipe across the Mushroom Kingdom awaits. Track down the stolen Power Stars, rescue Yoshi’s Island and Boo Woods, and storm Bowser’s Lava Fortress!',
+      tipText:
+        'Check Quests & Factions, travel the Mushroom Kingdom Overworld, and review rolls in the Chronicle Log anytime.',
+      backdropUrl: MARIO_GENERATED_ASSETS.kingdomBackdrop,
+      guideName: 'Captain Toad',
+      guideTitle: 'Toad Brigade Quartermaster',
+      guidePortrait: 'toad.png',
+      spotlightTarget: 'chronicle-log',
+      spotlightLabel: 'Bottom-Right Chronicle Log · Live Rolls & Kingdom History',
+      launchButtonLabel: 'Here We Go!',
+      systemHighlights: [
+        {
+          label: 'Six Mushroom Worlds',
+          detail: 'Travel from Toad Town and Peach’s Castle to Yoshi’s Island, Boo Mansion, and Bowser’s Fortress.',
+        },
+        {
+          label: 'Connected Quests & Factions',
+          detail: 'Tackle quick Toad Town jobs or multi-quest Power Star sagas with lasting kingdom impact.',
+        },
+        {
+          label: 'Replay Anytime',
+          detail: 'Revisit this prologue anytime from Menu → Replay Intro.',
+        },
+      ],
+    },
+  },
+};
+
 export function getDefaultIntroConfigForTheme(theme: PackAssetThemeId): IntroSequenceConfig {
   if (theme === 'gotham') {
     return clone(DEFAULT_GOTHAM_INTRO_CONFIG);
+  }
+  if (theme === 'mario') {
+    return clone(DEFAULT_MARIO_INTRO_CONFIG);
   }
   return clone(DEFAULT_TYMERIA_INTRO_CONFIG);
 }

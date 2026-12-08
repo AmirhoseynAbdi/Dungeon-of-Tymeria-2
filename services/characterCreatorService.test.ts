@@ -32,13 +32,15 @@ describe('characterCreatorService', () => {
   });
 
   it('enforces point-buy budget and attribute bounds cleanly', () => {
-    let draft = createDefaultCharacterDraft('vanguard'); // STR 16 + wayfarer 0 = 16
+    let draft = createDefaultCharacterDraft('vanguard'); // STR 13 + wayfarer 0 = 13
     assert.equal(getRemainingAttributePoints(draft), BONUS_ATTRIBUTE_POINTS);
+    assert.equal(BONUS_ATTRIBUTE_POINTS, 4);
+    assert.equal(MAX_ATTRIBUTE, 15);
 
-    // Can increment STR up to MAX_ATTRIBUTE (18), then blocks further increments
+    // Can increment STR up to MAX_ATTRIBUTE (15), then blocks further increments
     draft = adjustAttributeAllocation(draft, 'str', 1);
     draft = adjustAttributeAllocation(draft, 'str', 1);
-    draft = adjustAttributeAllocation(draft, 'str', 1); // capped at 18
+    draft = adjustAttributeAllocation(draft, 'str', 1); // capped at 15
     assert.equal(getTotalAttributes(draft).str, MAX_ATTRIBUTE);
     assert.equal(getRemainingAttributePoints(draft), BONUS_ATTRIBUTE_POINTS - 2);
 
@@ -46,10 +48,9 @@ describe('characterCreatorService', () => {
     const unchanged = adjustAttributeAllocation(draft, 'dex', -1);
     assert.equal(unchanged.bonusAllocation.dex, 0);
 
-    // Spend remaining 6 points on CON/WIS
-    for (let i = 0; i < 6; i++) {
-      draft = adjustAttributeAllocation(draft, i < 3 ? 'con' : 'wis', 1);
-    }
+    // Spend remaining 2 points on CON/WIS
+    draft = adjustAttributeAllocation(draft, 'con', 1);
+    draft = adjustAttributeAllocation(draft, 'wis', 1);
     assert.equal(getRemainingAttributePoints(draft), 0);
 
     // Further increments are ignored when budget is 0
@@ -84,15 +85,16 @@ describe('characterCreatorService', () => {
     assert.equal(hero.stats.name, 'Aurelius');
     assert.equal(hero.stats.class, 'Arcane Scholar');
     assert.equal(hero.icon, 'hero_mage.png');
-    // Scholar base INT 16 + Arcane origin +1 + 1 allocated = 18
-    assert.equal(hero.stats.int, 18);
+    // Scholar base INT 13 + Arcane origin +1 + 1 allocated = 15
+    assert.equal(hero.stats.int, 15);
+    assert.equal(hero.stats.maxXp, 250);
     assert.equal(hero.stats.hp, hero.stats.maxHp);
     assert.equal(hero.stats.mana, hero.stats.maxMana);
     assert.ok(hero.knownSpells.some((s) => s.id === 'mage_armor'));
     assert.ok(hero.inventory.some((i) => i.itemId === 'weathered_notebook'));
-    // Scholar 4 minor mana potions + Arcane origin 2 minor mana potions = 6
+    // Scholar 1 minor mana potion + Arcane origin 1 minor mana potion = 2
     const manaPots = hero.inventory.find((i) => i.itemId === 'potion_mana_minor');
-    assert.equal(manaPots?.quantity, 6);
+    assert.equal(manaPots?.quantity, 2);
     assert.equal(hero.variables?.origin, 'Arcane Initiate');
   });
 
@@ -118,11 +120,11 @@ describe('characterCreatorService', () => {
 
     const draft = {
       ...createDefaultCharacterDraft('vanguard'),
-      originId: 'citadel', // +1 STR, +1 CON
+      originId: 'citadel', // +1 CON
     };
     const baseline = getClassBaseWithOrigin(draft);
-    assert.equal(baseline.str, 17);
-    assert.equal(baseline.con, 16);
+    assert.equal(baseline.str, 13);
+    assert.equal(baseline.con, 13);
   });
 
   it('supports editor-customized classes, stat budgets, caps, and Story Pack round-trip persistence', () => {
@@ -161,7 +163,7 @@ describe('characterCreatorService', () => {
     const hero = buildCustomPlayerAgent(draft);
     assert.equal(hero.stats.class, 'Runesmith');
     assert.equal(hero.stats.con, 20);
-    assert.equal(hero.gold, 225); // 200 + 25 wayfarer
+    assert.equal(hero.gold, 215); // 200 + 15 wayfarer
 
     // Verify Story Pack JSON preserves heroClasses & characterCreatorConfig
     const pack = buildStoryPackFile({

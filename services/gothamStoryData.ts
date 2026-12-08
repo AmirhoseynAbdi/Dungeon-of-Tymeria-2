@@ -1754,11 +1754,166 @@ export const GOTHAM_QUESTS: QuestDefinition[] = [
   },
 
   {
+    id: 'quest_gotham_midnight_doctrine',
+    title: 'The Midnight Signal',
+    summary:
+      'Arkham’s perimeter has failed, Ace Chemicals is spiking green, and Crime Alley is burning. Meet Commissioner Gordon beneath the Bat-Signal and lock in Gotham’s strategic doctrine before marching on Arkham Island.',
+    conditions: [{ type: 'MIN_LEVEL', value: 1 }],
+    starterCard: {
+      title: 'Answer the Bat-Signal',
+      npcName: 'Commissioner Jim Gordon',
+      targetAgentId: 'npc_gotham_gordon',
+      locationId: 'crossroads',
+      icon: 'gordon.png',
+      description:
+        'Rain drums on the Midtown spotlight as Gordon hands you three red case files. "Three crises at once, Batman. Pick how we fight tonight—every precinct and rogue in Gotham will react to the line you draw."',
+      acceptLabel: 'Answer the Signal',
+      refuseLabel: 'Survey Midtown First',
+    },
+    rewards: {
+      gold: 110,
+      xp: 120,
+      itemIds: ['gotham_fear_antidote'],
+    },
+    worldImpact: {
+      worldChanges: [
+        {
+          kind: 'LOCATION_MUTATION',
+          locationId: 'crossroads',
+          stabilityDelta: 10,
+          summary: 'Midtown Plaza: +10% Stability (Bat-Signal Answered)',
+        },
+      ],
+      factionDeltas: { GCPD: 12, WAYNE: 8 },
+      storyFlagsGranted: ['gotham_signal_answered'],
+      chronicleTitle: 'The Midnight Signal Answered',
+      chronicleSummary:
+        'Batman answered Gordon’s signal above Midtown and set the tactical doctrine for the night’s war across Gotham.',
+    },
+    steps: [
+      {
+        id: 'step_midnight_1_doctrine',
+        stepNumber: 1,
+        title: 'Choose Gotham’s Doctrine',
+        objective: 'Commit to a strategic doctrine beneath the Bat-Signal to prepare for the Siege of Arkham.',
+        description:
+          'Oracle’s tactical grid glows across your cowl lenses while Gordon waits in the rain. Will Gotham be saved as a Symbol of Hope, locked down under Brother Eye’s Iron Fist, or stabilized through an Iceberg Shadow Pact?',
+        interactionType: 'NPC',
+        targetName: 'Commissioner Jim Gordon',
+        targetAgentId: 'npc_gotham_gordon',
+        locationId: 'crossroads',
+        icon: 'gordon.png',
+        options: [
+          {
+            id: 'opt_midnight_hope',
+            label: 'Symbol of Hope (+GCPD & Wayne, Open Precinct Support)',
+            branchTag: 'Symbol of Hope',
+            nextStepIndex: 'COMPLETE',
+            pathId: 'hope_doctrine',
+            pathLabel: 'Symbol of Hope',
+            endingTitle: 'Beacon Above Midtown',
+            endingSummary:
+              'You pledge full coordination with GCPD and Wayne Relief, rallying citizens and officers alike ahead of the Arkham assault.',
+            worldImpactOverride: {
+              worldChanges: [
+                {
+                  kind: 'LOCATION_MUTATION',
+                  locationId: 'crossroads',
+                  stabilityDelta: 12,
+                  summary: 'Midtown Plaza: +12% Stability (Symbol of Hope)',
+                },
+                {
+                  kind: 'LOCATION_MUTATION',
+                  locationId: 'eldoria',
+                  stabilityDelta: 12,
+                  summary: 'GCPD Central: +12% Stability (Joint Command)',
+                },
+              ],
+              factionDeltas: { GCPD: 22, WAYNE: 18, SYNDICATE: -10 },
+              storyFlagsGranted: ['gotham_signal_answered', 'gotham_doctrine_hope'],
+              chronicleTitle: 'Doctrine of Hope Declared',
+              chronicleSummary:
+                'You united GCPD and Wayne Tower beneath the Bat-Signal, turning the city’s defenders toward Arkham Island.',
+            },
+            resultLog: 'Gordon nods into the downpour—GCPD squadrons mobilize under your banner!',
+          },
+          {
+            id: 'opt_midnight_iron',
+            label: 'Brother Eye Iron Fist (INT DC 12 · +Wayne, Lockdown)',
+            isCheck: true,
+            checkAttribute: 'int',
+            difficultyClass: 12,
+            branchTag: 'Iron Fist',
+            nextStepIndex: 'COMPLETE',
+            failureNextStepIndex: 'COMPLETE',
+            pathId: 'iron_fist',
+            pathLabel: 'Iron Fist',
+            rewardBonusXp: 35,
+            endingTitle: 'Brother Eye Online',
+            endingSummary:
+              'Wayne surveillance relays lock down rogue comms across Midtown, crushing Arkham cells at the cost of GCPD trust.',
+            worldImpactOverride: {
+              worldChanges: [
+                {
+                  kind: 'LOCATION_MUTATION',
+                  locationId: 'highhaven_city',
+                  stabilityDelta: 16,
+                  summary: 'Wayne Tower: +16% Stability (Brother Eye Grid)',
+                },
+                {
+                  kind: 'LOCATION_MUTATION',
+                  locationId: 'obsidian_gate',
+                  stabilityDelta: 10,
+                  summary: 'Arkham Asylum: +10% Stability (Rogue Comms Jammed)',
+                },
+              ],
+              factionDeltas: { WAYNE: 20, ARKHAM: -18, GCPD: -10 },
+              storyFlagsGranted: ['gotham_signal_answered', 'gotham_doctrine_iron'],
+              chronicleTitle: 'Brother Eye Lockdown Activated',
+              chronicleSummary:
+                'You activated Wayne Tower’s surveillance lattice over Gotham, pinning Arkham’s rogues while chilling relations with GCPD.',
+            },
+            resultLog: 'Satellite relays sweep the skyline—rogue radio channels collapse into static!',
+            failureLog: 'Riddler’s scramble blunts half the grid, yet Wayne relays still tighten control over the bridges.',
+          },
+          {
+            id: 'opt_midnight_shadow',
+            label: 'Iceberg Shadow Pact (+Syndicate, +90 Bonus Gold)',
+            branchTag: 'Shadow Pact',
+            nextStepIndex: 'COMPLETE',
+            pathId: 'shadow_pact',
+            pathLabel: 'Shadow Pact',
+            rewardBonusGold: 90,
+            endingTitle: 'Truce with the Underworld',
+            endingSummary:
+              'You leverage Cobblepot’s informants to keep Crime Alley quiet during the breakout—infuriating Gordon while filling your tactical coffers.',
+            worldImpactOverride: {
+              worldChanges: [
+                {
+                  kind: 'LOCATION_MUTATION',
+                  locationId: 'oakhaven_town',
+                  stabilityDelta: 16,
+                  summary: 'Crime Alley: +16% Stability (Syndicate Ceasefire)',
+                },
+              ],
+              factionDeltas: { SYNDICATE: 24, GCPD: -15 },
+              storyFlagsGranted: ['gotham_signal_answered', 'gotham_doctrine_shadow'],
+              chronicleTitle: 'Quiet Pact in Park Row',
+              chronicleSummary:
+                'You struck a cold truce with Penguin’s Syndicate to contain Crime Alley while you hunt Bane at Arkham.',
+            },
+            resultLog: 'Informants melt out of the fog with Arkham patrol schedules and Syndicate coin (+90 Bonus Gold).',
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: 'quest_gotham_arkham_reckoning',
     title: 'Siege of Arkham Island',
     summary:
       'Bane has broken Arkham Asylum’s iron gates and rallied the breakout army for a final march across the GCPD bridge. Confront the warlord to decide Gotham’s dawn: liberation with allies, or an iron-fisted reign over a scarred city.',
-    conditions: [{ type: 'MIN_LEVEL', value: 1 }],
+    conditions: [{ type: 'COMPLETED_QUEST_ID', value: 'quest_gotham_midnight_doctrine' }],
     starterCard: {
       title: 'Red Alert: Arkham Bridge Breach',
       npcName: 'Captain Renee Montoya',
@@ -2396,7 +2551,7 @@ export const GOTHAM_NARRATIVES_EXTENDED: Record<string, NarrativeScene> = {
             idleMotion: 'BREATHE',
           },
         ],
-        body: '"I’ve narrowed the tactical grid to six critical districts. Speak with Gordon in Midtown, open your Story Tree to lock in your doctrine, or race to Wayne Tower before the skyline burns."',
+        body: '"I’ve narrowed the tactical grid to six critical districts. Speak with Gordon in Midtown, open your Quests to lock in The Midnight Signal doctrine, or race to Wayne Tower before the skyline burns."',
         caption: 'Wayne Tower & Clocktower',
       },
     ],

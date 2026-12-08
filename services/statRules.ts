@@ -165,7 +165,8 @@ export const STAT_POINTS_PER_LEVEL = 2;
 
 export const getNextLevelXpThreshold = (level: number): number => {
   const safeLevel = Math.max(1, Math.floor(level));
-  return 150 + (safeLevel - 1) * 100;
+  // Steep progressive leveling curve: Lv1->2: 250, Lv2->3: 525, Lv3->4: 950, Lv4->5: 1525
+  return Math.round(250 + (safeLevel - 1) * 200 + (safeLevel - 1) * (safeLevel - 1) * 75);
 };
 
 export const processXpAndLevelUps = (
@@ -247,7 +248,7 @@ export const getStatUpgradePreview = (
       break;
     }
     case 'int': {
-      benefits.push(`+3 Max Mana`);
+      benefits.push(`+2 Max Mana`);
       if (nextMod > curMod) benefits.push(`+1 Spell Hit & Spell Damage`);
       break;
     }

@@ -47,12 +47,12 @@ export const ITEM_DEFINITIONS: Record<string, ItemDefinition> = {
 
   // --- HEALING POTIONS ---
   'potion_heal_minor': {
-    id: 'potion_heal_minor', name: 'Minor Healing Potion', description: 'Restores 15 HP.', icon: 'potion_red_small', type: 'CONSUMABLE', 
-    rarity: 'common', value: 20, stackable: true, consumeOnUse: true, effect: { hp: 15 }, vfx: 'heal', spawnable: true
+    id: 'potion_heal_minor', name: 'Minor Healing Potion', description: 'Restores 10 HP.', icon: 'potion_red_small', type: 'CONSUMABLE', 
+    rarity: 'common', value: 20, stackable: true, consumeOnUse: true, effect: { hp: 10 }, vfx: 'heal', spawnable: true
   },
   'potion_heal': {
-    id: 'potion_heal', name: 'Healing Potion', description: 'Restores 40 HP.', icon: 'potion_red', type: 'CONSUMABLE', 
-    rarity: 'uncommon', value: 50, stackable: true, consumeOnUse: true, effect: { hp: 40 }, vfx: 'heal', spawnable: true
+    id: 'potion_heal', name: 'Healing Potion', description: 'Restores 28 HP.', icon: 'potion_red', type: 'CONSUMABLE', 
+    rarity: 'uncommon', value: 50, stackable: true, consumeOnUse: true, effect: { hp: 28 }, vfx: 'heal', spawnable: true
   },
   'potion_heal_greater': {
     id: 'potion_heal_greater', name: 'Greater Healing Potion', description: 'Restores 100 HP.', icon: 'potion_red_large', type: 'CONSUMABLE', 
@@ -65,8 +65,8 @@ export const ITEM_DEFINITIONS: Record<string, ItemDefinition> = {
 
   // --- MANA POTIONS ---
   'potion_mana_minor': {
-    id: 'potion_mana_minor', name: 'Minor Mana Potion', description: 'Restores 10 MP.', icon: 'potion_blue_small', type: 'CONSUMABLE', 
-    rarity: 'common', value: 20, stackable: true, consumeOnUse: true, effect: { mana: 10 }, vfx: 'buff', spawnable: true
+    id: 'potion_mana_minor', name: 'Minor Mana Potion', description: 'Restores 8 MP.', icon: 'potion_blue_small', type: 'CONSUMABLE', 
+    rarity: 'common', value: 20, stackable: true, consumeOnUse: true, effect: { mana: 8 }, vfx: 'buff', spawnable: true
   },
   'potion_mana': {
     id: 'potion_mana', name: 'Mana Potion', description: 'Restores 30 MP.', icon: 'potion_blue', type: 'CONSUMABLE', 
@@ -181,8 +181,8 @@ Should the Obsidian Gate ever tremble again, a lone agent bearing the royal seal
   
   // --- GEAR ---
   'rusty_sword': { 
-      id: 'rusty_sword', name: 'Rusty Sword', description: '1d6+1 Slashing.', icon: 'sword', type: 'WEAPON', 
-      rarity: 'common', value: 10, stackable: false, damageDice: '1d6+1', damageType: 'slashing', 
+      id: 'rusty_sword', name: 'Rusty Sword', description: '1d4+1 Slashing.', icon: 'sword', type: 'WEAPON', 
+      rarity: 'common', value: 10, stackable: false, damageDice: '1d4+1', damageType: 'slashing', 
       equipSlot: 'mainHand', vfx: 'slash', tags: ['sword', 'melee', 'light'], spawnable: true
   },
   'iron_greatsword': { 
@@ -210,7 +210,19 @@ Should the Obsidian Gate ever tremble again, a lone agent bearing the royal seal
       rarity: 'common', value: 15, stackable: false, bonuses: { ac: 1 }, equipSlot: 'body', tags: ['light_armor'], spawnable: true
   },
   'wooden_shield': { 
-      id: 'wooden_shield', name: 'Wooden Shield', description: '+2 AC.', icon: 'shield', type: 'ARMOR', 
-      rarity: 'common', value: 10, stackable: false, bonuses: { ac: 2 }, equipSlot: 'offHand', tags: ['shield'], spawnable: true
+      id: 'wooden_shield', name: 'Wooden Shield', description: '+1 AC.', icon: 'shield', type: 'ARMOR', 
+      rarity: 'common', value: 10, stackable: false, bonuses: { ac: 1 }, equipSlot: 'offHand', tags: ['shield'], spawnable: true
+  },
+  'iron_helmet': {
+      id: 'iron_helmet', name: 'Wayfarer Iron Helm', description: '+1 AC, +1 WIS. Forged at Ironhold to turn goblin shafts and clear a scout\'s sight.', icon: 'helmet', type: 'ARMOR',
+      rarity: 'uncommon', value: 45, stackable: false, bonuses: { ac: 1, wis: 1 }, equipSlot: 'head', tags: ['helmet', 'ironhold', 'intro_relic'], spawnable: true
+  },
+  'amulet_health': {
+      id: 'amulet_health', name: "Warden's Vitality Charm", description: '+5 Max HP, +2 Max MP. Sun-blessed silver ward gifted at the Crossroads shrine.', icon: 'amulet', type: 'ARMOR',
+      rarity: 'rare', value: 65, stackable: false, bonuses: { maxHp: 5, maxMana: 2 }, equipSlot: 'amulet', tags: ['amulet', 'sun_crown', 'intro_relic'], spawnable: false
+  },
+  'frontier_brigandine': {
+      id: 'frontier_brigandine', name: 'Sun-Crown Frontier Brigandine', description: '+2 AC. Riveted steel-and-leather vanguard armor worn by royal road wardens.', icon: 'armor_leather', type: 'ARMOR',
+      rarity: 'rare', value: 75, stackable: false, bonuses: { ac: 2 }, equipSlot: 'body', tags: ['medium_armor', 'sun_crown', 'intro_relic'], spawnable: true
   },
 };

@@ -294,13 +294,14 @@ test('World map 3-way isolation: Tymeria, Gotham, and Super Mario resolve distin
   assert.equal(gothamNodes.whispering_woods, undefined);
   assert.equal(getPackMapTitle('gotham'), 'Gotham City Tactical Map');
 
-  // Super Mario receives authentic Mushroom Kingdom worlds
-  assert.equal(Object.keys(marioNodes).length, Object.keys(INITIAL_WORLD_NODES).length);
+  // Super Mario receives the focused 6-world Mushroom Kingdom map
+  assert.equal(Object.keys(marioNodes).length, 6);
   assert.equal(marioNodes.crossroads.name, 'Toad Town Plaza');
   assert.equal(marioNodes.highhaven_city.name, "Peach's Royal Castle");
+  assert.equal(marioNodes.eldoria.name, 'Comet Observatory & E. Gadd Lab');
+  assert.equal(marioNodes.oakhaven_town.name, "Yoshi's Tropical Island");
+  assert.equal(marioNodes.alerion.name, 'Boo Woods & Haunted Mansion');
   assert.equal(marioNodes.obsidian_gate.name, "Bowser's Lava Fortress");
-  assert.equal(marioNodes.whispering_woods.name, "Yoshi's Tropical Island");
-  assert.equal(marioNodes.silverlake.name, 'Boo Woods & Ghost House');
   assert.equal(getPackMapTitle('mario'), 'Mushroom Kingdom Overworld');
 
   // Dedicated cartographic maps vs cover backdrops stay cleanly separated
@@ -365,9 +366,9 @@ test('Gotham (6 focused districts) and Super Mario (13 worlds) have symmetric co
   };
 
   verifyPackGraph('Gotham', modService.getMergedWorldNodes(GOTHAM_MODS), 6, 18);
-  verifyPackGraph('Mario', modService.getMergedWorldNodes(MARIO_MODS), 13, 14);
+  verifyPackGraph('Mario', modService.getMergedWorldNodes(MARIO_MODS), 6, 18);
   assert.equal(Object.keys(GOTHAM_WORLD_NODE_OVERRIDES).length, 6);
-  assert.equal(Object.keys(MARIO_WORLD_NODE_OVERRIDES).length, 13);
+  assert.equal(Object.keys(MARIO_WORLD_NODE_OVERRIDES).length, 6);
 });
 
 test('World map overlay preserves custom user-renamed locations and custom nodes non-destructively', () => {
@@ -437,9 +438,18 @@ test('Revised Gotham story ships dedicated factions, 10 iconic NPCs, 4 branching
   assert.ok(gothamAgents['npc_gotham_harvey']);
   assert.ok(gothamAgents['npc_gotham_joker']);
 
-  // 4 high-consequence branching Gotham quests with devastating vs great endings
-  assert.equal(gothamQuests.length, 4);
+  // 5 unified high-consequence Gotham quests (including connected Midnight Signal -> Siege of Arkham chain)
+  assert.equal(gothamQuests.length, 5);
   assert.equal(gothamQuests.some((q) => q.id === 'quest_farmers_missing_wife'), false);
+  const midnightQuest = gothamQuests.find((q) => q.id === 'quest_gotham_midnight_doctrine');
+  const arkhamQuest = gothamQuests.find((q) => q.id === 'quest_gotham_arkham_reckoning');
+  assert.ok(midnightQuest && arkhamQuest);
+  assert.ok(
+    arkhamQuest!.conditions?.some(
+      (c) => c.type === 'COMPLETED_QUEST_ID' && c.value === 'quest_gotham_midnight_doctrine'
+    ),
+    'Siege of Arkham Island should connect directly from The Midnight Signal quest'
+  );
   const twoFaceQuest = gothamQuests.find((q) => q.id === 'quest_gotham_twoface_coin');
   const aceQuest = gothamQuests.find((q) => q.id === 'quest_gotham_ace_ultimatum');
   assert.ok(twoFaceQuest && aceQuest);
@@ -530,11 +540,61 @@ test('Revised Gotham story ships dedicated factions, 10 iconic NPCs, 4 branching
   });
   assert.equal(harveySaved.matchedEvent.id, 'evt_gotham_harvey_redeemed');
 
-  // Chronicles of Tymeria retains its original fantasy factions, quests, NPCs, and Story Tree!
+  // Chronicles of Tymeria retains its original fantasy factions, quests (including connected Frontier War quests), and NPCs!
   assert.ok(modService.getMergedFactions(TYMERIA_MODS).some((f) => f.id === 'CROWN'));
   assert.ok(modService.getMergedQuests(TYMERIA_MODS).some((q) => q.id === 'quest_farmers_missing_wife'));
+  assert.ok(modService.getMergedQuests(TYMERIA_MODS).some((q) => q.id === 'quest_crossroads_war_council'));
+  assert.ok(modService.getMergedQuests(TYMERIA_MODS).some((q) => q.id === 'quest_obsidian_gate_reckoning'));
   assert.ok(modService.getMergedAgents(TYMERIA_MODS)['npc_merchant_eldric']);
   assert.ok(modService.getMergedStoryNodes(TYMERIA_MODS).some((n) => n.id === 'story_crossroads_council'));
+});
+
+test('Revised Super Mario story ships 6 Mushroom Kingdom worlds, 4 factions, 14 Mario NPCs/facilities, 5 unified quests, and 6 staged cinematics', () => {
+  const marioNodes = modService.getMergedWorldNodes(MARIO_MODS);
+  const marioAgents = modService.getMergedAgents(MARIO_MODS);
+  const marioFactions = modService.getMergedFactions(MARIO_MODS);
+  const marioQuests = modService.getMergedQuests(MARIO_MODS);
+  const marioNarratives = modService.getMergedNarratives(MARIO_MODS);
+  const marioItems = modService.getMergedItems(MARIO_MODS);
+
+  assert.equal(Object.keys(marioNodes).length, 6);
+  assert.deepEqual(
+    marioFactions.map((f) => f.id).sort(),
+    ['KOOPA_TROOP', 'MUSHROOM_CROWN', 'STAR_WATCH', 'TOAD_BRIGADE']
+  );
+
+  const activeLocIds = new Set(Object.keys(marioNodes));
+  const nonPlayerAgents = Object.values(marioAgents).filter((a) => a.id !== 'player');
+  assert.equal(nonPlayerAgents.length, 14);
+  nonPlayerAgents.forEach((agent) => {
+    assert.ok(activeLocIds.has(agent.locationId), `Mario agent ${agent.id} placed in pruned location ${agent.locationId}`);
+    assert.ok(
+      marioNodes[agent.locationId].presentAgentIds.includes(agent.id),
+      `Mario agent ${agent.id} missing from presentAgentIds of ${agent.locationId}`
+    );
+  });
+  assert.equal(marioAgents['npc_merchant_eldric'], undefined);
+  assert.equal(marioAgents['npc_gotham_gordon'], undefined);
+  assert.ok(marioAgents['npc_mario_peach']);
+  assert.ok(marioAgents['boss_mario_bowser']);
+  assert.ok(marioAgents['npc_mario_egadd']);
+
+  // 5 unified Mario quests with connected Stolen Stars -> Bowser Fortress arc
+  assert.equal(marioQuests.length, 5);
+  const bowserQuest = marioQuests.find((q) => q.id === 'quest_mario_bowser_fortress');
+  assert.ok(bowserQuest);
+  assert.ok(
+    bowserQuest!.conditions?.some(
+      (c) => c.type === 'COMPLETED_QUEST_ID' && c.value === 'quest_mario_stolen_stars'
+    ),
+    'Bowser Fortress quest should connect from Stolen Power Stars quest'
+  );
+
+  // 6 staged Mario cinematics + 3 Mario intro relics
+  assert.equal(marioNarratives.length, 6);
+  assert.ok(marioItems['mario_hero_cap']);
+  assert.ok(marioItems['mario_star_brooch']);
+  assert.ok(marioItems['mario_star_overalls']);
 });
 
 

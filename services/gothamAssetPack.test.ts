@@ -52,7 +52,7 @@ function resetEnv() {
   assetService.setCustomMapImage(null);
 }
 
-test('all 6 generated Gotham noir asset files exist in public/assets/gotham', () => {
+test('all generated Gotham noir asset files exist in public/assets/gotham', () => {
   const publicRoot = path.resolve(process.cwd(), 'public');
   Object.values(GOTHAM_GENERATED_ASSETS).forEach((relUrl) => {
     assert.ok(relUrl.startsWith('/assets/gotham/'), `expected /assets/gotham/ prefix for ${relUrl}`);
@@ -61,6 +61,34 @@ test('all 6 generated Gotham noir asset files exist in public/assets/gotham', ()
     const stat = fs.statSync(fullPath);
     assert.ok(stat.size > 5_000, `Gotham asset ${fullPath} should be a non-trivial image (${stat.size} bytes)`);
   });
+});
+
+test('all Tymeria character and monster portrait assets exist and map to distinct individual portraits', () => {
+  const publicRoot = path.resolve(process.cwd(), 'public');
+  Object.values(GENERATED_ASSETS).forEach((relUrl) => {
+    assert.ok(relUrl.startsWith('/assets/images/'), `expected /assets/images/ prefix for ${relUrl}`);
+    const fullPath = path.join(publicRoot, relUrl.replace(/^\//, ''));
+    assert.ok(fs.existsSync(fullPath), `missing Tymeria asset file: ${fullPath}`);
+    const stat = fs.statSync(fullPath);
+    assert.ok(stat.size > 5_000, `Tymeria asset ${fullPath} should be a non-trivial image (${stat.size} bytes)`);
+  });
+
+  assetService.setPackAssetTheme('default');
+  const castUrls = [
+    assetService.getAvatarUrl('king_alaric.png'),
+    assetService.getAvatarUrl('npc_gorim.png'),
+    assetService.getAvatarUrl('npc_eldric.png'),
+    assetService.getAvatarUrl('npc_silas.png'),
+    assetService.getAvatarUrl('npc_elara.png'),
+    assetService.getAvatarUrl('npc_bram.png'),
+    assetService.getAvatarUrl('orc_warlord.png'),
+    assetService.getAvatarUrl('goblin.png'),
+    assetService.getAvatarUrl('bandit.png'),
+    assetService.getAvatarUrl('ghost.png'),
+    assetService.getAvatarUrl('wolf.png'),
+    assetService.getAvatarUrl('skeleton.png'),
+  ];
+  assert.equal(new Set(castUrls).size, 12, 'All 12 Tymeria NPCs and monsters should have distinct portrait files');
 });
 
 test('resolvePackAssetTheme strictly targets Gotham: Nocturne of Shadows and leaves other packs default', () => {

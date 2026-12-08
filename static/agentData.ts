@@ -11,17 +11,17 @@ export const INITIAL_PLAYER: Agent = {
   level: 1,
   icon: 'valerius.png',
   locationId: 'crossroads',
-  gold: 120,
-  power: 20,
+  gold: 45,
+  power: 14,
   stats: { ...INITIAL_STATS },
   inventory: [
     { itemId: 'weathered_notebook', quantity: 1 },
     { itemId: 'ancient_chronicle', quantity: 1 },
-    { itemId: 'potion_heal_minor', quantity: 3 },
-    { itemId: 'potion_mana_minor', quantity: 2 },
-    { itemId: 'red_herb', quantity: 2 },
-    { itemId: 'blue_herb', quantity: 2 },
-    { itemId: 'spring_water', quantity: 2 }
+    { itemId: 'potion_heal_minor', quantity: 1 },
+    { itemId: 'potion_mana_minor', quantity: 1 },
+    { itemId: 'red_herb', quantity: 1 },
+    { itemId: 'blue_herb', quantity: 1 },
+    { itemId: 'spring_water', quantity: 1 }
   ],
   equipment: {
     mainHand: 'rusty_sword',
@@ -806,7 +806,7 @@ export const INITIAL_AGENTS: Record<string, Agent> = {
     type: 'NPC',
     role: 'MERCHANT',
     level: 3,
-    icon: 'npc_eldric.png',
+    icon: 'npc_bram.png',
     locationId: 'oakhaven_town',
     gold: 400,
     power: 20,

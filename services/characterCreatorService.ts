@@ -2,6 +2,7 @@ import { Agent, Attribute, InventoryItem, Spell } from '../types';
 import { INITIAL_PLAYER } from '../static/agentData';
 import { SPELLS } from '../static/spellData';
 import { statService } from './statService';
+import { getNextLevelXpThreshold } from './statRules';
 import { normalizeAgentVariables } from './variableEngine';
 import { assetService } from './assetService';
 import { getPackRandomNames } from './packContentService';
@@ -63,9 +64,9 @@ export interface CharacterDraft {
   bonusAllocation: Record<Attribute, number>;
 }
 
-export const BONUS_ATTRIBUTE_POINTS = 8;
+export const BONUS_ATTRIBUTE_POINTS = 4;
 export const MIN_ATTRIBUTE = 8;
-export const MAX_ATTRIBUTE = 18;
+export const MAX_ATTRIBUTE = 15;
 export const ATTRIBUTE_LIST: Attribute[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
 export const DEFAULT_CREATOR_CONFIG: CharacterCreatorConfig = {
@@ -99,16 +100,16 @@ export const HERO_CLASSES: HeroClassPreset[] = [
     tagline: 'Balanced Steel & Arcana',
     summary: 'Weaves frontline swordplay with fire, frost, and healing magic.',
     defaultPortrait: 'valerius.png',
-    baseAttributes: { str: 14, dex: 12, con: 13, int: 14, wis: 12, cha: 11 },
-    startingGold: 120,
+    baseAttributes: { str: 11, dex: 10, con: 11, int: 11, wis: 10, cha: 9 },
+    startingGold: 50,
     equipment: {
       mainHand: 'rusty_sword',
       body: 'leather_armor',
       offHand: 'wooden_shield',
     },
     bonusInventory: [
-      { itemId: 'potion_heal_minor', quantity: 3 },
-      { itemId: 'potion_mana_minor', quantity: 2 },
+      { itemId: 'potion_heal_minor', quantity: 1 },
+      { itemId: 'potion_mana_minor', quantity: 1 },
     ],
     knownSpells: [SPELLS.FIRE_BOLT, SPELLS.RAY_OF_FROST, SPELLS.MINOR_HEAL, SPELLS.MAGIC_MISSILE],
     knownAbilities: ['quick_slash', 'shield_bash', 'second_wind'],
@@ -120,16 +121,15 @@ export const HERO_CLASSES: HeroClassPreset[] = [
     tagline: 'Unbreakable Frontline Bruiser',
     summary: 'Commands heavy weapons, high health, and crushing shield techniques.',
     defaultPortrait: 'hero_vanguard.png',
-    baseAttributes: { str: 16, dex: 10, con: 15, int: 9, wis: 11, cha: 12 },
-    startingGold: 110,
+    baseAttributes: { str: 13, dex: 8, con: 12, int: 8, wis: 9, cha: 9 },
+    startingGold: 45,
     equipment: {
-      mainHand: 'warhammer',
+      mainHand: 'rusty_sword',
       body: 'leather_armor',
       offHand: 'wooden_shield',
     },
     bonusInventory: [
-      { itemId: 'potion_heal_minor', quantity: 4 },
-      { itemId: 'potion_mana_minor', quantity: 1 },
+      { itemId: 'potion_heal_minor', quantity: 1 },
     ],
     knownSpells: [SPELLS.MINOR_HEAL],
     knownAbilities: ['quick_slash', 'power_strike', 'shield_bash', 'second_wind'],
@@ -141,16 +141,14 @@ export const HERO_CLASSES: HeroClassPreset[] = [
     tagline: 'Precision, Crit & Subterfuge',
     summary: 'Strikes first with blinding speed, critical strikes, and silver-tongued guile.',
     defaultPortrait: 'hero_rogue.png',
-    baseAttributes: { str: 10, dex: 16, con: 12, int: 11, wis: 11, cha: 14 },
-    startingGold: 140,
+    baseAttributes: { str: 8, dex: 13, con: 10, int: 9, wis: 9, cha: 11 },
+    startingGold: 65,
     equipment: {
       mainHand: 'dagger',
       body: 'leather_armor',
     },
     bonusInventory: [
-      { itemId: 'shortbow', quantity: 1 },
-      { itemId: 'potion_heal_minor', quantity: 3 },
-      { itemId: 'potion_mana_minor', quantity: 1 },
+      { itemId: 'potion_heal_minor', quantity: 1 },
     ],
     knownSpells: [SPELLS.RAY_OF_FROST],
     knownAbilities: ['quick_slash', 'dirty_strike', 'kick', 'focus'],
@@ -162,15 +160,15 @@ export const HERO_CLASSES: HeroClassPreset[] = [
     tagline: 'High-Mana Elemental Master',
     summary: 'Commands a deep grimoire of elemental bolts, force missiles, and arcane wards.',
     defaultPortrait: 'hero_mage.png',
-    baseAttributes: { str: 9, dex: 12, con: 11, int: 16, wis: 14, cha: 12 },
-    startingGold: 115,
+    baseAttributes: { str: 8, dex: 10, con: 9, int: 13, wis: 11, cha: 10 },
+    startingGold: 45,
     equipment: {
       mainHand: 'dagger',
       body: 'leather_armor',
     },
     bonusInventory: [
-      { itemId: 'potion_heal_minor', quantity: 2 },
-      { itemId: 'potion_mana_minor', quantity: 4 },
+      { itemId: 'potion_heal_minor', quantity: 1 },
+      { itemId: 'potion_mana_minor', quantity: 1 },
     ],
     knownSpells: [
       SPELLS.FIRE_BOLT,
@@ -189,16 +187,16 @@ export const HERO_CLASSES: HeroClassPreset[] = [
     tagline: 'Resilient Guardian & Healer',
     summary: 'Endures long expeditions with protective wards, steady regeneration, and steadfast resolve.',
     defaultPortrait: 'hero_warden.png',
-    baseAttributes: { str: 13, dex: 11, con: 14, int: 11, wis: 15, cha: 12 },
-    startingGold: 120,
+    baseAttributes: { str: 10, dex: 9, con: 12, int: 9, wis: 12, cha: 10 },
+    startingGold: 50,
     equipment: {
-      mainHand: 'warhammer',
+      mainHand: 'rusty_sword',
       body: 'leather_armor',
       offHand: 'wooden_shield',
     },
     bonusInventory: [
-      { itemId: 'potion_heal_minor', quantity: 3 },
-      { itemId: 'potion_mana_minor', quantity: 3 },
+      { itemId: 'potion_heal_minor', quantity: 1 },
+      { itemId: 'potion_mana_minor', quantity: 1 },
     ],
     knownSpells: [SPELLS.MINOR_HEAL, SPELLS.SHIELD_OF_FAITH, SPELLS.FIRE_BOLT],
     knownAbilities: ['shield_bash', 'second_wind', 'focus'],
@@ -210,10 +208,10 @@ export const HERO_ORIGINS: HeroOriginPreset[] = [
   {
     id: 'wayfarer',
     name: 'Crossroads Wayfarer',
-    tagline: '+25 Gold · +1 CHA · Merchant Favor',
+    tagline: '+15 Gold · +1 CHA · Merchant Favor',
     summary: 'Years escorting trade caravans taught you how to read markets and win quick allies.',
     attributeBonuses: { cha: 1 },
-    bonusGold: 25,
+    bonusGold: 15,
     bonusInventory: [],
     factionStandingDeltas: { MERCHANTS: 8 },
     npcRelationDeltas: { npc_merchant_eldric: 8 },
@@ -222,10 +220,10 @@ export const HERO_ORIGINS: HeroOriginPreset[] = [
   {
     id: 'citadel',
     name: 'Citadel Recruit',
-    tagline: '+1 STR · +1 CON · Watch Respect',
+    tagline: '+1 CON · +5 Gold · Watch Respect',
     summary: 'Trained on the walls of Alerion; guards and lords recognize your disciplined bearing.',
-    attributeBonuses: { str: 1, con: 1 },
-    bonusGold: 10,
+    attributeBonuses: { con: 1 },
+    bonusGold: 5,
     bonusInventory: [],
     factionStandingDeltas: { KINGDOM: 10 },
     npcRelationDeltas: { npc_guard_gorim: 10, npc_king_alaric: 6 },
@@ -234,11 +232,11 @@ export const HERO_ORIGINS: HeroOriginPreset[] = [
   {
     id: 'arcane',
     name: 'Arcane Initiate',
-    tagline: '+1 INT · +1 WIS · +2 Mana Tonics',
+    tagline: '+1 INT · +1 Mana Tonic · Spire Ties',
     summary: 'Schooled among alchemists and star-readers; arcane circles welcome your curiosity.',
-    attributeBonuses: { int: 1, wis: 1 },
+    attributeBonuses: { int: 1 },
     bonusGold: 0,
-    bonusInventory: [{ itemId: 'potion_mana_minor', quantity: 2 }],
+    bonusInventory: [{ itemId: 'potion_mana_minor', quantity: 1 }],
     factionStandingDeltas: { MAGES: 10 },
     npcRelationDeltas: { npc_alchemist_elara: 10 },
     originTag: 'arcane',
@@ -246,10 +244,10 @@ export const HERO_ORIGINS: HeroOriginPreset[] = [
   {
     id: 'outlaw',
     name: 'Frontier Outlaw',
-    tagline: '+2 DEX · +40 Gold · Streetwise',
-    summary: 'Survived the borderlands on wit and nerve; you arrive flush with coin and sharp reflexes.',
-    attributeBonuses: { dex: 2 },
-    bonusGold: 40,
+    tagline: '+1 DEX · +20 Gold · Streetwise',
+    summary: 'Survived the borderlands on wit and nerve; you arrive with spare coin and sharp reflexes.',
+    attributeBonuses: { dex: 1 },
+    bonusGold: 20,
     bonusInventory: [],
     factionStandingDeltas: { MERCHANTS: 4, KINGDOM: -4 },
     npcRelationDeltas: { npc_merchant_silas: 12 },
@@ -548,9 +546,9 @@ export const buildCustomPlayerAgent = (
   const baseItems: InventoryItem[] = [
     { itemId: 'weathered_notebook', quantity: 1 },
     { itemId: 'ancient_chronicle', quantity: 1 },
-    { itemId: 'red_herb', quantity: 2 },
-    { itemId: 'blue_herb', quantity: 2 },
-    { itemId: 'spring_water', quantity: 2 },
+    { itemId: 'red_herb', quantity: 1 },
+    { itemId: 'blue_herb', quantity: 1 },
+    { itemId: 'spring_water', quantity: 1 },
   ];
 
   const rawPlayer: Agent = {
@@ -564,7 +562,7 @@ export const buildCustomPlayerAgent = (
       class: cls.name,
       level: 1,
       xp: 0,
-      maxXp: 150,
+      maxXp: getNextLevelXpThreshold(1),
       str: attrs.str,
       dex: attrs.dex,
       con: attrs.con,

@@ -58,18 +58,25 @@ export type { ResolvedStageBackground } from './backgroundService';
 const svgDataUri = (svgContent: string): string =>
   `data:image/svg+xml;utf8,${encodeURIComponent(svgContent.trim())}`;
 
-// Handmade low-res 8-bit dark-fantasy pixel art portraits, monsters, landmarks & realm vista
+// Handmade 16-bit dark-fantasy transparent character cutouts, monsters, landmarks & realm vista
 export const GENERATED_ASSETS = {
   valerius: '/assets/images/lowres_hero_spellblade.png',
   heroVanguard: '/assets/images/lowres_hero_knight.png',
   heroRogue: '/assets/images/lowres_hero_rogue.png',
   heroMage: '/assets/images/lowres_hero_mage.png',
   heroWarden: '/assets/images/lowres_hero_warden.png',
+  kingAlaric: '/assets/images/lowres_npc_alaric.png',
+  captainGorim: '/assets/images/lowres_npc_gorim.png',
   eldric: '/assets/images/lowres_npc_eldric.png',
+  silasBroker: '/assets/images/lowres_npc_silas.png',
   elara: '/assets/images/lowres_npc_elara.png',
+  innkeeperBram: '/assets/images/lowres_npc_bram.png',
+  orcWarlord: '/assets/images/lowres_mob_warlord.png',
   goblinRaider: '/assets/images/lowres_mob_goblin.png',
   banditCutthroat: '/assets/images/lowres_mob_bandit.png',
+  restlessSpecter: '/assets/images/lowres_mob_specter.png',
   direWolf: '/assets/images/lowres_mob_wolf.png',
+  restlessSkeleton: '/assets/images/lowres_mob_skeleton.png',
   sunShrine: '/assets/images/lowres_landmark_shrine.png',
   realmBackdrop: '/assets/images/lowres_bg_realm.png',
 };
@@ -134,20 +141,25 @@ const AVATAR_MAP: Record<string, string> = {
   'hero_mage.png': GENERATED_ASSETS.heroMage,
   'hero_warden.png': GENERATED_ASSETS.heroWarden,
   'npc_eldric.png': GENERATED_ASSETS.eldric,
-  'npc_silas.png': GENERATED_ASSETS.eldric,
+  'npc_silas.png': GENERATED_ASSETS.silasBroker,
+  'silas.png': GENERATED_ASSETS.silasBroker,
   'npc_elara.png': GENERATED_ASSETS.elara,
+  'npc_bram.png': GENERATED_ASSETS.innkeeperBram,
+  'bram.png': GENERATED_ASSETS.innkeeperBram,
+  'innkeeper.png': GENERATED_ASSETS.innkeeperBram,
   'goblin.png': GENERATED_ASSETS.goblinRaider,
-  'orc.png': GENERATED_ASSETS.goblinRaider,
-  'orc_chief.png': GENERATED_ASSETS.goblinRaider,
-  'orc_warlord.png': GENERATED_ASSETS.goblinRaider,
-  'npc_gorim.png': GENERATED_ASSETS.heroVanguard,
-  'king_alaric.png': GENERATED_ASSETS.heroVanguard,
+  'orc.png': GENERATED_ASSETS.orcWarlord,
+  'orc_chief.png': GENERATED_ASSETS.orcWarlord,
+  'orc_warlord.png': GENERATED_ASSETS.orcWarlord,
+  'npc_gorim.png': GENERATED_ASSETS.captainGorim,
+  'king_alaric.png': GENERATED_ASSETS.kingAlaric,
   'wolf.png': GENERATED_ASSETS.direWolf,
   'bandit.png': GENERATED_ASSETS.banditCutthroat,
-  'ghost.png': GENERATED_ASSETS.elara,
-  'necromancer.png': GENERATED_ASSETS.elara,
+  'ghost.png': GENERATED_ASSETS.restlessSpecter,
+  'specter.png': GENERATED_ASSETS.restlessSpecter,
+  'necromancer.png': GENERATED_ASSETS.restlessSpecter,
   'crawler.png': GENERATED_ASSETS.direWolf,
-  'horror.png': GENERATED_ASSETS.goblinRaider,
+  'horror.png': GENERATED_ASSETS.orcWarlord,
   'temple_sun.png': GENERATED_ASSETS.sunShrine,
   'mine_entrance.png': GENERATED_ASSETS.sunShrine,
   'farm_barn.png': GENERATED_ASSETS.sunShrine,
@@ -157,12 +169,13 @@ const AVATAR_MAP: Record<string, string> = {
   'crest_ironhold.png': GENERATED_ASSETS.sunShrine,
   'crest_alerion.png': GENERATED_ASSETS.sunShrine,
   'crest_eldoria.png': GENERATED_ASSETS.sunShrine,
-  'elder.png': GENERATED_ASSETS.eldric,
+  'elder.png': GENERATED_ASSETS.kingAlaric,
   'merchant.png': GENERATED_ASSETS.eldric,
-  'guard.png': GENERATED_ASSETS.heroVanguard,
+  'broker.png': GENERATED_ASSETS.silasBroker,
+  'guard.png': GENERATED_ASSETS.captainGorim,
   'alchemist.png': GENERATED_ASSETS.elara,
-  'skeleton.png': GENERATED_ASSETS.banditCutthroat,
-  'dragon.png': GENERATED_ASSETS.direWolf,
+  'skeleton.png': GENERATED_ASSETS.restlessSkeleton,
+  'dragon.png': GENERATED_ASSETS.orcWarlord,
 };
 
 const PIXEL_POTION = (liquid: string, highlight: string) => `
@@ -255,6 +268,23 @@ const ITEM_SVG_MAP: Record<string, string> = {
     <rect x="4" y="3" width="8" height="1" fill="#dfb563" />
     <rect x="7" y="4" width="2" height="7" fill="#dfb563" />
     <rect x="5" y="6" width="6" height="2" fill="#dfb563" />
+  `),
+  helmet: makePixelItemSvg('#181d26', '#cbd5e1', `
+    <rect x="5" y="3" width="6" height="2" fill="#cbd5e1" />
+    <rect x="4" y="5" width="8" height="5" fill="#64748b" />
+    <rect x="5" y="10" width="2" height="3" fill="#475569" />
+    <rect x="9" y="10" width="2" height="3" fill="#475569" />
+    <rect x="5" y="7" width="6" height="1" fill="#090705" />
+    <rect x="7" y="4" width="2" height="7" fill="#dfb563" />
+  `),
+  amulet: makePixelItemSvg('#21162a', '#dfb563', `
+    <rect x="6" y="3" width="4" height="1" fill="#dfb563" />
+    <rect x="5" y="4" width="1" height="2" fill="#dfb563" />
+    <rect x="10" y="4" width="1" height="2" fill="#dfb563" />
+    <rect x="6" y="6" width="4" height="5" fill="#dfb563" />
+    <rect x="7" y="7" width="2" height="3" fill="#f59e0b" />
+    <rect x="7" y="7" width="1" height="1" fill="#fef08a" />
+    <rect x="7" y="11" width="2" height="1" fill="#b45309" />
   `),
   potion_red: makePixelItemSvg('#2b0c0c', '#f87171', PIXEL_POTION('#dc2626', '#fca5a5')),
   potion_red_small: makePixelItemSvg('#2b0c0c', '#fca5a5', PIXEL_POTION('#ef4444', '#fecaca')),
@@ -393,21 +423,23 @@ const DEFAULT_PRESET_PORTRAITS: Array<{ label: string; value: string }> = [
   { label: 'Shadow Rogue', value: 'hero_rogue.png' },
   { label: 'Arcane Mage', value: 'hero_mage.png' },
   { label: 'Frontier Warden', value: 'hero_warden.png' },
+  { label: 'High King Alaric', value: 'king_alaric.png' },
+  { label: 'Captain Gorim / Watch', value: 'npc_gorim.png' },
   { label: 'Merchant Eldric', value: 'npc_eldric.png' },
+  { label: 'Silas the Broker', value: 'npc_silas.png' },
   { label: 'Alchemist Elara', value: 'npc_elara.png' },
+  { label: 'Innkeeper Bram', value: 'npc_bram.png' },
+  { label: 'Warlord Grok (Orc Boss)', value: 'orc_warlord.png' },
+  { label: 'Goblin Raider', value: 'goblin.png' },
+  { label: 'Highway Bandit', value: 'bandit.png' },
+  { label: 'Restless Specter', value: 'ghost.png' },
+  { label: 'Dire Timber Wolf', value: 'wolf.png' },
+  { label: 'Restless Skeleton', value: 'skeleton.png' },
   { label: 'Sun-Crown Shrine', value: 'temple_sun.png' },
+  { label: 'Guard / Sentinel', value: 'guard.png' },
   { label: 'Merchant', value: 'merchant.png' },
-  { label: 'Guard', value: 'guard.png' },
   { label: 'Alchemist', value: 'alchemist.png' },
   { label: 'Elder / Leader', value: 'elder.png' },
-  { label: 'Goblin Raider', value: 'goblin.png' },
-  { label: 'Dire Wolf', value: 'wolf.png' },
-  { label: 'Restless Skeleton', value: 'skeleton.png' },
-  { label: 'Highway Bandit', value: 'bandit.png' },
-  { label: 'Deep Mine', value: 'mine_entrance.png' },
-  { label: 'Harvest Farm', value: 'farm_barn.png' },
-  { label: 'Woodcutting Camp', value: 'woodcutting.png' },
-  { label: 'Fishing Pond', value: 'fishing.png' },
 ];
 
 class AssetService {

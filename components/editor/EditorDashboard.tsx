@@ -20,18 +20,14 @@ import {
   Flame,
   FlaskConical,
   Gift,
-  GitBranch,
-  Globe,
   HeartPulse,
   Image as ImageIcon,
   Landmark,
   Layers,
-  Lock,
   Map,
   MapPin,
   MessageSquareText,
   Music,
-  Network,
   Package,
   Pencil,
   Route,
@@ -88,7 +84,6 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
 }) => {
   const { counts, activeStoryPack } = useMemo(() => {
     const mods = modService.loadMods();
-    const storyTree = modService.getMergedStoryNodes(mods).length;
     const factions = modService.getMergedFactions(mods).length;
     const narratives = modService.getMergedNarratives(mods).length;
     const agents = (Object.values(modService.getAllAgentsAndMobs(mods)) as Agent[]).filter(
@@ -109,7 +104,6 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
     return {
       activeStoryPack: mods.activeStoryPack || null,
       counts: {
-        storyTree,
         factions,
         narratives,
         agents,
@@ -125,7 +119,6 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
         heroClasses,
         heroOrigins,
         total:
-          storyTree +
           factions +
           narratives +
           agents +
@@ -183,26 +176,14 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
     },
     {
       id: 'quests',
-      label: 'Quests & Branches',
+      label: 'Quests & Storylines',
       count: counts.quests,
       icon: <ScrollText size={22} />,
-      summary: 'Quest starter cards, nonlinear branches, and faction outcomes',
+      summary: 'Short local quests and connected multi-quest story arcs with branches, prerequisites, and faction outcomes',
       cues: [
-        { icon: <Flag size={12} />, label: 'Starters', hint: 'Quest starter cards' },
-        { icon: <Route size={12} />, label: 'Paths', hint: 'Branching stages' },
+        { icon: <Flag size={12} />, label: 'Starters', hint: 'Quest starter cards & prerequisites' },
+        { icon: <Route size={12} />, label: 'Chains', hint: 'Connected storylines & branches' },
         { icon: <Sparkles size={12} />, label: 'Impact', hint: 'World & faction consequences' },
-      ],
-    },
-    {
-      id: 'storyTree',
-      label: 'Story Tree Focuses',
-      count: counts.storyTree,
-      icon: <GitBranch size={22} />,
-      summary: 'Strategic focus nodes, prerequisites, and world shifts',
-      cues: [
-        { icon: <Network size={12} />, label: 'Nodes', hint: 'Focus tree branches' },
-        { icon: <Lock size={12} />, label: 'Prereqs', hint: 'Unlock conditions' },
-        { icon: <Globe size={12} />, label: 'Shifts', hint: 'Live world mutations' },
       ],
     },
     {
@@ -328,9 +309,8 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
   ];
 
   const registryGlyphs = [
-    { icon: <GitBranch size={13} />, label: 'Story', count: counts.storyTree },
-    { icon: <Shield size={13} />, label: 'Factions', count: counts.factions },
     { icon: <ScrollText size={13} />, label: 'Quests', count: counts.quests },
+    { icon: <Shield size={13} />, label: 'Factions', count: counts.factions },
     { icon: <Users size={13} />, label: 'Cards', count: counts.agents },
     { icon: <MessageSquareText size={13} />, label: 'Templates', count: counts.events },
     { icon: <Map size={13} />, label: 'World', count: counts.world },

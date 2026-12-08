@@ -183,7 +183,7 @@ test('applyIntroGearGrantsToAgent equips Cowl, Belt, and Batsuit and reconciles 
   assert.ok(afterSkip.stats.maxMana > afterCowl.stats.maxMana);
 
   const batarangs = afterSkip.inventory.find((i) => i.itemId === 'gotham_cryo_batarang');
-  assert.equal(batarangs?.quantity, 2);
+  assert.equal(batarangs?.quantity, 1);
 
   // Calling reconcile again with consumablesAlreadyGranted=true must NOT duplicate consumables
   const afterDuplicateGuard = applyIntroGearGrantsToAgent(
@@ -194,7 +194,7 @@ test('applyIntroGearGrantsToAgent equips Cowl, Belt, and Batsuit and reconciles 
     true
   );
   const batarangsAfter = afterDuplicateGuard.inventory.find((i) => i.itemId === 'gotham_cryo_batarang');
-  assert.equal(batarangsAfter?.quantity, 2);
+  assert.equal(batarangsAfter?.quantity, 1);
 });
 
 test('Gotham Story Pack aligns with Batman-is-dead successor premise', () => {
@@ -205,4 +205,45 @@ test('Gotham Story Pack aligns with Batman-is-dead successor premise', () => {
   assert.match(GOTHAM_AGENTS.npc_gotham_gordon.dialogues[0], /not him|grave/i);
   assert.match(GOTHAM_AGENTS.npc_gotham_oracle.dialogues[0], /biometrics aren’t Bruce|successor/i);
   assert.match(GOTHAM_AGENTS.npc_gotham_joker.dialogues[0], /replacement|not MY Batsy/i);
+});
+
+test('Tymeria default intro defines all 3 real equippable relics, live stat boosts, and 4 faction reactions', () => {
+  const cfg = getDefaultIntroConfigForTheme('default');
+  assert.equal(cfg.enabled, true);
+  assert.equal(cfg.stages.discoveryCard.choices.length, 3);
+  assert.ok(cfg.stages.signalClimax.reactions.length >= 4);
+
+  const helmId = cfg.stages.skillCheckGear.gear.itemId;
+  const charmId = cfg.stages.hudAndGear.gear.itemId;
+  const armorId = cfg.stages.suitAndCombatDrill.gear.itemId;
+  assert.ok(ITEM_DEFINITIONS[helmId], `Missing Tymeria intro item: ${helmId}`);
+  assert.ok(ITEM_DEFINITIONS[charmId], `Missing Tymeria intro item: ${charmId}`);
+  assert.ok(ITEM_DEFINITIONS[armorId], `Missing Tymeria intro item: ${armorId}`);
+
+  const baseHero = statService.recalculateDerivedStats(
+    {
+      ...INITIAL_PLAYER,
+      equipment: { mainHand: 'rusty_sword' },
+      inventory: [{ itemId: 'potion_heal_minor', quantity: 1 }],
+    },
+    ITEM_DEFINITIONS
+  );
+
+  const allGrants = collectAllIntroGearGrants(cfg);
+  const outfitted = applyIntroGearGrantsToAgent(baseHero, allGrants, ITEM_DEFINITIONS);
+  assert.equal(outfitted.equipment.head, helmId);
+  assert.equal(outfitted.equipment.amulet, charmId);
+  assert.equal(outfitted.equipment.body, armorId);
+  assert.ok(outfitted.stats.ac >= baseHero.stats.ac + 3);
+  assert.ok(outfitted.stats.maxHp > baseHero.stats.maxHp);
+  assert.ok(outfitted.stats.maxMana > baseHero.stats.maxMana);
+});
+
+test('Super Mario default intro defines 6 Mushroom Kingdom stages and 3 equippable Mario relics', () => {
+  const cfg = getDefaultIntroConfigForTheme('mario');
+  assert.equal(cfg.enabled, true);
+  assert.equal(cfg.stages.skillCheckGear.gear.itemId, 'mario_hero_cap');
+  assert.equal(cfg.stages.hudAndGear.gear.itemId, 'mario_star_brooch');
+  assert.equal(cfg.stages.suitAndCombatDrill.gear.itemId, 'mario_star_overalls');
+  assert.ok(cfg.stages.signalClimax.reactions.length >= 4);
 });

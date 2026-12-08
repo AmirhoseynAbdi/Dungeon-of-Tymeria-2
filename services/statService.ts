@@ -37,8 +37,8 @@ export const statService = {
     const dexMod = getAttributeMod(stats.dex);
     updatedAgent.stats.ac = 10 + dexMod + armorAc;
 
-    // 2. Max HP (CON): 20 + (Level * 5) + (CON * 2) + Gear
-    let calculatedMaxHp = 20 + (stats.level * 5) + (stats.con * 2);
+    // 2. Max HP (CON): 12 + (Level * 4) + (CON * 2) + Gear
+    let calculatedMaxHp = 12 + (stats.level * 4) + (stats.con * 2);
 
     if (equipment) {
         Object.values(equipment).forEach(id => {
@@ -59,8 +59,8 @@ export const statService = {
 
     updatedAgent.stats.hp = Math.min(updatedAgent.stats.hp, updatedAgent.stats.maxHp);
 
-    // 3. Max Mana (INT): 20 + (Level * 3) + (INT * 3) + Gear
-    let calculatedMaxMana = 20 + (stats.level * 3) + (stats.int * 3);
+    // 3. Max Mana (INT): 10 + (Level * 2) + (INT * 2) + Gear
+    let calculatedMaxMana = 10 + (stats.level * 2) + (stats.int * 2);
 
     if (equipment) {
         Object.values(equipment).forEach(id => {
@@ -79,8 +79,8 @@ export const statService = {
 
     updatedAgent.stats.mana = Math.min(updatedAgent.stats.mana, updatedAgent.stats.maxMana);
 
-    // 4. Max Stamina (STR): 6 + floor(STR / 2) + Level + Gear
-    let calculatedMaxStamina = 6 + Math.floor(stats.str / 2) + (stats.level || 1);
+    // 4. Max Stamina (STR): 4 + floor(STR / 2) + Level + Gear
+    let calculatedMaxStamina = 4 + Math.floor(stats.str / 2) + (stats.level || 1);
 
     if (equipment) {
         Object.values(equipment).forEach(id => {

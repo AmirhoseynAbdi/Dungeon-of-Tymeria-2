@@ -143,19 +143,20 @@ test('Super Mario assets activate ONLY for Mario packs and stay 100% isolated fr
   assert.equal(assetService.getPackAssetTheme(), 'mario');
   assert.equal(assetService.getWorldMapUrl(), MARIO_GENERATED_ASSETS.kingdomBackdrop);
   assert.equal(assetService.getAvatarUrl('valerius.png'), MARIO_GENERATED_ASSETS.heroPlumber);
-  assert.equal(assetService.getAvatarUrl('npc_elara.png'), MARIO_GENERATED_ASSETS.allyPrincess);
-  assert.equal(assetService.getAvatarUrl('npc_eldric.png'), MARIO_GENERATED_ASSETS.allyYoshi);
-  assert.equal(assetService.getAvatarUrl('bandit.png'), MARIO_GENERATED_ASSETS.villainKoopa);
-  assert.equal(assetService.getAvatarUrl('goblin.png'), MARIO_GENERATED_ASSETS.villainKoopa);
+  assert.equal(assetService.getAvatarUrl('npc_elara.png'), MARIO_GENERATED_ASSETS.egadd);
+  assert.equal(assetService.getAvatarUrl('npc_eldric.png'), MARIO_GENERATED_ASSETS.toad);
+  assert.equal(assetService.getAvatarUrl('bandit.png'), MARIO_GENERATED_ASSETS.shyguy);
+  assert.equal(assetService.getAvatarUrl('goblin.png'), MARIO_GENERATED_ASSETS.goomba);
   assert.equal(assetService.getAvatarUrl('temple_sun.png'), MARIO_GENERATED_ASSETS.kingdomBackdrop);
   assert.equal(assetService.getAvatarUrl('tower_magic.png'), MARIO_GENERATED_ASSETS.lavaFortressBg);
 
   // Context-aware Mario name hints work even on generic filenames
   assert.equal(assetService.getAvatarUrl('default.png', 'Mario'), MARIO_GENERATED_ASSETS.heroPlumber);
   assert.equal(assetService.getAvatarUrl('default.png', 'Princess Peach'), MARIO_GENERATED_ASSETS.allyPrincess);
-  assert.equal(assetService.getAvatarUrl('default.png', 'Luigi & Yoshi'), MARIO_GENERATED_ASSETS.allyYoshi);
+  assert.equal(assetService.getAvatarUrl('default.png', 'Luigi'), MARIO_GENERATED_ASSETS.luigi);
+  assert.equal(assetService.getAvatarUrl('default.png', 'Yoshi'), MARIO_GENERATED_ASSETS.yoshi);
   assert.equal(assetService.getAvatarUrl('default.png', 'King Bowser'), MARIO_GENERATED_ASSETS.villainKoopa);
-  assert.equal(assetService.getAvatarUrl('default.png', 'Goomba Patrol'), MARIO_GENERATED_ASSETS.villainKoopa);
+  assert.equal(assetService.getAvatarUrl('default.png', 'Goomba Patrol'), MARIO_GENERATED_ASSETS.goomba);
 
   // Legacy Tymeria /assets/images/lowres_* paths remap cleanly inside Mario
   assert.equal(

@@ -149,8 +149,8 @@ export const RealmChronicleModal: React.FC<RealmChronicleModalProps> = ({
               onClick={onOpenStoryTree}
               className="px-3 py-1.5 rounded-lg bg-[#1d2229] hover:bg-[#262c35] border border-white/10 text-xs font-medium text-[#d9b664] flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
             >
-              <GitBranch size={13} />
-              <span>Open Story Tree</span>
+              <ScrollText size={13} />
+              <span>Open Quests</span>
             </button>
             <button
               type="button"
@@ -221,14 +221,14 @@ export const RealmChronicleModal: React.FC<RealmChronicleModalProps> = ({
 
           <div className="flex flex-col">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
-              Active Story Focus
+              Chronicle Entries
             </span>
             <div className="flex items-baseline gap-2 mt-0.5 min-w-0">
-              <span className="text-sm font-serif font-semibold text-[#d9b664] truncate">
-                {activeStoryNode ? activeStoryNode.title : 'None Active'}
+              <span className="text-lg font-mono font-bold text-[#d9b664] tabular-nums">
+                {realmChronicle.length}
               </span>
-              <span className="text-[11px] font-mono text-stone-500 tabular-nums shrink-0">
-                {storyTreeState.completedNodeIds.length}/{storyNodes.length}
+              <span className="text-[11px] text-stone-400 truncate">
+                {activeStoryNode ? activeStoryNode.title : `Turn ${turnCount}`}
               </span>
             </div>
           </div>
@@ -378,7 +378,7 @@ export const RealmChronicleModal: React.FC<RealmChronicleModalProps> = ({
             <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
               {filteredChronicle.length === 0 ? (
                 <div className="p-6 rounded-xl bg-[#111316] border border-white/8 text-center text-xs text-stone-400">
-                  No chronicle records in this category yet. Complete Story Tree focuses, Side Quests, or tactical encounters to shape realm history.
+                  No chronicle records in this category yet. Complete quests or tactical encounters to shape realm history.
                 </div>
               ) : (
                 filteredChronicle.map((entry) => {

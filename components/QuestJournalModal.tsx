@@ -17,12 +17,10 @@ import {
   getActiveQuestWorldLeads,
   resolveCurrentQuestStep,
 } from '../services/questService';
-import { evaluateStoryNode } from '../services/storyTreeService';
 import { computeRealmPulse, getFactionStandingTier } from '../services/realmService';
 import { JournalHubTab } from '../services/hubNavigationService';
 import { getJournalNarratives } from '../services/narrativeService';
 import { assetService } from '../services/assetService';
-import { StoryTreeView } from './StoryTreeView';
 import {
   ScrollText,
   X,
@@ -32,9 +30,8 @@ import {
   Coins,
   Sparkles,
   Lock,
-  GitBranch,
+  Link2,
   MapPin,
-  Bookmark,
   Route,
   Eye,
   BookOpen,
@@ -45,6 +42,7 @@ import {
   Film,
   Feather,
   Clapperboard,
+  ArrowRight,
 } from 'lucide-react';
 
 interface QuestJournalModalProps {
@@ -54,8 +52,8 @@ interface QuestJournalModalProps {
   onTabChange?: (tab: JournalHubTab) => void;
   quests: QuestDefinition[];
   questState: PlayerQuestState;
-  storyNodes: StoryTreeNode[];
-  storyTreeState: StoryTreeState;
+  storyNodes?: StoryTreeNode[];
+  storyTreeState?: StoryTreeState;
   worldNodes: Record<string, WorldNode>;
   playerAgent?: Agent;
   currentLocation?: WorldNode;
@@ -68,31 +66,20 @@ interface QuestJournalModalProps {
   turnCount?: number;
   onResumeQuest: (questId: string) => void;
   onAcceptQuest: (questId: string) => void;
-  onChooseStoryNode: (nodeId: string) => void;
+  onChooseStoryNode?: (nodeId: string) => void;
   onOpenLocationOnMap: (locationId: string) => void;
   onOpenNarrative?: (scene: NarrativeScene) => void;
 }
 
-type SelectedEntry =
-  | { kind: 'story'; id: string }
-  | { kind: 'quest'; id: string };
-
 type ChronicleFilter = 'ALL' | RealmChronicleCategory;
-
-const BRANCH_LABELS: Record<string, string> = {
-  REALM: 'Main Story',
-  CROWN: 'Crown Path',
-  GUILD: 'Guild Path',
-  ARCANE: 'Arcane Path',
-};
 
 const CHRONICLE_CATEGORY_TABS: Array<{ id: ChronicleFilter; label: string }> = [
   { id: 'ALL', label: 'All' },
-  { id: 'STORY', label: 'Story' },
   { id: 'QUEST', label: 'Quests' },
   { id: 'FACTION', label: 'Factions' },
   { id: 'WORLD', label: 'World' },
   { id: 'COMBAT', label: 'Combat' },
+  { id: 'STORY', label: 'Milestones' },
 ];
 
 const getStandingMeta = (score: number) => {
@@ -107,7 +94,7 @@ const getStandingMeta = (score: number) => {
 const getCategoryIcon = (category: RealmChronicleCategory) => {
   switch (category) {
     case 'STORY':
-      return <GitBranch size={13} className="text-[#dfb563] shrink-0" />;
+      return <Sparkles size={13} className="text-[#dfb563] shrink-0" />;
     case 'QUEST':
       return <ScrollText size={13} className="text-[#6c9be8] shrink-0" />;
     case 'FACTION':
@@ -126,8 +113,6 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
   onTabChange,
   quests,
   questState,
-  storyNodes,
-  storyTreeState,
   worldNodes,
   playerAgent,
   currentLocation,
@@ -140,18 +125,20 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
   turnCount = 1,
   onResumeQuest,
   onAcceptQuest,
-  onChooseStoryNode,
   onOpenLocationOnMap,
   onOpenNarrative,
 }) => {
   const [internalTab, setInternalTab] = useState<JournalHubTab>('objectives');
-  const activeTab = controlledTab ?? internalTab;
+  const rawTab = controlledTab ?? internalTab;
+  const activeTab: JournalHubTab = rawTab === 'story' ? 'objectives' : rawTab;
+
   const setActiveTab = (next: JournalHubTab) => {
-    setInternalTab(next);
-    onTabChange?.(next);
+    const normalized: JournalHubTab = next === 'story' ? 'objectives' : next;
+    setInternalTab(normalized);
+    onTabChange?.(normalized);
   };
 
-  const [selected, setSelected] = useState<SelectedEntry | null>(null);
+  const [selectedQuestId, setSelectedQuestId] = useState<string | null>(null);
   const [chronicleFilter, setChronicleFilter] = useState<ChronicleFilter>('ALL');
 
   useEffect(() => {
@@ -165,38 +152,6 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, onClose]);
-
-  const evaluatedStoryNodes = useMemo(() => {
-    return storyNodes.map((node) => ({
-      node,
-      evalResult: evaluateStoryNode(node, storyTreeState, storyNodes, playerAgent),
-    }));
-  }, [storyNodes, storyTreeState, playerAgent]);
-
-  const activeStoryEntry = useMemo(
-    () =>
-      evaluatedStoryNodes.find(
-        (item) =>
-          item.node.id === storyTreeState.activeNodeId &&
-          item.evalResult.status !== 'completed'
-      ) || null,
-    [evaluatedStoryNodes, storyTreeState.activeNodeId]
-  );
-
-  const availableStoryEntries = useMemo(
-    () =>
-      evaluatedStoryNodes.filter(
-        (item) =>
-          item.evalResult.status === 'available' &&
-          item.node.id !== activeStoryEntry?.node.id
-      ),
-    [evaluatedStoryNodes, activeStoryEntry]
-  );
-
-  const completedStoryEntries = useMemo(
-    () => evaluatedStoryNodes.filter((item) => item.evalResult.status === 'completed'),
-    [evaluatedStoryNodes]
-  );
 
   const activeProgressList = useMemo(
     () =>
@@ -228,6 +183,35 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
     [completedIds, quests]
   );
 
+  // Build connected quest chains automatically from COMPLETED_QUEST_ID prerequisites
+  const questLinksById = useMemo(() => {
+    const byId = new Map<string, QuestDefinition>(quests.map((q) => [q.id, q]));
+    const links: Record<string, { prereqs: QuestDefinition[]; unlocks: QuestDefinition[] }> = {};
+    quests.forEach((q) => {
+      links[q.id] = { prereqs: [], unlocks: [] };
+    });
+    quests.forEach((q) => {
+      (q.conditions || []).forEach((cond) => {
+        if (cond.type === 'COMPLETED_QUEST_ID' && typeof cond.value === 'string') {
+          const parent = byId.get(cond.value);
+          if (parent) {
+            links[q.id].prereqs.push(parent);
+            links[parent.id].unlocks.push(q);
+          }
+        }
+      });
+    });
+    return links;
+  }, [quests]);
+
+  const factionNameMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    factions.forEach((f) => {
+      map[f.id] = f.name;
+    });
+    return map;
+  }, [factions]);
+
   const pulse = useMemo(
     () => computeRealmPulse(worldNodes, factions, factionStandings),
     [worldNodes, factions, factionStandings]
@@ -238,14 +222,6 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
     return realmChronicle.filter((entry) => entry.category === chronicleFilter);
   }, [realmChronicle, chronicleFilter]);
 
-  const activeStoryNode = useMemo(
-    () =>
-      storyTreeState.activeNodeId
-        ? storyNodes.find((n) => n.id === storyTreeState.activeNodeId) || null
-        : null,
-    [storyNodes, storyTreeState.activeNodeId]
-  );
-
   const journalNarratives = useMemo(
     () => getJournalNarratives(narratives, seenNarrativeIds),
     [narratives, seenNarrativeIds]
@@ -254,196 +230,72 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
   // Pick a sensible default selection whenever modal opens or current selection disappears
   useEffect(() => {
     if (!isOpen) return;
-    const isValid =
-      selected &&
-      (selected.kind === 'story'
-        ? storyNodes.some((n) => n.id === selected.id)
-        : quests.some((q) => q.id === selected.id));
+    const isValid = Boolean(selectedQuestId && quests.some((q) => q.id === selectedQuestId));
     if (isValid) return;
 
     if (activeProgressList.length > 0) {
-      setSelected({ kind: 'quest', id: activeProgressList[0].questId });
-    } else if (activeStoryEntry) {
-      setSelected({ kind: 'story', id: activeStoryEntry.node.id });
-    } else if (availableStoryEntries.length > 0) {
-      setSelected({ kind: 'story', id: availableStoryEntries[0].node.id });
+      setSelectedQuestId(activeProgressList[0].questId);
     } else if (availableQuests.length > 0) {
-      setSelected({ kind: 'quest', id: availableQuests[0].id });
+      setSelectedQuestId(availableQuests[0].id);
     } else if (completedQuests.length > 0) {
-      setSelected({ kind: 'quest', id: completedQuests[0].id });
-    } else if (completedStoryEntries.length > 0) {
-      setSelected({ kind: 'story', id: completedStoryEntries[0].node.id });
+      setSelectedQuestId(completedQuests[0].id);
     }
-  }, [
-    isOpen,
-    selected,
-    storyNodes,
-    quests,
-    activeProgressList,
-    activeStoryEntry,
-    availableStoryEntries,
-    availableQuests,
-    completedQuests,
-    completedStoryEntries,
-  ]);
+  }, [isOpen, selectedQuestId, quests, activeProgressList, availableQuests, completedQuests]);
 
   if (!isOpen) return null;
 
-  const selectedStoryItem =
-    selected?.kind === 'story'
-      ? evaluatedStoryNodes.find((item) => item.node.id === selected.id) || null
-      : null;
+  const selectedQuest = selectedQuestId
+    ? quests.find((q) => q.id === selectedQuestId) || null
+    : null;
 
-  const selectedQuest =
-    selected?.kind === 'quest'
-      ? quests.find((q) => q.id === selected.id) || null
-      : null;
+  const describeLockReasons = (quest: QuestDefinition): string[] => {
+    const reasons: string[] = [];
+    (quest.conditions || []).forEach((cond) => {
+      if (cond.type === 'COMPLETED_QUEST_ID' && typeof cond.value === 'string') {
+        if (!completedIds.includes(cond.value)) {
+          const reqQuest = quests.find((q) => q.id === cond.value);
+          reasons.push(`Complete "${reqQuest?.title || cond.value}" first`);
+        }
+      } else if (cond.type === 'MIN_LEVEL' && typeof cond.value === 'number') {
+        const level = playerAgent?.stats.level ?? 1;
+        if (level < cond.value) {
+          reasons.push(`Reach Level ${cond.value}`);
+        }
+      } else if (cond.type === 'LOCATION_ID' && typeof cond.value === 'string') {
+        if (currentLocation?.id !== cond.value) {
+          const locName = worldNodes[cond.value]?.name || cond.value;
+          reasons.push(`Travel to ${locName}`);
+        }
+      } else if (cond.type === 'HAS_ITEM' && typeof cond.value === 'string') {
+        const hasItem = (playerAgent?.inventory || []).some(
+          (slot) => slot.itemId === cond.value && slot.quantity > 0
+        );
+        if (!hasItem) {
+          reasons.push(`Carry required item (${cond.value})`);
+        }
+      }
+    });
+    return reasons;
+  };
 
   const renderDetailPane = () => {
-    if (selectedStoryItem) {
-      const { node, evalResult } = selectedStoryItem;
-      const isFocused = storyTreeState.activeNodeId === node.id && evalResult.status !== 'completed';
-      const isDone = evalResult.status === 'completed';
-      const locName = node.locationId ? worldNodes[node.locationId]?.name : null;
-      const branchLabel = BRANCH_LABELS[node.branch] || null;
-
+    if (!selectedQuest) {
       return (
-        <div className="flex flex-col h-full justify-between gap-6">
-          <div className="space-y-5">
-            <div className="flex items-start gap-3.5">
-              <img
-                src={assetService.getAvatarUrl(node.icon)}
-                alt={node.title}
-                className="w-14 h-14 rounded-xl object-cover border border-[#e8ce9e]/20 shrink-0 bg-[#120f0c]"
-              />
-              <div className="min-w-0">
-                <p className="text-[11px] font-medium uppercase tracking-widest text-[#dfb563]">
-                  Story Objective
-                  {branchLabel ? ` · ${branchLabel}` : ''}
-                  {locName ? ` · ${locName}` : ''}
-                </p>
-                <h3 className="text-xl font-serif font-semibold text-[#f4ead5] mt-0.5 leading-snug">
-                  {node.title}
-                </h3>
-                <p className="text-xs text-[#b6a68d] mt-1">{node.subtitle}</p>
-              </div>
-            </div>
-
-            <p className="text-sm text-[#ddd0b8] leading-relaxed">{node.description}</p>
-
-            {/* Current Story Objective Block */}
-            <div className="pt-4 border-t border-[#e8ce9e]/12 space-y-2.5">
-              <h4 className="text-[11px] font-semibold uppercase tracking-widest text-[#b6a68d]">
-                Objectives
-              </h4>
-              <div className="flex items-start gap-2.5 text-sm">
-                {isDone ? (
-                  <CheckCircle2 size={16} className="text-[#59a976] shrink-0 mt-0.5" />
-                ) : (
-                  <span
-                    aria-hidden="true"
-                    className={`mt-1 w-2 h-2 rotate-45 shrink-0 ${
-                      isFocused ? 'bg-[#dfb563]' : 'border border-[#dfb563]'
-                    }`}
-                  />
-                )}
-                <div>
-                  <p className={isDone ? 'text-[#9d8e77] line-through' : 'text-[#f4ead5] font-medium'}>
-                    {node.worldObjectiveHint ||
-                      `Pursue "${node.title}" ${locName ? `at ${locName}` : 'across the realm'}.`}
-                  </p>
-                  {locName && !isDone && (
-                    <p className="text-xs text-[#b6a68d] mt-1 flex items-center gap-1.5">
-                      <MapPin size={12} className="text-[#dfb563]" />
-                      <span>Location: {locName}</span>
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {evalResult.lockReasons.length > 0 && !isDone && (
-                <div className="pt-2 text-xs text-[#b6a68d] space-y-1">
-                  {evalResult.lockReasons.map((reason, idx) => (
-                    <p key={idx} className="flex items-center gap-1.5">
-                      <Lock size={12} className="text-[#8e7f69] shrink-0" />
-                      <span>{reason}</span>
-                    </p>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Potential Realm Stakes */}
-            {(node.worldChanges?.length > 0 || (node.factionDeltas && Object.keys(node.factionDeltas).length > 0)) && (
-              <div className="pt-4 border-t border-[#e8ce9e]/12 space-y-2">
-                <h4 className="text-[11px] font-semibold uppercase tracking-widest text-[#b6a68d]">
-                  Realm Consequences
-                </h4>
-                <ul className="space-y-1 text-xs text-[#ddd0b8]">
-                  {node.worldChanges.map((change, idx) => (
-                    <li key={idx}>· {change.summary}</li>
-                  ))}
-                  {node.factionDeltas &&
-                    Object.entries(node.factionDeltas).map(([fid, delta]) => {
-                      const num = Number(delta);
-                      return (
-                        <li key={fid} className="text-[#b6a68d] font-mono tabular-nums">
-                          · {fid} standing {num > 0 ? `+${num}` : num}
-                        </li>
-                      );
-                    })}
-                </ul>
-              </div>
-            )}
-          </div>
-
-          <div className="pt-4 border-t border-[#e8ce9e]/14 flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              {!isDone && evalResult.canChoose && !isFocused && (
-                <button
-                  type="button"
-                  data-testid={`activate-story-${node.id}`}
-                  onClick={() => onChooseStoryNode(node.id)}
-                  className="px-4 py-2 rounded-lg bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-xs uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <Bookmark size={13} />
-                  <span>Track Story Objective</span>
-                </button>
-              )}
-              {node.locationId && (
-                <button
-                  type="button"
-                  onClick={() => onOpenLocationOnMap(node.locationId!)}
-                  className="px-3.5 py-2 rounded-lg bg-[#241d17] hover:bg-[#2d251d] text-[#f4ead5] border border-[#e8ce9e]/16 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <MapPin size={13} className="text-[#dfb563]" />
-                  <span>View on Map</span>
-                </button>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('story')}
-              className="px-3 py-2 rounded-lg text-xs text-[#b6a68d] hover:text-[#f4ead5] flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <GitBranch size={13} />
-              <span>Open Story Tree</span>
-            </button>
-          </div>
+        <div className="h-full flex items-center justify-center text-sm text-[#b6a68d]">
+          Select a quest from your journal to inspect its objectives and connected story arcs.
         </div>
       );
     }
 
-    if (selectedQuest) {
-      const progress = questState.activeQuests[selectedQuest.id];
-      const isCompleted =
-        completedIds.includes(selectedQuest.id) || Boolean(progress?.isCompleted);
-      const isActive = Boolean(progress && !isCompleted);
+    const progress = questState.activeQuests[selectedQuest.id];
+    const isCompleted =
+      completedIds.includes(selectedQuest.id) || Boolean(progress?.isCompleted);
+    const isActive = Boolean(progress && !isCompleted);
 
-      const { step } = resolveCurrentQuestStep(selectedQuest, progress);
-      const worldLeads = isActive ? getActiveQuestWorldLeads(selectedQuest, progress) : [];
-      const isEligible = !isActive && !isCompleted
+    const { step } = resolveCurrentQuestStep(selectedQuest, progress);
+    const worldLeads = isActive ? getActiveQuestWorldLeads(selectedQuest, progress) : [];
+    const isEligible =
+      !isActive && !isCompleted
         ? evaluateQuestConditions(
             selectedQuest,
             playerAgent,
@@ -452,213 +304,304 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
             questState
           )
         : false;
-      const startLocName =
-        worldNodes[selectedQuest.starterCard.locationId]?.name || 'The Realm';
-      const completedObjectives = progress?.completedObjectives || [];
-      const branchHistory = progress?.branchHistory || [];
+    const lockReasons = !isActive && !isCompleted && !isEligible
+      ? describeLockReasons(selectedQuest)
+      : [];
+    const startLocName =
+      worldNodes[selectedQuest.starterCard.locationId]?.name || 'The Realm';
+    const completedObjectives = progress?.completedObjectives || [];
+    const branchHistory = progress?.branchHistory || [];
+    const chainLinks = questLinksById[selectedQuest.id] || { prereqs: [], unlocks: [] };
+    const hasChain = chainLinks.prereqs.length > 0 || chainLinks.unlocks.length > 0;
+    const impact = selectedQuest.worldImpact;
+    const hasWorldImpact = Boolean(
+      impact &&
+        ((impact.worldChanges && impact.worldChanges.length > 0) ||
+          (impact.factionDeltas && Object.keys(impact.factionDeltas).length > 0))
+    );
 
-      return (
-        <div className="flex flex-col h-full justify-between gap-6">
-          <div className="space-y-5">
-            {/* Quest Title Header */}
-            <div className="flex items-start gap-3.5">
-              <img
-                src={assetService.getAvatarUrl(
-                  (isActive ? step?.icon : null) || selectedQuest.starterCard.icon
+    return (
+      <div className="flex flex-col h-full justify-between gap-6">
+        <div className="space-y-5">
+          {/* Quest Title Header */}
+          <div className="flex items-start gap-3.5">
+            <img
+              src={assetService.getAvatarUrl(
+                (isActive ? step?.icon : null) || selectedQuest.starterCard.icon
+              )}
+              alt={selectedQuest.title}
+              className="w-14 h-14 rounded-xl object-cover border border-[#e8ce9e]/20 shrink-0 bg-[#120f0c]"
+            />
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium uppercase tracking-widest text-[#dfb563]">
+                {isCompleted
+                  ? 'Completed Quest'
+                  : isActive
+                  ? 'Active Quest'
+                  : 'Available Quest'}
+                {progress?.activePathLabel ? ` · ${progress.activePathLabel}` : ''}
+                {!isActive && !isCompleted ? ` · ${startLocName}` : ''}
+              </p>
+              <h3 className="text-xl font-serif font-semibold text-[#f4ead5] mt-0.5 leading-snug">
+                {selectedQuest.title}
+              </h3>
+              <p className="text-xs text-[#b6a68d] mt-1 font-mono tabular-nums flex flex-wrap items-center gap-3">
+                <span className="inline-flex items-center gap-1 text-[#dfb563]">
+                  <Coins size={11} /> +{selectedQuest.rewards.gold} Gold
+                </span>
+                <span className="inline-flex items-center gap-1 text-[#59a976]">
+                  <Sparkles size={11} /> +{selectedQuest.rewards.xp} XP
+                </span>
+                {selectedQuest.steps.length > 1 && (
+                  <span className="text-[#9d8e77]">
+                    {selectedQuest.steps.length} stages
+                  </span>
                 )}
-                alt={selectedQuest.title}
-                className="w-14 h-14 rounded-xl object-cover border border-[#e8ce9e]/20 shrink-0 bg-[#120f0c]"
-              />
-              <div className="min-w-0">
-                <p className="text-[11px] font-medium uppercase tracking-widest text-[#dfb563]">
-                  {isCompleted
-                    ? 'Completed Quest'
-                    : isActive
-                    ? 'Active Quest'
-                    : 'Available Quest'}
-                  {progress?.activePathLabel ? ` · ${progress.activePathLabel}` : ''}
-                  {!isActive && !isCompleted ? ` · ${startLocName}` : ''}
-                </p>
-                <h3 className="text-xl font-serif font-semibold text-[#f4ead5] mt-0.5 leading-snug">
-                  {selectedQuest.title}
-                </h3>
-                <p className="text-xs text-[#b6a68d] mt-1 font-mono tabular-nums flex items-center gap-3">
-                  <span className="inline-flex items-center gap-1 text-[#dfb563]">
-                    <Coins size={11} /> +{selectedQuest.rewards.gold} Gold
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-[#59a976]">
-                    <Sparkles size={11} /> +{selectedQuest.rewards.xp} XP
-                  </span>
-                </p>
-              </div>
+              </p>
             </div>
+          </div>
 
-            <p className="text-sm text-[#ddd0b8] leading-relaxed">
-              {isCompleted && progress?.endingSummary
-                ? progress.endingSummary
-                : selectedQuest.summary}
-            </p>
+          <p className="text-sm text-[#ddd0b8] leading-relaxed">
+            {isCompleted && progress?.endingSummary
+              ? progress.endingSummary
+              : selectedQuest.summary}
+          </p>
 
-            {/* Objectives Checklist */}
-            <div className="pt-4 border-t border-[#e8ce9e]/12 space-y-3">
-              <h4 className="text-[11px] font-semibold uppercase tracking-widest text-[#b6a68d]">
-                Objectives
+          {/* Connected Story Chain (Follows / Unlocks) */}
+          {hasChain && (
+            <div className="pt-4 border-t border-[#e8ce9e]/12 space-y-2">
+              <h4 className="text-[11px] font-semibold uppercase tracking-widest text-[#b6a68d] flex items-center gap-1.5">
+                <Link2 size={12} className="text-[#dfb563]" />
+                <span>Connected Quests</span>
               </h4>
-
-              <div className="space-y-2.5">
-                {isActive && step && (
-                  <div className="flex items-start gap-2.5 text-sm">
-                    <span
-                      aria-hidden="true"
-                      className="mt-1.5 w-2 h-2 rotate-45 bg-[#dfb563] shrink-0"
-                    />
-                    <div>
-                      <p className="text-[#f4ead5] font-medium leading-snug">
-                        {step.objective}
-                      </p>
-                      <p className="text-xs text-[#b6a68d] mt-0.5">
-                        {step.targetName}
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {!isActive && !isCompleted && selectedQuest.steps[0] && (
-                  <div className="flex items-start gap-2.5 text-sm">
-                    <span
-                      aria-hidden="true"
-                      className="mt-1.5 w-2 h-2 rotate-45 border border-[#dfb563] shrink-0"
-                    />
-                    <div>
-                      <p className="text-[#f4ead5] font-medium leading-snug">
-                        {selectedQuest.steps[0].objective}
-                      </p>
-                      <p className="text-xs text-[#b6a68d] mt-0.5">
-                        Begins at {startLocName}
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {isCompleted && (
-                  <div className="flex items-start gap-2.5 text-sm">
-                    <CheckCircle2 size={16} className="text-[#59a976] shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-[#a5dcba] font-medium">
-                        {progress?.endingTitle ||
-                          selectedQuest.worldImpact?.chronicleTitle ||
-                          'Quest Resolved'}
-                      </p>
-                      {selectedQuest.worldImpact?.chronicleSummary && (
-                        <p className="text-xs text-[#b6a68d] mt-0.5">
-                          {selectedQuest.worldImpact.chronicleSummary}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {completedObjectives.map((obj, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-start gap-2.5 text-xs text-[#9d8e77]"
+              <div className="space-y-1.5 text-xs">
+                {chainLinks.prereqs.map((prereq) => {
+                  const done = completedIds.includes(prereq.id);
+                  return (
+                    <button
+                      key={prereq.id}
+                      type="button"
+                      onClick={() => setSelectedQuestId(prereq.id)}
+                      className="w-full text-left px-2.5 py-1.5 rounded-lg bg-[#14100d] hover:bg-[#221c16] border border-[#e8ce9e]/12 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                    >
+                      <span className="text-[#b6a68d] truncate">
+                        Follows:{' '}
+                        <span className="text-[#f4ead5] font-medium">{prereq.title}</span>
+                      </span>
+                      <span
+                        className={`text-[10px] font-mono shrink-0 ${
+                          done ? 'text-[#59a976]' : 'text-[#dfb563]'
+                        }`}
+                      >
+                        {done ? 'Completed' : 'Required'}
+                      </span>
+                    </button>
+                  );
+                })}
+                {chainLinks.unlocks.map((nextQuest) => (
+                  <button
+                    key={nextQuest.id}
+                    type="button"
+                    onClick={() => setSelectedQuestId(nextQuest.id)}
+                    className="w-full text-left px-2.5 py-1.5 rounded-lg bg-[#14100d] hover:bg-[#221c16] border border-[#e8ce9e]/12 flex items-center justify-between gap-2 transition-colors cursor-pointer"
                   >
-                    <CheckCircle2 size={14} className="text-[#59a976]/85 shrink-0 mt-0.5" />
-                    <span className="line-through leading-relaxed">{obj}</span>
-                  </div>
+                    <span className="text-[#b6a68d] truncate">
+                      Connects to:{' '}
+                      <span className="text-[#f4ead5] font-medium">{nextQuest.title}</span>
+                    </span>
+                    <ArrowRight size={12} className="text-[#dfb563] shrink-0" />
+                  </button>
                 ))}
               </div>
             </div>
+          )}
 
-            {/* Nonlinear Path & World Encounter Notes */}
-            {branchHistory.length > 0 && (
-              <div className="pt-4 border-t border-[#e8ce9e]/12 space-y-2">
-                <h4 className="text-[11px] font-semibold uppercase tracking-widest text-[#b6a68d] flex items-center gap-1.5">
-                  <Route size={12} className="text-[#dfb563]" />
-                  <span>Journal Notes</span>
-                </h4>
-                <ul className="space-y-2 text-xs text-[#ddd0b8]">
-                  {branchHistory.slice(-4).map((entry, idx) => (
-                    <li key={idx} className="leading-relaxed">
-                      <span className="text-[#dfb563] font-medium">{entry.source}:</span>{' '}
-                      {entry.summary}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+          {/* Objectives Checklist */}
+          <div className="pt-4 border-t border-[#e8ce9e]/12 space-y-3">
+            <h4 className="text-[11px] font-semibold uppercase tracking-widest text-[#b6a68d]">
+              Objectives
+            </h4>
 
-            {/* World Card Leads */}
-            {isActive && worldLeads.length > 0 && (
-              <div className="pt-4 border-t border-[#e8ce9e]/12 space-y-2">
-                <h4 className="text-[11px] font-semibold uppercase tracking-widest text-[#b6a68d] flex items-center gap-1.5">
-                  <Eye size={12} className="text-[#dfb563]" />
-                  <span>Leads in the Realm</span>
-                </h4>
-                <ul className="space-y-1.5 text-xs text-[#b6a68d] leading-relaxed">
-                  {worldLeads.map((hint, idx) => (
-                    <li key={idx}>· {hint}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-
-          {/* Primary Quest CTA */}
-          <div className="pt-4 border-t border-[#e8ce9e]/14 flex flex-wrap items-center justify-between gap-2.5">
-            {isActive ? (
-              <button
-                type="button"
-                data-testid={`resume-quest-${selectedQuest.id}`}
-                onClick={() => onResumeQuest(selectedQuest.id)}
-                className="px-4 py-2 rounded-lg bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-xs uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-              >
-                <Play size={13} />
-                <span>Continue Quest</span>
-              </button>
-            ) : isCompleted ? (
-              <span className="text-xs font-medium text-[#59a976] flex items-center gap-1.5">
-                <CheckCircle2 size={14} />
-                <span>Recorded in Realm Chronicle</span>
-              </span>
-            ) : isEligible ? (
-              <button
-                type="button"
-                data-testid={`accept-quest-${selectedQuest.id}`}
-                onClick={() => onAcceptQuest(selectedQuest.id)}
-                className="px-4 py-2 rounded-lg bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-xs uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-              >
-                <Play size={13} />
-                <span>Begin Quest</span>
-              </button>
-            ) : (
-              <span className="text-xs text-[#8e7f69] flex items-center gap-1.5">
-                <Lock size={13} />
-                <span>Requirements not yet met</span>
-              </span>
-            )}
-
-            {selectedQuest.starterCard.locationId &&
-              worldNodes[selectedQuest.starterCard.locationId] && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    onOpenLocationOnMap(selectedQuest.starterCard.locationId)
-                  }
-                  className="px-3 py-2 rounded-lg bg-[#241d17] hover:bg-[#2d251d] text-[#f4ead5] border border-[#e8ce9e]/16 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <MapPin size={12} className="text-[#dfb563]" />
-                  <span>{startLocName}</span>
-                </button>
+            <div className="space-y-2.5">
+              {isActive && step && (
+                <div className="flex items-start gap-2.5 text-sm">
+                  <span
+                    aria-hidden="true"
+                    className="mt-1.5 w-2 h-2 rotate-45 bg-[#dfb563] shrink-0"
+                  />
+                  <div>
+                    <p className="text-[#f4ead5] font-medium leading-snug">
+                      {step.objective}
+                    </p>
+                    <p className="text-xs text-[#b6a68d] mt-0.5">{step.targetName}</p>
+                  </div>
+                </div>
               )}
-          </div>
-        </div>
-      );
-    }
 
-    return (
-      <div className="h-full flex items-center justify-center text-sm text-[#b6a68d]">
-        Select an objective or quest from the journal to inspect its details.
+              {!isActive && !isCompleted && selectedQuest.steps[0] && (
+                <div className="flex items-start gap-2.5 text-sm">
+                  <span
+                    aria-hidden="true"
+                    className="mt-1.5 w-2 h-2 rotate-45 border border-[#dfb563] shrink-0"
+                  />
+                  <div>
+                    <p className="text-[#f4ead5] font-medium leading-snug">
+                      {selectedQuest.steps[0].objective}
+                    </p>
+                    <p className="text-xs text-[#b6a68d] mt-0.5">
+                      Begins at {startLocName}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {isCompleted && (
+                <div className="flex items-start gap-2.5 text-sm">
+                  <CheckCircle2 size={16} className="text-[#59a976] shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-[#a5dcba] font-medium">
+                      {progress?.endingTitle ||
+                        selectedQuest.worldImpact?.chronicleTitle ||
+                        'Quest Resolved'}
+                    </p>
+                    {selectedQuest.worldImpact?.chronicleSummary && (
+                      <p className="text-xs text-[#b6a68d] mt-0.5">
+                        {selectedQuest.worldImpact.chronicleSummary}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {completedObjectives.map((obj, idx) => (
+                <div
+                  key={idx}
+                  className="flex items-start gap-2.5 text-xs text-[#9d8e77]"
+                >
+                  <CheckCircle2 size={14} className="text-[#59a976]/85 shrink-0 mt-0.5" />
+                  <span className="line-through leading-relaxed">{obj}</span>
+                </div>
+              ))}
+
+              {lockReasons.length > 0 && (
+                <div className="pt-2 space-y-1 text-xs text-[#b6a68d]">
+                  {lockReasons.map((reason, idx) => (
+                    <p key={idx} className="flex items-center gap-1.5">
+                      <Lock size={12} className="text-[#dfb563] shrink-0" />
+                      <span>{reason}</span>
+                    </p>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Realm & Faction Consequences */}
+          {hasWorldImpact && impact && (
+            <div className="pt-4 border-t border-[#e8ce9e]/12 space-y-2">
+              <h4 className="text-[11px] font-semibold uppercase tracking-widest text-[#b6a68d]">
+                Realm &amp; Faction Consequences
+              </h4>
+              <ul className="space-y-1 text-xs text-[#ddd0b8]">
+                {(impact.worldChanges || []).map((change, idx) => (
+                  <li key={idx}>· {change.summary}</li>
+                ))}
+                {impact.factionDeltas &&
+                  Object.entries(impact.factionDeltas).map(([fid, delta]) => {
+                    const num = Number(delta);
+                    const factionLabel = factionNameMap[fid] || fid;
+                    return (
+                      <li key={fid} className="text-[#b6a68d] font-mono tabular-nums">
+                        · {factionLabel} standing {num > 0 ? `+${num}` : num}
+                      </li>
+                    );
+                  })}
+              </ul>
+            </div>
+          )}
+
+          {/* Nonlinear Path & World Encounter Notes */}
+          {branchHistory.length > 0 && (
+            <div className="pt-4 border-t border-[#e8ce9e]/12 space-y-2">
+              <h4 className="text-[11px] font-semibold uppercase tracking-widest text-[#b6a68d] flex items-center gap-1.5">
+                <Route size={12} className="text-[#dfb563]" />
+                <span>Journal Notes</span>
+              </h4>
+              <ul className="space-y-2 text-xs text-[#ddd0b8]">
+                {branchHistory.slice(-4).map((entry, idx) => (
+                  <li key={idx} className="leading-relaxed">
+                    <span className="text-[#dfb563] font-medium">{entry.source}:</span>{' '}
+                    {entry.summary}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* World Card Leads */}
+          {isActive && worldLeads.length > 0 && (
+            <div className="pt-4 border-t border-[#e8ce9e]/12 space-y-2">
+              <h4 className="text-[11px] font-semibold uppercase tracking-widest text-[#b6a68d] flex items-center gap-1.5">
+                <Eye size={12} className="text-[#dfb563]" />
+                <span>Leads in the Realm</span>
+              </h4>
+              <ul className="space-y-1.5 text-xs text-[#b6a68d] leading-relaxed">
+                {worldLeads.map((hint, idx) => (
+                  <li key={idx}>· {hint}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+
+        {/* Primary Quest CTA */}
+        <div className="pt-4 border-t border-[#e8ce9e]/14 flex flex-wrap items-center justify-between gap-2.5">
+          {isActive ? (
+            <button
+              type="button"
+              data-testid={`resume-quest-${selectedQuest.id}`}
+              onClick={() => onResumeQuest(selectedQuest.id)}
+              className="px-4 py-2 rounded-lg bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-xs uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Play size={13} />
+              <span>Continue Quest</span>
+            </button>
+          ) : isCompleted ? (
+            <span className="text-xs font-medium text-[#59a976] flex items-center gap-1.5">
+              <CheckCircle2 size={14} />
+              <span>Recorded in Realm Chronicle</span>
+            </span>
+          ) : isEligible ? (
+            <button
+              type="button"
+              data-testid={`accept-quest-${selectedQuest.id}`}
+              onClick={() => onAcceptQuest(selectedQuest.id)}
+              className="px-4 py-2 rounded-lg bg-[#dfb563] hover:bg-[#ecc981] text-[#120f0c] font-semibold text-xs uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Play size={13} />
+              <span>Begin Quest</span>
+            </button>
+          ) : (
+            <span className="text-xs text-[#8e7f69] flex items-center gap-1.5">
+              <Lock size={13} />
+              <span>{lockReasons[0] || 'Requirements not yet met'}</span>
+            </span>
+          )}
+
+          {selectedQuest.starterCard.locationId &&
+            worldNodes[selectedQuest.starterCard.locationId] && (
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenLocationOnMap(selectedQuest.starterCard.locationId)
+                }
+                className="px-3 py-2 rounded-lg bg-[#241d17] hover:bg-[#2d251d] text-[#f4ead5] border border-[#e8ce9e]/16 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <MapPin size={12} className="text-[#dfb563]" />
+                <span>{startLocName}</span>
+              </button>
+            )}
+        </div>
       </div>
     );
   };
@@ -668,7 +611,7 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
       data-testid="realm-chronicle-modal"
       className="flex-1 min-h-0 flex flex-col bg-[#120f0c] overflow-hidden"
     >
-      {/* Realm Pulse Summary Strip (Unboxed Tabular Metrics) */}
+      {/* Realm Pulse Summary Strip */}
       <div className="px-4 sm:px-5 py-3 border-b border-[#e8ce9e]/12 bg-[#16120e] grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
         <div className="flex flex-col">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-[#9d8e77]">
@@ -726,14 +669,14 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
 
         <div className="flex flex-col">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-[#9d8e77]">
-            Active Story Focus
+            Quest Progress
           </span>
           <div className="flex items-baseline gap-2 mt-0.5 min-w-0">
-            <span className="text-sm font-serif font-semibold text-[#dfb563] truncate">
-              {activeStoryNode ? activeStoryNode.title : 'None Active'}
+            <span className="text-lg font-mono font-bold text-[#dfb563] tabular-nums">
+              {completedQuests.length}/{quests.length}
             </span>
-            <span className="text-[11px] font-mono text-[#9d8e77] tabular-nums shrink-0">
-              Turn {turnCount}
+            <span className="text-[11px] text-[#b6a68d] truncate">
+              {activeProgressList.length} active · Turn {turnCount}
             </span>
           </div>
         </div>
@@ -801,7 +744,7 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
                       />
                     </div>
 
-                    {/* Unboxed Metadata Line */}
+                    {/* Metadata Line */}
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#b6a68d]">
                       <span className="truncate">
                         {leader ? `Envoy: ${leader.name}` : faction.description}
@@ -883,7 +826,7 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
           <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
             {filteredChronicle.length === 0 ? (
               <div className="p-6 rounded-xl bg-[#1b1612] border border-[#e8ce9e]/12 text-center text-xs text-[#b6a68d]">
-                No chronicle records in this category yet. Complete Story Tree focuses, Quests, or encounters to shape realm history.
+                No chronicle records in this category yet. Complete quests or encounters to shape realm history.
               </div>
             ) : (
               filteredChronicle.map((entry) => {
@@ -1043,33 +986,13 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
   };
 
   const headerTitle =
-    activeTab === 'story'
-      ? 'Realm Story Tree'
-      : activeTab === 'chronicle'
-        ? 'Chronicle & Factions'
-        : activeTab === 'narratives'
-          ? 'Cutscenes'
-          : 'Journal & Objectives';
+    activeTab === 'chronicle'
+      ? 'Factions & Chronicle'
+      : activeTab === 'narratives'
+        ? 'Cutscenes'
+        : 'Quests & Storylines';
 
   const renderHeaderCues = () => {
-    if (activeTab === 'story') {
-      return (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#b6a68d] mt-0.5">
-          <span className="inline-flex items-center gap-1">
-            <GitBranch size={11} className="text-[#dfb563]" />
-            <span>Branches</span>
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Shield size={11} className="text-[#dfb563]" />
-            <span>Alliances</span>
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Sparkles size={11} className="text-[#dfb563]" />
-            <span>Doctrines</span>
-          </span>
-        </div>
-      );
-    }
     if (activeTab === 'chronicle') {
       return (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#b6a68d] mt-0.5">
@@ -1102,7 +1025,7 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
           </span>
           <span className="inline-flex items-center gap-1">
             <Feather size={11} className="text-[#dfb563]" />
-            <span>Writings</span>
+            <span>Chronicle</span>
           </span>
         </div>
       );
@@ -1114,12 +1037,12 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
           <span>Quests</span>
         </span>
         <span className="inline-flex items-center gap-1">
-          <Compass size={11} className="text-[#dfb563]" />
-          <span>Leads</span>
+          <Link2 size={11} className="text-[#dfb563]" />
+          <span>Connected Arcs</span>
         </span>
         <span className="inline-flex items-center gap-1">
           <Route size={11} className="text-[#dfb563]" />
-          <span>Branches</span>
+          <span>Consequences</span>
         </span>
       </div>
     );
@@ -1129,16 +1052,12 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
     <div className="fixed inset-0 z-50 bg-[#0b0907]/85 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4 select-none">
       <div
         data-testid="quest-journal-modal"
-        className={`w-full ${
-          activeTab === 'story' ? 'max-w-[1160px] h-[88vh]' : 'max-w-5xl h-[86vh]'
-        } bg-[#1b1612] border border-[#e8ce9e]/18 rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-all`}
+        className="w-full max-w-5xl h-[86vh] bg-[#1b1612] border border-[#e8ce9e]/18 rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-all"
       >
         {/* Unified Journal Header */}
         <div className="px-4 sm:px-5 py-3.5 border-b border-[#e8ce9e]/14 bg-[#241d17] flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            {activeTab === 'story' ? (
-              <GitBranch size={18} className="text-[#dfb563] shrink-0" />
-            ) : activeTab === 'chronicle' ? (
+            {activeTab === 'chronicle' ? (
               <BookOpen size={18} className="text-[#dfb563] shrink-0" />
             ) : activeTab === 'narratives' ? (
               <Film size={18} className="text-[#dfb563] shrink-0" />
@@ -1166,20 +1085,7 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
                 }`}
               >
                 <ScrollText size={13} />
-                <span>Objectives</span>
-              </button>
-              <button
-                type="button"
-                data-testid="tab-story-tree"
-                onClick={() => setActiveTab('story')}
-                className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
-                  activeTab === 'story'
-                    ? 'bg-[#dfb563] text-[#120f0c]'
-                    : 'text-[#b6a68d] hover:text-[#f4ead5]'
-                }`}
-              >
-                <GitBranch size={13} />
-                <span>Story Tree</span>
+                <span>Quests</span>
               </button>
               <button
                 type="button"
@@ -1192,7 +1098,7 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
                 }`}
               >
                 <BookOpen size={13} />
-                <span>Chronicle &amp; Factions</span>
+                <span>Factions &amp; Chronicle</span>
               </button>
               <button
                 type="button"
@@ -1205,7 +1111,7 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
                 }`}
               >
                 <Film size={13} />
-                <span>Cinematics &amp; Writings</span>
+                <span>Cutscenes</span>
               </button>
             </div>
 
@@ -1221,104 +1127,14 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
         </div>
 
         {/* Body */}
-        {activeTab === 'story' ? (
-          <div className="flex-1 min-h-0 p-3 sm:p-4 bg-[#120f0c] overflow-hidden">
-            <StoryTreeView
-              nodes={storyNodes}
-              storyTreeState={storyTreeState}
-              worldNodes={worldNodes}
-              agentsMap={agentsMap}
-              playerAgent={playerAgent}
-              currentLocationId={currentLocation?.id}
-              onChooseStoryNode={onChooseStoryNode}
-              onOpenLocationOnMap={onOpenLocationOnMap}
-            />
-          </div>
-        ) : activeTab === 'chronicle' ? (
+        {activeTab === 'chronicle' ? (
           renderChronicleTab()
         ) : activeTab === 'narratives' ? (
           renderNarrativesTab()
         ) : (
           <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 bg-[#120f0c] overflow-y-auto lg:overflow-hidden">
-            {/* Left Index: Story Objectives & Quests */}
+            {/* Left Index: Unified Quests (Active, Available, Completed) */}
             <aside className="lg:col-span-5 border-b lg:border-b-0 lg:border-r border-[#e8ce9e]/12 lg:overflow-y-auto p-3.5 sm:p-4 space-y-5">
-              {/* Story Objectives */}
-              <section>
-                <h3 className="text-[10px] font-semibold uppercase tracking-widest text-[#dfb563] mb-2 flex items-center gap-1.5 px-1">
-                  <Bookmark size={12} />
-                  <span>Story Objectives</span>
-                </h3>
-                {!activeStoryEntry && availableStoryEntries.length === 0 ? (
-                  <p className="text-xs text-[#8e7f69] px-2 py-1.5">
-                    No open story objectives right now. Check the Story Tree for new paths.
-                  </p>
-                ) : (
-                  <div className="space-y-1">
-                    {activeStoryEntry && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSelected({ kind: 'story', id: activeStoryEntry.node.id })
-                        }
-                        className={`w-full text-left px-3 py-2.5 rounded-xl transition-colors cursor-pointer flex items-start gap-2.5 ${
-                          selected?.kind === 'story' &&
-                          selected.id === activeStoryEntry.node.id
-                            ? 'bg-[#241d17] border border-[#dfb563]/55'
-                            : 'bg-[#1b1612]/80 border border-transparent hover:border-[#e8ce9e]/16'
-                        }`}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="mt-1.5 w-2 h-2 rotate-45 bg-[#dfb563] shrink-0"
-                        />
-                        <div className="min-w-0">
-                          <div className="text-sm font-serif font-semibold text-[#f4ead5] truncate">
-                            {activeStoryEntry.node.title}
-                          </div>
-                          <div className="text-[11px] text-[#b6a68d] truncate mt-0.5">
-                            {activeStoryEntry.node.worldObjectiveHint ||
-                              activeStoryEntry.node.subtitle}
-                          </div>
-                        </div>
-                      </button>
-                    )}
-
-                    {availableStoryEntries.map(({ node }) => {
-                      const isSel = selected?.kind === 'story' && selected.id === node.id;
-                      const locName = node.locationId
-                        ? worldNodes[node.locationId]?.name
-                        : null;
-                      return (
-                        <button
-                          key={node.id}
-                          type="button"
-                          onClick={() => setSelected({ kind: 'story', id: node.id })}
-                          className={`w-full text-left px-3 py-2 rounded-xl transition-colors cursor-pointer flex items-start gap-2.5 ${
-                            isSel
-                              ? 'bg-[#241d17] border border-[#dfb563]/55'
-                              : 'border border-transparent hover:bg-[#1b1612]'
-                          }`}
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="mt-1.5 w-2 h-2 rotate-45 border border-[#dfb563]/80 shrink-0"
-                          />
-                          <div className="min-w-0">
-                            <div className="text-sm font-serif font-medium text-[#e5d7be] truncate">
-                              {node.title}
-                            </div>
-                            <div className="text-[11px] text-[#9d8e77] truncate mt-0.5">
-                              {BRANCH_LABELS[node.branch] || 'Story'}
-                              {locName ? ` · ${locName}` : ''}
-                            </div>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-
               {/* Active Quests */}
               <section>
                 <h3 className="text-[10px] font-semibold uppercase tracking-widest text-[#dfb563] mb-2 flex items-center gap-1.5 px-1">
@@ -1327,7 +1143,7 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
                 </h3>
                 {activeProgressList.length === 0 ? (
                   <p className="text-xs text-[#8e7f69] px-2 py-1.5">
-                    No active quests. Accept a quest starter card or begin one below.
+                    No active quests yet. Accept a quest starter card in the world or begin one below.
                   </p>
                 ) : (
                   <div className="space-y-1">
@@ -1335,14 +1151,16 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
                       const quest = quests.find((q) => q.id === prog.questId);
                       if (!quest) return null;
                       const { step } = resolveCurrentQuestStep(quest, prog);
-                      const isSel = selected?.kind === 'quest' && selected.id === quest.id;
+                      const isSel = selectedQuestId === quest.id;
+                      const links = questLinksById[quest.id];
+                      const hasNext = Boolean(links && links.unlocks.length > 0);
 
                       return (
                         <button
                           key={quest.id}
                           type="button"
                           data-testid={`journal-active-quest-${quest.id}`}
-                          onClick={() => setSelected({ kind: 'quest', id: quest.id })}
+                          onClick={() => setSelectedQuestId(quest.id)}
                           className={`w-full text-left px-3 py-2.5 rounded-xl transition-colors cursor-pointer flex items-start gap-2.5 ${
                             isSel
                               ? 'bg-[#241d17] border border-[#dfb563]/55'
@@ -1353,9 +1171,18 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
                             aria-hidden="true"
                             className="mt-1.5 w-2 h-2 rotate-45 bg-[#dfb563] shrink-0"
                           />
-                          <div className="min-w-0">
-                            <div className="text-sm font-serif font-semibold text-[#f4ead5] truncate">
-                              {quest.title}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-sm font-serif font-semibold text-[#f4ead5] truncate">
+                                {quest.title}
+                              </span>
+                              {hasNext && (
+                                <Link2
+                                  size={11}
+                                  className="text-[#dfb563]/80 shrink-0"
+                                  aria-label="Connects to further quests"
+                                />
+                              )}
                             </div>
                             <div className="text-[11px] text-[#b6a68d] truncate mt-0.5">
                               {prog.activePathLabel
@@ -1385,15 +1212,21 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
                         agentsMap,
                         questState
                       );
-                      const isSel = selected?.kind === 'quest' && selected.id === quest.id;
+                      const isSel = selectedQuestId === quest.id;
                       const locName =
                         worldNodes[quest.starterCard.locationId]?.name || 'Realm';
+                      const links = questLinksById[quest.id];
+                      const firstPrereq = links?.prereqs.find((p) => !completedIds.includes(p.id));
+                      const hasChainLink = Boolean(
+                        links && (links.prereqs.length > 0 || links.unlocks.length > 0)
+                      );
+
                       return (
                         <button
                           key={quest.id}
                           type="button"
                           data-testid={`journal-available-quest-${quest.id}`}
-                          onClick={() => setSelected({ kind: 'quest', id: quest.id })}
+                          onClick={() => setSelectedQuestId(quest.id)}
                           className={`w-full text-left px-3 py-2 rounded-xl transition-colors cursor-pointer flex items-start gap-2.5 ${
                             isSel
                               ? 'bg-[#241d17] border border-[#dfb563]/55'
@@ -1408,17 +1241,29 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
                           ) : (
                             <Lock size={12} className="mt-1 text-[#70624f] shrink-0" />
                           )}
-                          <div className="min-w-0">
-                            <div
-                              className={`text-sm font-serif font-medium truncate ${
-                                isEligible ? 'text-[#e5d7be]' : 'text-[#8e7f69]'
-                              }`}
-                            >
-                              {quest.title}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`text-sm font-serif font-medium truncate ${
+                                  isEligible ? 'text-[#e5d7be]' : 'text-[#8e7f69]'
+                                }`}
+                              >
+                                {quest.title}
+                              </span>
+                              {hasChainLink && (
+                                <Link2
+                                  size={11}
+                                  className="text-[#9d8e77] shrink-0"
+                                  aria-label="Part of a connected quest arc"
+                                />
+                              )}
                             </div>
                             <div className="text-[11px] text-[#9d8e77] truncate mt-0.5">
-                              {locName}
-                              {!isEligible ? ' · Locked' : ''}
+                              {firstPrereq
+                                ? `Follows: ${firstPrereq.title}`
+                                : !isEligible
+                                  ? `${locName} · Locked`
+                                  : locName}
                             </div>
                           </div>
                         </button>
@@ -1428,8 +1273,8 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
                 </section>
               )}
 
-              {/* Completed */}
-              {(completedQuests.length > 0 || completedStoryEntries.length > 0) && (
+              {/* Completed Quests */}
+              {completedQuests.length > 0 && (
                 <section>
                   <h3 className="text-[10px] font-semibold uppercase tracking-widest text-[#59a976] mb-2 flex items-center gap-1.5 px-1">
                     <CheckCircle2 size={12} />
@@ -1438,12 +1283,12 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
                   <div className="space-y-1">
                     {completedQuests.map((quest) => {
                       const prog = questState.activeQuests[quest.id];
-                      const isSel = selected?.kind === 'quest' && selected.id === quest.id;
+                      const isSel = selectedQuestId === quest.id;
                       return (
                         <button
                           key={quest.id}
                           type="button"
-                          onClick={() => setSelected({ kind: 'quest', id: quest.id })}
+                          onClick={() => setSelectedQuestId(quest.id)}
                           className={`w-full text-left px-3 py-2 rounded-xl transition-colors cursor-pointer flex items-start gap-2.5 ${
                             isSel
                               ? 'bg-[#241d17] border border-[#59a976]/45'
@@ -1460,34 +1305,6 @@ export const QuestJournalModal: React.FC<QuestJournalModalProps> = ({
                             </div>
                             <div className="text-[11px] text-[#9d8e77] truncate mt-0.5">
                               {prog?.endingTitle || 'Completed'}
-                            </div>
-                          </div>
-                        </button>
-                      );
-                    })}
-                    {completedStoryEntries.map(({ node }) => {
-                      const isSel = selected?.kind === 'story' && selected.id === node.id;
-                      return (
-                        <button
-                          key={node.id}
-                          type="button"
-                          onClick={() => setSelected({ kind: 'story', id: node.id })}
-                          className={`w-full text-left px-3 py-2 rounded-xl transition-colors cursor-pointer flex items-start gap-2.5 ${
-                            isSel
-                              ? 'bg-[#241d17] border border-[#59a976]/45'
-                              : 'border border-transparent hover:bg-[#1b1612]'
-                          }`}
-                        >
-                          <CheckCircle2
-                            size={13}
-                            className="mt-0.5 text-[#59a976] shrink-0"
-                          />
-                          <div className="min-w-0">
-                            <div className="text-sm font-serif font-medium text-[#d5c5ab] truncate">
-                              {node.title}
-                            </div>
-                            <div className="text-[11px] text-[#9d8e77] truncate mt-0.5">
-                              Story Objective
                             </div>
                           </div>
                         </button>

@@ -573,10 +573,9 @@ const App: React.FC = () => {
       ? questState.activeQuests[questState.activeTheaterQuestId] || null
       : null;
 
-    const activeQuestCount =
-      (Object.values(questState.activeQuests || {}) as ActiveQuestProgress[]).filter(
-        (p) => !p.isCompleted
-      ).length + (storyTreeState.activeNodeId ? 1 : 0);
+    const activeQuestCount = (
+      Object.values(questState.activeQuests || {}) as ActiveQuestProgress[]
+    ).filter((p) => !p.isCompleted).length;
 
     const characterHubIsOpen = isCharacterHubOpen(uiState);
     const resolvedCharacterTab = resolveCharacterHubTab(uiState, characterHubTab);

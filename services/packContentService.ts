@@ -24,6 +24,18 @@ import {
   GOTHAM_STORY_NODES,
   GOTHAM_WORLD_NODE_OVERRIDES_V2,
 } from './gothamStoryData';
+import {
+  MARIO_ACTIONS,
+  MARIO_ACTIVE_LOCATION_IDS,
+  MARIO_AGENTS,
+  MARIO_COMPACT_NODE_LABELS_V2,
+  MARIO_CONSEQUENCE_EVENTS,
+  MARIO_FACTIONS,
+  MARIO_NARRATIVES_EXTENDED,
+  MARIO_QUESTS,
+  MARIO_SPAWN_TABLE_V2,
+  MARIO_WORLD_NODE_OVERRIDES_V2,
+} from './marioStoryData';
 import { SPELLS } from '../static/spellData';
 import {
   ACT_ALCHEMY,
@@ -156,14 +168,14 @@ export const GOTHAM_HERO_CLASSES: HeroClassPreset[] = [
     tagline: 'Balanced Detective & Tactical Brawler',
     summary: 'An ordinary Gothamite who stumbles into the Batcave and adapts swiftly to forensic optics, batarangs, and martial arts.',
     defaultPortrait: 'batman.png',
-    baseAttributes: { str: 14, dex: 13, con: 13, int: 14, wis: 12, cha: 10 },
-    startingGold: 130,
+    baseAttributes: { str: 11, dex: 11, con: 11, int: 11, wis: 10, cha: 9 },
+    startingGold: 55,
     equipment: {
       mainHand: 'rusty_sword',
       offHand: 'wooden_shield',
     },
     bonusInventory: [
-      { itemId: 'potion_heal_minor', quantity: 2 },
+      { itemId: 'potion_heal_minor', quantity: 1 },
     ],
     knownSpells: [SPELLS.FIRE_BOLT, SPELLS.RAY_OF_FROST, SPELLS.MINOR_HEAL, SPELLS.MAGIC_MISSILE],
     knownAbilities: ['quick_slash', 'shield_bash', 'second_wind'],
@@ -175,15 +187,14 @@ export const GOTHAM_HERO_CLASSES: HeroClassPreset[] = [
     tagline: 'Heavy Street Brawler Turning Dark Knight',
     summary: 'Hardened in Narrows fight clubs; once clad in the Kevlar Batsuit, you wade straight through armed syndicate squads.',
     defaultPortrait: 'batman.png',
-    baseAttributes: { str: 16, dex: 10, con: 15, int: 10, wis: 11, cha: 11 },
-    startingGold: 115,
+    baseAttributes: { str: 13, dex: 9, con: 12, int: 9, wis: 10, cha: 9 },
+    startingGold: 45,
     equipment: {
       mainHand: 'warhammer',
       offHand: 'wooden_shield',
     },
     bonusInventory: [
-      { itemId: 'potion_heal_minor', quantity: 3 },
-      { itemId: 'gotham_fear_antidote', quantity: 1 },
+      { itemId: 'potion_heal_minor', quantity: 1 },
     ],
     knownSpells: [SPELLS.MINOR_HEAL],
     knownAbilities: ['quick_slash', 'power_strike', 'shield_bash', 'second_wind'],
@@ -195,14 +206,13 @@ export const GOTHAM_HERO_CLASSES: HeroClassPreset[] = [
     tagline: 'Agile Parkour Runner & Infiltrator',
     summary: 'You survived Gotham’s blackouts by running rooftops; with the Cowl and Grapnel, you strike from above without a sound.',
     defaultPortrait: 'oracle.png',
-    baseAttributes: { str: 10, dex: 16, con: 12, int: 11, wis: 11, cha: 14 },
-    startingGold: 145,
+    baseAttributes: { str: 9, dex: 13, con: 10, int: 10, wis: 10, cha: 11 },
+    startingGold: 65,
     equipment: {
       mainHand: 'dagger',
     },
     bonusInventory: [
-      { itemId: 'shortbow', quantity: 1 },
-      { itemId: 'potion_heal_minor', quantity: 2 },
+      { itemId: 'potion_heal_minor', quantity: 1 },
     ],
     knownSpells: [SPELLS.RAY_OF_FROST],
     knownAbilities: ['quick_slash', 'dirty_strike', 'kick', 'focus'],
@@ -214,14 +224,13 @@ export const GOTHAM_HERO_CLASSES: HeroClassPreset[] = [
     tagline: 'Systems Engineer & Gadget Specialist',
     summary: 'You built components for WayneTech without knowing their true buyer—until the Batcomputer opened its arsenal to you.',
     defaultPortrait: 'oracle.png',
-    baseAttributes: { str: 9, dex: 12, con: 11, int: 16, wis: 14, cha: 12 },
-    startingGold: 125,
+    baseAttributes: { str: 8, dex: 10, con: 10, int: 13, wis: 11, cha: 10 },
+    startingGold: 55,
     equipment: {
       mainHand: 'dagger',
     },
     bonusInventory: [
-      { itemId: 'potion_mana_minor', quantity: 3 },
-      { itemId: 'gotham_bat_emp', quantity: 1 },
+      { itemId: 'potion_mana_minor', quantity: 1 },
     ],
     knownSpells: [
       SPELLS.FIRE_BOLT,
@@ -240,15 +249,15 @@ export const GOTHAM_HERO_CLASSES: HeroClassPreset[] = [
     tagline: 'Former GCPD Investigator & Field Medic',
     summary: 'Kicked off the force for refusing Syndicate bribes; now you take up the fallen Batman’s gear to finish what the badge couldn’t.',
     defaultPortrait: 'gordon.png',
-    baseAttributes: { str: 13, dex: 11, con: 14, int: 11, wis: 15, cha: 12 },
-    startingGold: 120,
+    baseAttributes: { str: 11, dex: 10, con: 11, int: 10, wis: 12, cha: 10 },
+    startingGold: 50,
     equipment: {
       mainHand: 'warhammer',
       offHand: 'wooden_shield',
     },
     bonusInventory: [
-      { itemId: 'potion_heal_minor', quantity: 2 },
-      { itemId: 'potion_mana_minor', quantity: 2 },
+      { itemId: 'potion_heal_minor', quantity: 1 },
+      { itemId: 'potion_mana_minor', quantity: 1 },
     ],
     knownSpells: [SPELLS.MINOR_HEAL, SPELLS.SHIELD_OF_FAITH, SPELLS.FIRE_BOLT],
     knownAbilities: ['shield_bash', 'second_wind', 'focus'],
@@ -260,49 +269,49 @@ export const GOTHAM_HERO_ORIGINS: HeroOriginPreset[] = [
   {
     id: 'wayfarer',
     name: 'Crime Alley Survivor',
-    tagline: '+35 Credits · +1 CHA · Street Contacts',
+    tagline: '+15 Credits · +1 CHA · Street Contacts',
     summary: 'You grew up dodging syndicate shakedowns in Park Row. When Batman died, you swore someone had to fight back.',
     attributeBonuses: { cha: 1 },
-    bonusGold: 35,
-    bonusInventory: [{ itemId: 'gotham_smoke_pellet', quantity: 1 }],
-    factionStandingDeltas: { MERCHANTS: 8 },
-    npcRelationDeltas: { npc_merchant_eldric: 8 },
+    bonusGold: 15,
+    bonusInventory: [],
+    factionStandingDeltas: { SYNDICATE: 6 },
+    npcRelationDeltas: { npc_gotham_catwoman: 8 },
     originTag: 'crime_alley_survivor',
   },
   {
     id: 'citadel',
     name: 'Precinct Whistleblower',
-    tagline: '+1 STR · +1 CON · GCPD Respect',
+    tagline: '+1 CON · +10 Credits · GCPD Respect',
     summary: 'Years patrolling the Narrows forged your nerve and earned quiet loyalty from honest cops who miss the Bat.',
-    attributeBonuses: { str: 1, con: 1 },
-    bonusGold: 15,
+    attributeBonuses: { con: 1 },
+    bonusGold: 10,
     bonusInventory: [],
-    factionStandingDeltas: { KINGDOM: 10 },
-    npcRelationDeltas: { npc_guard_gorim: 10, npc_king_alaric: 6 },
+    factionStandingDeltas: { GCPD: 10 },
+    npcRelationDeltas: { npc_gotham_gordon: 10, npc_gotham_captain: 6 },
     originTag: 'gcpd_veteran',
   },
   {
     id: 'arcane',
     name: 'WayneTech Systems Analyst',
-    tagline: '+1 INT · +1 WIS · +2 Battery Cells',
+    tagline: '+1 INT · +1 Battery Cell · Clocktower Trust',
     summary: 'You repaired encrypted Wayne relays after hours—making the Batcomputer’s failsafe protocol feel eerily familiar.',
-    attributeBonuses: { int: 1, wis: 1 },
+    attributeBonuses: { int: 1 },
     bonusGold: 0,
-    bonusInventory: [{ itemId: 'potion_mana_minor', quantity: 2 }],
-    factionStandingDeltas: { MAGES: 10 },
-    npcRelationDeltas: { npc_alchemist_elara: 10 },
+    bonusInventory: [{ itemId: 'potion_mana_minor', quantity: 1 }],
+    factionStandingDeltas: { WAYNE: 10 },
+    npcRelationDeltas: { npc_gotham_oracle: 10 },
     originTag: 'waynetech_analyst',
   },
   {
     id: 'outlaw',
     name: 'Narrows Cage Fighter',
-    tagline: '+2 DEX · +40 Credits · Alley Instincts',
+    tagline: '+1 DEX · +20 Credits · Alley Instincts',
     summary: 'Fleeing a fixed bout led you straight into the collapsed sinkhole beneath Wayne Manor—and into legend.',
-    attributeBonuses: { dex: 2 },
-    bonusGold: 40,
-    bonusInventory: [{ itemId: 'gotham_cryo_batarang', quantity: 1 }],
-    factionStandingDeltas: { MERCHANTS: 4, KINGDOM: -4 },
-    npcRelationDeltas: { npc_merchant_silas: 12 },
+    attributeBonuses: { dex: 1 },
+    bonusGold: 20,
+    bonusInventory: [],
+    factionStandingDeltas: { SYNDICATE: 4, GCPD: -4 },
+    npcRelationDeltas: { npc_gotham_penguin: 10 },
     originTag: 'narrows_fighter',
   },
 ];
@@ -314,63 +323,56 @@ export const MARIO_HERO_CLASSES: HeroClassPreset[] = [
     tagline: 'Fire-Flower Hero & Agile Stomper',
     summary: 'Master of scorching Fire Flower blasts, Koopa shell blocks, and heroic jumps across every kingdom.',
     defaultPortrait: 'mario.png',
-    baseAttributes: { str: 14, dex: 13, con: 13, int: 14, wis: 12, cha: 11 },
-    startingGold: 125,
+    baseAttributes: { str: 11, dex: 11, con: 11, int: 11, wis: 10, cha: 10 },
+    startingGold: 55,
     equipment: {
       mainHand: 'rusty_sword',
-      body: 'leather_armor',
       offHand: 'wooden_shield',
     },
     bonusInventory: [
-      { itemId: 'mario_super_mushroom', quantity: 2 },
-      { itemId: 'mario_fire_flower', quantity: 2 },
-      { itemId: 'potion_mana_minor', quantity: 2 },
+      { itemId: 'potion_heal_minor', quantity: 1 },
+      { itemId: 'potion_mana_minor', quantity: 1 },
     ],
     knownSpells: [SPELLS.FIRE_BOLT, SPELLS.RAY_OF_FROST, SPELLS.MINOR_HEAL, SPELLS.MAGIC_MISSILE],
     knownAbilities: ['quick_slash', 'shield_bash', 'second_wind'],
-    factions: ['ADVENTURERS', 'KINGDOM'],
+    factions: ['MUSHROOM_CROWN', 'TOAD_BRIGADE'],
   },
   {
     id: 'vanguard',
     name: 'Hammer Bro Champion',
     tagline: 'Heavy Mallet & Shell-Crusher',
     summary: 'Swings a colossal iron hammer that flattens armored Spinies, Thwomps, and Koopa fortifications.',
-    defaultPortrait: 'mario.png',
-    baseAttributes: { str: 16, dex: 10, con: 15, int: 9, wis: 11, cha: 12 },
-    startingGold: 115,
+    defaultPortrait: 'toad.png',
+    baseAttributes: { str: 13, dex: 9, con: 12, int: 9, wis: 10, cha: 10 },
+    startingGold: 45,
     equipment: {
       mainHand: 'warhammer',
-      body: 'leather_armor',
       offHand: 'wooden_shield',
     },
     bonusInventory: [
-      { itemId: 'mario_super_mushroom', quantity: 3 },
-      { itemId: 'mario_pow_block', quantity: 1 },
+      { itemId: 'potion_heal_minor', quantity: 1 },
     ],
     knownSpells: [SPELLS.MINOR_HEAL],
     knownAbilities: ['quick_slash', 'power_strike', 'shield_bash', 'second_wind'],
-    factions: ['ADVENTURERS', 'KINGDOM'],
+    factions: ['MUSHROOM_CROWN', 'TOAD_BRIGADE'],
   },
   {
     id: 'stalker',
     name: 'Emerald Jumper',
     tagline: 'High-Leap Scout & Shell Striker',
     summary: 'Soars higher than anyone in Toad Town, chaining acrobatic kicks, shell ricochets, and lucky crits.',
-    defaultPortrait: 'yoshi.png',
-    baseAttributes: { str: 10, dex: 16, con: 12, int: 11, wis: 11, cha: 14 },
-    startingGold: 140,
+    defaultPortrait: 'luigi.png',
+    baseAttributes: { str: 9, dex: 13, con: 10, int: 10, wis: 10, cha: 11 },
+    startingGold: 65,
     equipment: {
       mainHand: 'dagger',
-      body: 'leather_armor',
     },
     bonusInventory: [
-      { itemId: 'shortbow', quantity: 1 },
-      { itemId: 'mario_super_leaf', quantity: 2 },
-      { itemId: 'mario_super_mushroom', quantity: 2 },
+      { itemId: 'potion_heal_minor', quantity: 1 },
     ],
     knownSpells: [SPELLS.RAY_OF_FROST],
     knownAbilities: ['quick_slash', 'dirty_strike', 'kick', 'focus'],
-    factions: ['ADVENTURERS', 'MERCHANTS'],
+    factions: ['MUSHROOM_CROWN', 'TOAD_BRIGADE'],
   },
   {
     id: 'scholar',
@@ -378,16 +380,13 @@ export const MARIO_HERO_CLASSES: HeroClassPreset[] = [
     tagline: 'Wish-Magic & Elemental Caster',
     summary: 'Channels Star Road radiance, freezing Ice Flowers, and royal healing blessings from Peach’s Castle.',
     defaultPortrait: 'peach.png',
-    baseAttributes: { str: 9, dex: 12, con: 11, int: 16, wis: 14, cha: 12 },
-    startingGold: 120,
+    baseAttributes: { str: 8, dex: 10, con: 10, int: 13, wis: 11, cha: 10 },
+    startingGold: 55,
     equipment: {
       mainHand: 'dagger',
-      body: 'leather_armor',
     },
     bonusInventory: [
-      { itemId: 'potion_mana_minor', quantity: 4 },
-      { itemId: 'mario_ice_flower', quantity: 2 },
-      { itemId: 'mario_star_bit', quantity: 2 },
+      { itemId: 'potion_mana_minor', quantity: 1 },
     ],
     knownSpells: [
       SPELLS.FIRE_BOLT,
@@ -398,7 +397,7 @@ export const MARIO_HERO_CLASSES: HeroClassPreset[] = [
       SPELLS.MINOR_HEAL,
     ],
     knownAbilities: ['focus'],
-    factions: ['ADVENTURERS', 'MAGES'],
+    factions: ['MUSHROOM_CROWN', 'STAR_WATCH'],
   },
   {
     id: 'warden',
@@ -406,21 +405,19 @@ export const MARIO_HERO_CLASSES: HeroClassPreset[] = [
     tagline: 'Flutter-Jump Guardian & Fruit Healer',
     summary: 'Protects allies with resilient shell wards, Super Melon tonics, and boundless Yoshi Island stamina.',
     defaultPortrait: 'yoshi.png',
-    baseAttributes: { str: 13, dex: 11, con: 14, int: 11, wis: 15, cha: 12 },
-    startingGold: 120,
+    baseAttributes: { str: 11, dex: 10, con: 11, int: 10, wis: 12, cha: 10 },
+    startingGold: 50,
     equipment: {
       mainHand: 'warhammer',
-      body: 'leather_armor',
       offHand: 'wooden_shield',
     },
     bonusInventory: [
-      { itemId: 'mario_1up_mushroom', quantity: 1 },
-      { itemId: 'mario_super_mushroom', quantity: 2 },
-      { itemId: 'potion_mana_minor', quantity: 3 },
+      { itemId: 'potion_heal_minor', quantity: 1 },
+      { itemId: 'potion_mana_minor', quantity: 1 },
     ],
     knownSpells: [SPELLS.MINOR_HEAL, SPELLS.SHIELD_OF_FAITH, SPELLS.FIRE_BOLT],
     knownAbilities: ['shield_bash', 'second_wind', 'focus'],
-    factions: ['ADVENTURERS', 'ELVES'],
+    factions: ['TOAD_BRIGADE', 'MUSHROOM_CROWN'],
   },
 ];
 
@@ -428,49 +425,49 @@ export const MARIO_HERO_ORIGINS: HeroOriginPreset[] = [
   {
     id: 'wayfarer',
     name: 'Toad Town Local',
-    tagline: '+30 Coins · +1 CHA · Toad Favor',
+    tagline: '+15 Coins · +1 CHA · Toad Favor',
     summary: 'Everyone in the Mushroom Plaza knows your smile; Toad shopkeepers always cut you a friendly deal.',
     attributeBonuses: { cha: 1 },
-    bonusGold: 30,
-    bonusInventory: [{ itemId: 'mario_super_mushroom', quantity: 1 }],
-    factionStandingDeltas: { MERCHANTS: 8 },
-    npcRelationDeltas: { npc_merchant_eldric: 8 },
+    bonusGold: 15,
+    bonusInventory: [],
+    factionStandingDeltas: { TOAD_BRIGADE: 8 },
+    npcRelationDeltas: { npc_mario_captain_toad: 8 },
     originTag: 'toad_town',
   },
   {
     id: 'citadel',
     name: "Peach's Castle Guard",
-    tagline: '+1 STR · +1 CON · Royal Respect',
+    tagline: '+1 CON · +10 Coins · Royal Respect',
     summary: 'Sworn to defend the stained-glass keep; castle sentries and royal stewards trust your banner.',
-    attributeBonuses: { str: 1, con: 1 },
-    bonusGold: 15,
+    attributeBonuses: { con: 1 },
+    bonusGold: 10,
     bonusInventory: [],
-    factionStandingDeltas: { KINGDOM: 10 },
-    npcRelationDeltas: { npc_guard_gorim: 10, npc_king_alaric: 6 },
+    factionStandingDeltas: { MUSHROOM_CROWN: 10 },
+    npcRelationDeltas: { npc_mario_peach: 10, npc_mario_luigi: 6 },
     originTag: 'royal_guard',
   },
   {
     id: 'arcane',
     name: 'Star Road Dreamer',
-    tagline: '+1 INT · +1 WIS · +2 Star Syrups',
+    tagline: '+1 INT · +1 Honey Syrup · Observatory Favor',
     summary: 'Touched by falling Star Bits; your wishes resonate strongly with elemental power-ups and astral magic.',
-    attributeBonuses: { int: 1, wis: 1 },
+    attributeBonuses: { int: 1 },
     bonusGold: 0,
-    bonusInventory: [{ itemId: 'potion_mana_minor', quantity: 2 }],
-    factionStandingDeltas: { MAGES: 10 },
-    npcRelationDeltas: { npc_alchemist_elara: 10 },
+    bonusInventory: [{ itemId: 'potion_mana_minor', quantity: 1 }],
+    factionStandingDeltas: { STAR_WATCH: 10 },
+    npcRelationDeltas: { npc_mario_egadd: 10 },
     originTag: 'star_dreamer',
   },
   {
     id: 'outlaw',
     name: "Yoshi's Island Native",
-    tagline: '+2 DEX · +40 Coins · Island Agility',
+    tagline: '+1 DEX · +20 Coins · Island Agility',
     summary: 'Grew up vaulting waterfalls and dodging Shy Guys; you arrive fleet-footed with pockets of gold coins.',
-    attributeBonuses: { dex: 2 },
-    bonusGold: 40,
-    bonusInventory: [{ itemId: 'mario_super_leaf', quantity: 1 }],
-    factionStandingDeltas: { MERCHANTS: 4, KINGDOM: -2 },
-    npcRelationDeltas: { npc_merchant_silas: 12 },
+    attributeBonuses: { dex: 1 },
+    bonusGold: 20,
+    bonusInventory: [],
+    factionStandingDeltas: { TOAD_BRIGADE: 6 },
+    npcRelationDeltas: { npc_mario_yoshi: 10 },
     originTag: 'yoshi_island',
   },
 ];
@@ -483,7 +480,7 @@ const GOTHAM_ITEM_OVERRIDES: Record<string, Partial<ItemDefinition>> = {
   gold: { name: 'Gotham Credits', description: 'Untraceable bearer bills used across Gotham.' },
   rusty_sword: {
     name: 'Carbon Batarang',
-    description: '1d6+1 Slashing. Balanced WayneTech steel-carbon throwing blade.',
+    description: '1d4+1 Slashing. Balanced WayneTech steel-carbon throwing blade.',
     icon: 'sword',
   },
   iron_greatsword: {
@@ -513,17 +510,17 @@ const GOTHAM_ITEM_OVERRIDES: Record<string, Partial<ItemDefinition>> = {
   },
   wooden_shield: {
     name: 'Scalloped Gauntlet Shield',
-    description: '+2 AC. Forearm-mounted ballistic blade-breaker.',
+    description: '+1 AC. Forearm-mounted ballistic blade-breaker.',
     icon: 'shield',
   },
   potion_heal_minor: {
     name: 'Field Stim-Patch',
-    description: 'Restores 15 HP. Quick WayneTech clotting gel.',
+    description: 'Restores 10 HP. Quick WayneTech clotting gel.',
     icon: 'potion_red_small',
   },
   potion_heal: {
     name: 'WayneTech Med-Injector',
-    description: 'Restores 40 HP. High-grade battlefield trauma stabilizer.',
+    description: 'Restores 28 HP. High-grade battlefield trauma stabilizer.',
     icon: 'potion_red',
   },
   potion_heal_greater: {
@@ -538,7 +535,7 @@ const GOTHAM_ITEM_OVERRIDES: Record<string, Partial<ItemDefinition>> = {
   },
   potion_mana_minor: {
     name: 'Micro Battery Cell',
-    description: 'Restores 10 MP. Recharges suit electronics and gadgets.',
+    description: 'Restores 8 MP. Recharges suit electronics and gadgets.',
     icon: 'potion_blue_small',
   },
   potion_mana: {
@@ -644,40 +641,40 @@ export const GOTHAM_SIGNATURE_ITEMS: ItemDefinition[] = [
   {
     id: 'gotham_bat_cowl',
     name: 'Tactical Bat-Cowl',
-    description: '+2 AC, +1 INT, +1 WIS. Armored cowl recovered from the Batcave with forensic optics, voice scrambler, and Clocktower uplink.',
+    description: '+1 AC, +1 INT. Armored cowl recovered from the Batcave with forensic optics, voice scrambler, and Clocktower uplink.',
     icon: 'armor_leather',
     type: 'ARMOR',
     rarity: 'rare',
     value: 220,
     stackable: false,
     equipSlot: 'head',
-    bonuses: { ac: 2, int: 1, wis: 1 },
+    bonuses: { ac: 1, int: 1 },
     spawnable: false,
   },
   {
     id: 'gotham_utility_belt',
     name: 'WayneTech Utility Belt',
-    description: '+1 DEX, +10 Max MP, +10 Max STA. Quick-draw brass rig housing batarang clips, grapple winch, and backup power cells.',
+    description: '+1 DEX, +4 Max MP, +4 Max STA. Quick-draw brass rig housing batarang clips, grapple winch, and backup power cells.',
     icon: 'potion_blue',
     type: 'ACCESSORY',
     rarity: 'rare',
     value: 240,
     stackable: false,
     equipSlot: 'amulet',
-    bonuses: { dex: 1, maxMana: 10, maxStamina: 10 },
+    bonuses: { dex: 1, maxMana: 4, maxStamina: 4 },
     spawnable: false,
   },
   {
     id: 'gotham_kevlar_batsuit',
     name: 'Kevlar Nomex Batsuit',
-    description: '+4 AC, +12 Max HP, +1 CON. Tri-weave ballistic armor claimed from the Batcave central vault by Batman’s successor.',
+    description: '+2 AC, +5 Max HP. Tri-weave ballistic armor claimed from the Batcave central vault by Batman’s successor.',
     icon: 'armor_leather',
     type: 'ARMOR',
     rarity: 'epic',
     value: 320,
     stackable: false,
     equipSlot: 'body',
-    bonuses: { ac: 4, maxHp: 12, con: 1 },
+    bonuses: { ac: 2, maxHp: 5 },
     spawnable: false,
   },
   {
@@ -828,7 +825,7 @@ const MARIO_ITEM_OVERRIDES: Record<string, Partial<ItemDefinition>> = {
   gold: { name: 'Gold Coin', description: 'Shiny Mushroom Kingdom gold coin.' },
   rusty_sword: {
     name: 'Fire Flower Flame',
-    description: '1d6+1 Fire. Launches bouncing fireballs at Koopa foes.',
+    description: '1d4+1 Fire. Launches bouncing fireballs at Koopa foes.',
     icon: 'sword',
   },
   iron_greatsword: {
@@ -858,17 +855,17 @@ const MARIO_ITEM_OVERRIDES: Record<string, Partial<ItemDefinition>> = {
   },
   wooden_shield: {
     name: 'Green Koopa Shell',
-    description: '+2 AC. Durable ridged shell used to deflect fireballs and hammers.',
+    description: '+1 AC. Durable ridged shell used to deflect fireballs and hammers.',
     icon: 'shield',
   },
   potion_heal_minor: {
     name: 'Mini Red Mushroom',
-    description: 'Restores 15 HP. Classic Mushroom Kingdom pick-me-up.',
+    description: 'Restores 10 HP. Classic Mushroom Kingdom pick-me-up.',
     icon: 'potion_red_small',
   },
   potion_heal: {
     name: 'Super Mushroom',
-    description: 'Restores 40 HP. Powers you up with hearty vitality!',
+    description: 'Restores 28 HP. Powers you up with hearty vitality!',
     icon: 'potion_red',
   },
   potion_heal_greater: {
@@ -883,7 +880,7 @@ const MARIO_ITEM_OVERRIDES: Record<string, Partial<ItemDefinition>> = {
   },
   potion_mana_minor: {
     name: 'Honey Syrup',
-    description: 'Restores 10 MP. Sweet Flower Point nectar.',
+    description: 'Restores 8 MP. Sweet Flower Point nectar.',
     icon: 'potion_blue_small',
   },
   potion_mana: {
@@ -989,6 +986,45 @@ Gather Gold Coins, master Fire Flowers and Super Hammers, and leap across every 
 
 export const MARIO_SIGNATURE_ITEMS: ItemDefinition[] = [
   {
+    id: 'mario_hero_cap',
+    name: 'Hero Red Cap',
+    description: '+1 AC, +1 WIS. Iconic scarlet adventure cap blessed by Princess Peach’s Star Seal.',
+    icon: 'helmet',
+    type: 'ARMOR',
+    rarity: 'rare',
+    value: 180,
+    stackable: false,
+    equipSlot: 'head',
+    bonuses: { ac: 1, wis: 1 },
+    spawnable: false,
+  },
+  {
+    id: 'mario_star_brooch',
+    name: 'Starlight Brooch',
+    description: '+5 Max HP, +3 Max MP. Golden Star Road talisman tuned by Professor E. Gadd.',
+    icon: 'amulet',
+    type: 'ACCESSORY',
+    rarity: 'rare',
+    value: 200,
+    stackable: false,
+    equipSlot: 'amulet',
+    bonuses: { maxHp: 5, maxMana: 3 },
+    spawnable: false,
+  },
+  {
+    id: 'mario_star_overalls',
+    name: 'Star-Stitched Overalls',
+    description: '+2 AC, +4 Max HP. Reinforced Mushroom Kingdom denim stitched to absorb Koopa shells.',
+    icon: 'armor_leather',
+    type: 'ARMOR',
+    rarity: 'epic',
+    value: 260,
+    stackable: false,
+    equipSlot: 'body',
+    bonuses: { ac: 2, maxHp: 4 },
+    spawnable: false,
+  },
+  {
     id: 'mario_fire_flower',
     name: 'Super Fire Flower',
     description: 'Hurls twin bouncing fireballs! Deals 2d8 Fire damage.',
@@ -1025,14 +1061,14 @@ export const MARIO_SIGNATURE_ITEMS: ItemDefinition[] = [
   {
     id: 'mario_super_mushroom',
     name: 'Fresh Super Mushroom',
-    description: 'Classic red-spotted power-up! Restores 45 HP.',
+    description: 'Classic red-spotted power-up! Restores 28 HP.',
     icon: 'potion_red',
     type: 'CONSUMABLE',
     rarity: 'common',
     value: 45,
     stackable: true,
     consumeOnUse: true,
-    effect: { hp: 45 },
+    effect: { hp: 28 },
     vfx: 'heal',
     spawnable: true,
     spawnChance: 42,
@@ -1710,8 +1746,8 @@ export const MARIO_MOBS: Record<string, Agent> = {
     name: 'Green Koopa Troopa',
     classLabel: 'Shell Trooper',
     level: 1,
-    icon: 'koopa.png',
-    locationId: 'whispering_woods',
+    icon: 'bowser_jr.png',
+    locationId: 'oakhaven_town',
     gold: 18,
     power: 13,
     hp: 17,
@@ -1747,7 +1783,7 @@ export const MARIO_MOBS: Record<string, Agent> = {
     name: 'Shy Guy Bandit',
     classLabel: 'Masked Raider',
     level: 2,
-    icon: 'bowser.png',
+    icon: 'shyguy.png',
     locationId: 'crossroads',
     gold: 26,
     power: 16,
@@ -1783,8 +1819,8 @@ export const MARIO_MOBS: Record<string, Agent> = {
     name: 'Hammer Bro Veteran',
     classLabel: 'Mallet Elite',
     level: 3,
-    icon: 'koopa.png',
-    locationId: 'highpass',
+    icon: 'bowser_jr.png',
+    locationId: 'highhaven_city',
     gold: 38,
     power: 25,
     hp: 29,
@@ -1821,8 +1857,8 @@ export const MARIO_MOBS: Record<string, Agent> = {
     name: 'Haunted Mansion Boo',
     classLabel: 'Shy Phantom',
     level: 3,
-    icon: 'boo.png',
-    locationId: 'silverlake',
+    icon: 'king_boo.png',
+    locationId: 'alerion',
     gold: 24,
     power: 23,
     hp: 23,
@@ -1857,7 +1893,7 @@ export const MARIO_MOBS: Record<string, Agent> = {
     name: 'Fire Piranha Plant',
     classLabel: 'Warp-Pipe Flora',
     level: 3,
-    icon: 'bowser.png',
+    icon: 'goomba.png',
     locationId: 'obsidian_gate',
     gold: 22,
     power: 25,
@@ -2113,18 +2149,7 @@ export const MARIO_MOBS: Record<string, Agent> = {
 
 export const GOTHAM_SPAWN_TABLE: Record<string, string[]> = GOTHAM_SPAWN_TABLE_V2;
 
-export const MARIO_SPAWN_TABLE: Record<string, string[]> = {
-  crossroads: ['mob_goblin_scavenger', 'mob_wolf', 'mob_bandit_cutthroat'],
-  miners_path: ['mob_mario_bobomb', 'mob_mario_spiny', 'mob_goblin_scavenger'],
-  farm_fields: ['mob_mario_spiny', 'mob_bandit_cutthroat', 'mob_goblin_scavenger'],
-  whispering_woods: ['mob_wolf', 'mob_cavern_crawler', 'mob_bandit_cutthroat'],
-  silverlake: ['mob_specter', 'mob_mario_dry_bones', 'mob_bandit_cutthroat'],
-  highpass: ['mob_orc_raider', 'mob_mario_chain_chomp', 'mob_mario_bobomb'],
-  obsidian_gate: ['mob_mario_boom_boom', 'mob_mario_magikoopa', 'mob_mario_dry_bones', 'mob_cavern_crawler'],
-  ironhold: ['mob_orc_raider', 'mob_mario_bobomb'],
-  alerion: ['mob_goblin_scavenger', 'mob_bandit_cutthroat'],
-  eldoria: ['mob_wolf', 'mob_mario_spiny'],
-};
+export const MARIO_SPAWN_TABLE: Record<string, string[]> = MARIO_SPAWN_TABLE_V2;
 
 /**
  * Smart location-keyword fallback for custom imported story pack nodes that aren't in the
@@ -3125,7 +3150,7 @@ export function applyPackEventOverlay(
   const packEvents =
     theme === 'gotham'
       ? [...GOTHAM_CONSEQUENCE_EVENTS, ...GOTHAM_EVENTS]
-      : MARIO_EVENTS;
+      : [...MARIO_CONSEQUENCE_EVENTS, ...MARIO_EVENTS];
   const packEventMap = new Map(packEvents.map((e) => [e.id, e]));
 
   const map = new Map<string, EventDefinition>();
@@ -3177,171 +3202,14 @@ export type WorldNodeOverlayPatch = Pick<
 export const GOTHAM_WORLD_NODE_OVERRIDES: Record<string, WorldNodeOverlayPatch> =
   GOTHAM_WORLD_NODE_OVERRIDES_V2;
 
-export const MARIO_WORLD_NODE_OVERRIDES: Record<string, WorldNodeOverlayPatch> = {
-  crossroads: {
-    name: 'Toad Town Plaza',
-    type: 'LANDMARK',
-    description:
-      'Cheerful cobblestone square lined with mushroom-cap cottages, item stalls, and warp pipe junctions at the heart of the Mushroom Kingdom.',
-    x: 49,
-    y: 49,
-    neighbors: ['highhaven_city', 'miners_path', 'oakhaven_town', 'millbrook_town', 'eldoria'],
-    environmentTheme: 'town',
-    controllingFaction: 'MUSHROOM_KINGDOM',
-  },
-  highhaven_city: {
-    name: "Peach's Royal Castle",
-    type: 'CITY',
-    description:
-      'Sunlit pink-and-white spire fortress ringed by a sparkling moat, stained-glass balconies, and the Toad Royal Guard.',
-    x: 50,
-    y: 23,
-    neighbors: ['miners_path', 'crossroads', 'eldoria'],
-    environmentTheme: 'castle',
-    controllingFaction: 'MUSHROOM_KINGDOM',
-  },
-  highpass: {
-    name: 'Shiver Snowfield',
-    type: 'DUNGEON',
-    description:
-      'Glittering alpine glaciers and a cozy timber lodge high in the northern sea, prowled by Spiny patrols and frosty gusts.',
-    x: 26,
-    y: 12,
-    neighbors: ['ironhold'],
-    environmentTheme: 'tundra',
-    controllingFaction: 'STAR_COUNCIL',
-  },
-  ironhold: {
-    name: 'Frostpine Village',
-    type: 'CITY',
-    description:
-      'A crisp evergreen island hamlet guarding the timber footbridge down to the Mushroom Kingdom’s emerald hills.',
-    x: 16,
-    y: 27,
-    neighbors: ['highpass', 'miners_path', 'oakhaven_town'],
-    environmentTheme: 'mountain',
-    controllingFaction: 'TOAD_BRIGADE',
-  },
-  miners_path: {
-    name: 'Giant Mushroom Grove',
-    type: 'LANDMARK',
-    description:
-      'Checkered emerald hills crowned by colossal red-and-white spotted toadstools, bouncing Koopas, and hidden coin blocks.',
-    x: 31,
-    y: 38,
-    neighbors: ['ironhold', 'highhaven_city', 'crossroads', 'oakhaven_town'],
-    environmentTheme: 'forest',
-    controllingFaction: 'TOAD_BRIGADE',
-  },
-  oakhaven_town: {
-    name: 'Acorn Plains Village',
-    type: 'VILLAGE',
-    description:
-      'Sunny western hillside cottages along winding sandy paths where Toad travelers trade Super Mushrooms and Fire Flowers.',
-    x: 21,
-    y: 54,
-    neighbors: ['ironhold', 'miners_path', 'crossroads', 'millbrook_town', 'silverlake'],
-    environmentTheme: 'town',
-    controllingFaction: 'MUSHROOM_KINGDOM',
-  },
-  millbrook_town: {
-    name: 'Warp Pipe Landing',
-    type: 'VILLAGE',
-    description:
-      'Southern coastal cavern and mushroom quay where ferry skiffs and warp tunnels connect the mainland to Boo Woods and Dry Dry sands.',
-    x: 42,
-    y: 63,
-    neighbors: ['crossroads', 'oakhaven_town', 'silverlake', 'farm_fields'],
-    environmentTheme: 'town',
-    controllingFaction: 'TOAD_BRIGADE',
-  },
-  silverlake: {
-    name: 'Boo Woods & Ghost House',
-    type: 'LANDMARK',
-    description:
-      'Twilight-violet island of twisted haunted oaks and a creaking lantern-lit Ghost House ruled by mischievous Boos.',
-    x: 22,
-    y: 78,
-    neighbors: ['oakhaven_town', 'millbrook_town', 'farm_fields'],
-    environmentTheme: 'swamp',
-    controllingFaction: 'BOO_LEGION',
-  },
-  eldoria: {
-    name: 'Starlight Harbor',
-    type: 'CITY',
-    description:
-      'Azure sea crossing and eastern sky-ship anchorage linking Peach’s Castle to Yoshi’s waterfalls and Bowser’s volcanic dark lands.',
-    x: 68,
-    y: 36,
-    neighbors: ['highhaven_city', 'crossroads', 'obsidian_gate', 'whispering_woods'],
-    environmentTheme: 'castle',
-    controllingFaction: 'STAR_COUNCIL',
-  },
-  obsidian_gate: {
-    name: "Bowser's Lava Fortress",
-    type: 'DUNGEON',
-    description:
-      'A jagged obsidian caldera of bubbling magma rivers and iron battlements where King Bowser commands the Koopa Troop.',
-    x: 78,
-    y: 19,
-    neighbors: ['eldoria'],
-    environmentTheme: 'dungeon',
-    controllingFaction: 'KOOPA_TROOP',
-    isUnderSiege: true,
-  },
-  whispering_woods: {
-    name: "Yoshi's Tropical Island",
-    type: 'DUNGEON',
-    description:
-      'Sun-drenched palm jungle of cascading turquoise waterfalls, tropical fruit groves, and a wooden bridge south to the desert.',
-    x: 80,
-    y: 48,
-    neighbors: ['eldoria', 'alerion'],
-    environmentTheme: 'forest',
-    controllingFaction: 'YOSHI_CLAN',
-  },
-  farm_fields: {
-    name: 'Shifting Sand Ruins',
-    type: 'VILLAGE',
-    description:
-      'Sun-baked stone archways and secret desert tunnels on the western dunes where Pokeys and Shy Guy bandits hunt buried treasure.',
-    x: 56,
-    y: 82,
-    neighbors: ['millbrook_town', 'silverlake', 'alerion'],
-    environmentTheme: 'desert',
-    controllingFaction: 'TOAD_BRIGADE',
-  },
-  alerion: {
-    name: 'Dry Dry Desert Oasis',
-    type: 'CITY',
-    description:
-      'Sparkling palm-ringed oasis and golden sandstone temples on the southeastern desert isle, rich with Star Coins and desert merchants.',
-    x: 80,
-    y: 76,
-    neighbors: ['farm_fields', 'whispering_woods'],
-    environmentTheme: 'desert',
-    controllingFaction: 'MUSHROOM_KINGDOM',
-  },
-};
+export const MARIO_WORLD_NODE_OVERRIDES: Record<string, WorldNodeOverlayPatch> =
+  MARIO_WORLD_NODE_OVERRIDES_V2;
 
 export const GOTHAM_COMPACT_NODE_LABELS: Record<string, string> =
   GOTHAM_COMPACT_NODE_LABELS_V2;
 
-export const MARIO_COMPACT_NODE_LABELS: Record<string, string> = {
-  crossroads: 'Toad Town',
-  highhaven_city: "Peach's Castle",
-  highpass: 'Shiver Peaks',
-  ironhold: 'Frostpine',
-  miners_path: 'Shroom Grove',
-  oakhaven_town: 'Acorn Village',
-  millbrook_town: 'Pipe Landing',
-  silverlake: 'Boo Woods',
-  eldoria: 'Starlight Cove',
-  obsidian_gate: "Bowser's Keep",
-  whispering_woods: "Yoshi's Island",
-  farm_fields: 'Sand Ruins',
-  alerion: 'Dry Dry Oasis',
-};
+export const MARIO_COMPACT_NODE_LABELS: Record<string, string> =
+  MARIO_COMPACT_NODE_LABELS_V2;
 
 export function getPackMapTitle(theme: PackAssetThemeId): string {
   if (theme === 'gotham') return 'Gotham City Tactical Map';
@@ -3362,21 +3230,21 @@ export function applyPackWorldNodeOverlay(
   if (theme !== 'gotham' && theme !== 'mario') return mergedNodes;
 
   const deletedSet = new Set(deletedIds);
-  const overrides = theme === 'gotham' ? GOTHAM_WORLD_NODE_OVERRIDES_V2 : MARIO_WORLD_NODE_OVERRIDES;
+  const overrides = theme === 'gotham' ? GOTHAM_WORLD_NODE_OVERRIDES_V2 : MARIO_WORLD_NODE_OVERRIDES_V2;
   const next: Record<string, WorldNode> = clone(mergedNodes);
 
-  // For Gotham, trim untouched Tymeria peripheral districts so Gotham stays a tight,
-  // deeply populated 6-district city while keeping any custom or user-renamed nodes intact.
-  if (theme === 'gotham') {
-    const activeSet = new Set(GOTHAM_ACTIVE_LOCATION_IDS);
-    Object.keys(next).forEach((id) => {
-      const existing = next[id];
-      const stockName = STOCK_TYMERIA_WORLD_NODE_NAMES[id];
-      if (!activeSet.has(id) && stockName && existing && existing.name === stockName) {
-        delete next[id];
-      }
-    });
-  }
+  // For Gotham & Mario, trim untouched Tymeria peripheral districts so each world stays a tight,
+  // deeply populated 6-location campaign while keeping any custom or user-renamed nodes intact.
+  const activeLocationIds =
+    theme === 'gotham' ? GOTHAM_ACTIVE_LOCATION_IDS : MARIO_ACTIVE_LOCATION_IDS;
+  const activeSet = new Set<string>(activeLocationIds);
+  Object.keys(next).forEach((id) => {
+    const existing = next[id];
+    const stockName = STOCK_TYMERIA_WORLD_NODE_NAMES[id];
+    if (!activeSet.has(id) && stockName && existing && existing.name === stockName) {
+      delete next[id];
+    }
+  });
 
   Object.entries(overrides).forEach(([id, patch]) => {
     if (deletedSet.has(id)) return;
@@ -4025,52 +3893,41 @@ export function applyPackNarrativeOverlay(
   if (theme !== 'gotham' && theme !== 'mario') return mergedNarratives;
 
   const deletedSet = new Set(deletedIds);
-  if (theme === 'gotham') {
-    const result: NarrativeScene[] = [];
-    const seenIds = new Set<string>();
+  const extendedMap =
+    theme === 'gotham' ? GOTHAM_NARRATIVES_EXTENDED : MARIO_NARRATIVES_EXTENDED;
+  const result: NarrativeScene[] = [];
+  const seenIds = new Set<string>();
 
-    // Preserve any user-edited or custom narratives while replacing untouched stock Tymeria scenes
-    mergedNarratives.forEach((scene) => {
-      if (deletedSet.has(scene.id)) return;
-      const stockTitle = STOCK_TYMERIA_NARRATIVE_TITLES[scene.id];
-      const replacement = GOTHAM_NARRATIVES_EXTENDED[scene.id];
-      if (stockTitle && scene.title === stockTitle) {
-        if (replacement) {
-          result.push(clone(replacement));
-          seenIds.add(replacement.id);
-        }
-        // Otherwise omit untouched Tymeria-only lore/writings so Gotham's cutscene reel stays pure Gotham
-      } else {
-        result.push(clone(scene));
-        seenIds.add(scene.id);
-      }
-    });
-
-    // Inject all remaining dedicated Gotham multi-beat cinematics
-    Object.values(GOTHAM_NARRATIVES_EXTENDED).forEach((scene) => {
-      if (!deletedSet.has(scene.id) && !seenIds.has(scene.id)) {
-        result.push(clone(scene));
-        seenIds.add(scene.id);
-      }
-    });
-
-    return result;
-  }
-
-  const packMap = MARIO_NARRATIVES;
-  return mergedNarratives.map((scene) => {
-    if (deletedSet.has(scene.id)) return scene;
-    const replacement = packMap[scene.id];
+  // Preserve any user-edited or custom narratives while replacing untouched stock Tymeria scenes
+  mergedNarratives.forEach((scene) => {
+    if (deletedSet.has(scene.id)) return;
     const stockTitle = STOCK_TYMERIA_NARRATIVE_TITLES[scene.id];
-    if (!replacement || !stockTitle || scene.title !== stockTitle) {
-      return scene;
+    const replacement = extendedMap[scene.id];
+    if (stockTitle && scene.title === stockTitle) {
+      if (replacement) {
+        result.push(clone(replacement));
+        seenIds.add(replacement.id);
+      }
+      // Otherwise omit untouched Tymeria-only lore/writings so pack reels stay pure
+    } else {
+      result.push(clone(scene));
+      seenIds.add(scene.id);
     }
-    return clone(replacement);
   });
+
+  // Inject all remaining dedicated pack cinematics
+  Object.values(extendedMap).forEach((scene) => {
+    if (!deletedSet.has(scene.id) && !seenIds.has(scene.id)) {
+      result.push(clone(scene));
+      seenIds.add(scene.id);
+    }
+  });
+
+  return result;
 }
 
 // ============================================================================
-// PACK-SCOPED FACTIONS, NPCS, QUESTS, STORY TREE & ACTIONS (GOTHAM OVERLAYS)
+// PACK-SCOPED FACTIONS, NPCS, QUESTS, STORY TREE & ACTIONS (GOTHAM + MARIO)
 // ============================================================================
 
 export function applyPackFactionOverlay(
@@ -4079,9 +3936,10 @@ export function applyPackFactionOverlay(
   theme: PackAssetThemeId,
   deletedIds: string[] = []
 ): FactionDefinition[] {
-  if (theme !== 'gotham') return mergedFactions;
+  if (theme !== 'gotham' && theme !== 'mario') return mergedFactions;
   const deletedSet = new Set(deletedIds);
   const stockById = new Map(baseFactions.map((f) => [f.id, f]));
+  const packFactions = theme === 'gotham' ? GOTHAM_FACTIONS : MARIO_FACTIONS;
 
   const keptCustom = mergedFactions.filter((f) => {
     const stock = stockById.get(f.id);
@@ -4089,7 +3947,7 @@ export function applyPackFactionOverlay(
   });
 
   const existingIds = new Set(keptCustom.map((f) => f.id));
-  const injected = GOTHAM_FACTIONS.filter(
+  const injected = packFactions.filter(
     (f) => !deletedSet.has(f.id) && !existingIds.has(f.id)
   ).map((f) => clone(f));
 
@@ -4102,11 +3960,12 @@ export function applyPackAgentOverlay(
   theme: PackAssetThemeId,
   deletedIds: string[] = []
 ): Record<string, Agent> {
-  if (theme !== 'gotham') return mergedAgents;
+  if (theme !== 'gotham' && theme !== 'mario') return mergedAgents;
   const deletedSet = new Set(deletedIds);
+  const packAgents = theme === 'gotham' ? GOTHAM_AGENTS : MARIO_AGENTS;
   const next: Record<string, Agent> = {};
 
-  // Keep player and any user-edited/custom agents; swap untouched Tymeria NPCs for Gotham's iconic cast
+  // Keep player and any user-edited/custom agents; swap untouched Tymeria NPCs for the pack's iconic cast
   Object.entries(mergedAgents).forEach(([id, agent]) => {
     if (id === 'player') {
       next[id] = clone(agent);
@@ -4118,7 +3977,7 @@ export function applyPackAgentOverlay(
     }
   });
 
-  Object.values(GOTHAM_AGENTS).forEach((agent) => {
+  Object.values(packAgents).forEach((agent) => {
     if (!deletedSet.has(agent.id) && !next[agent.id]) {
       next[agent.id] = clone(agent);
     }
@@ -4133,9 +3992,10 @@ export function applyPackQuestOverlay(
   theme: PackAssetThemeId,
   deletedIds: string[] = []
 ): QuestDefinition[] {
-  if (theme !== 'gotham') return mergedQuests;
+  if (theme !== 'gotham' && theme !== 'mario') return mergedQuests;
   const deletedSet = new Set(deletedIds);
   const stockById = new Map(baseQuests.map((q) => [q.id, q]));
+  const packQuests = theme === 'gotham' ? GOTHAM_QUESTS : MARIO_QUESTS;
 
   const keptCustom = mergedQuests.filter((q) => {
     const stock = stockById.get(q.id);
@@ -4143,7 +4003,7 @@ export function applyPackQuestOverlay(
   });
 
   const existingIds = new Set(keptCustom.map((q) => q.id));
-  const injected = GOTHAM_QUESTS.filter(
+  const injected = packQuests.filter(
     (q) => !deletedSet.has(q.id) && !existingIds.has(q.id)
   ).map((q) => clone(q));
 
@@ -4156,7 +4016,7 @@ export function applyPackStoryNodeOverlay(
   theme: PackAssetThemeId,
   deletedIds: string[] = []
 ): StoryTreeNode[] {
-  if (theme !== 'gotham') return mergedNodes;
+  if (theme !== 'gotham' && theme !== 'mario') return mergedNodes;
   const deletedSet = new Set(deletedIds);
   const stockById = new Map(baseNodes.map((n) => [n.id, n]));
 
@@ -4164,6 +4024,10 @@ export function applyPackStoryNodeOverlay(
     const stock = stockById.get(n.id);
     return !stock || n.title !== stock.title;
   });
+
+  if (theme === 'mario') {
+    return keptCustom.map((n) => clone(n)).sort((a, b) => a.tier - b.tier || a.col - b.col);
+  }
 
   const existingIds = new Set(keptCustom.map((n) => n.id));
   const injected = GOTHAM_STORY_NODES.filter(
@@ -4180,11 +4044,12 @@ export function applyPackActionOverlay(
   theme: PackAssetThemeId,
   deletedIds: string[] = []
 ): Record<string, ActionDefinition> {
-  if (theme !== 'gotham') return mergedActions;
+  if (theme !== 'gotham' && theme !== 'mario') return mergedActions;
   const deletedSet = new Set(deletedIds);
+  const packActions = theme === 'gotham' ? GOTHAM_ACTIONS : MARIO_ACTIONS;
   const next: Record<string, ActionDefinition> = clone(mergedActions);
 
-  Object.entries(GOTHAM_ACTIONS).forEach(([id, action]) => {
+  Object.entries(packActions).forEach(([id, action]) => {
     if (!deletedSet.has(id) && !next[id]) {
       next[id] = clone(action);
     }

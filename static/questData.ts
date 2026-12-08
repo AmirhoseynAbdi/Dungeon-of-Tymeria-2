@@ -1400,4 +1400,315 @@ export const INITIAL_QUESTS: QuestDefinition[] = [
       },
     ],
   },
+  {
+    id: 'quest_crossroads_war_council',
+    title: 'The Crossroads War Council',
+    summary:
+      'Smoke rises from the northern border and three realm powers demand opposing responses. Convene the council at the Crossroads and commit Tymeria to a war strategy that reshapes every faction and frontier town.',
+    conditions: [{ type: 'MIN_LEVEL', value: 1 }],
+    starterCard: {
+      title: 'Emergency War Council',
+      npcName: 'Merchant Eldric',
+      targetAgentId: 'npc_merchant_eldric',
+      locationId: 'crossroads',
+      icon: 'merchant.png',
+      description:
+        'Couriers crowd the Crossroads shrine with crimson seals from Highhaven, Oakhaven, and the Spire. "The Iron Horde is massing at the Obsidian Gate," Eldric warns. "Whoever we back tonight decides how this realm survives."',
+      acceptLabel: 'Convene the Council',
+      refuseLabel: 'Wait for More Scouts',
+    },
+    rewards: {
+      gold: 110,
+      xp: 120,
+      itemIds: ['frontier_brigandine'],
+    },
+    worldImpact: {
+      worldChanges: [
+        {
+          kind: 'LOCATION_MUTATION',
+          locationId: 'crossroads',
+          stabilityDelta: 10,
+          summary: 'The Crossroads: +10% Stability (Frontier Mobilized)',
+        },
+      ],
+      factionDeltas: { CROWN: 8, MERCHANTS: 8 },
+      storyFlagsGranted: ['frontier_council_held'],
+      chronicleTitle: 'The Crossroads War Council Convened',
+      chronicleSummary:
+        'You brokered a unified war plan at the Crossroads, rallying allies for the march toward the Obsidian Gate.',
+    },
+    steps: [
+      {
+        id: 'council_step_1',
+        stepNumber: 1,
+        title: 'Choose the Realm Strategy',
+        objective: 'Decide which faction doctrine will lead the defense of the northern frontier.',
+        interactionType: 'NPC',
+        targetName: 'Crossroads Envoys',
+        targetAgentId: 'npc_merchant_eldric',
+        locationId: 'crossroads',
+        icon: 'elder.png',
+        description:
+          'Captain Vance calls for a Royal Levy to fortify Highhaven, Merchant Eldric urges a Guild Caravan Charter to arm the towns, and Archmage Elara proposes lighting ancient Arcane Wards along the border.',
+        options: [
+          {
+            id: 'council_opt_crown',
+            label: 'Back the Crown Royal Levy (+Crown, Fortify Frontier)',
+            branchTag: 'Crown Pact',
+            nextStepIndex: 'COMPLETE',
+            pathId: 'crown_levy',
+            pathLabel: 'Crown Pact',
+            endingTitle: 'Royal Banners Raised',
+            endingSummary:
+              'Highhaven’s shield-wall marches north under royal banners, bolstering the frontier garrisons while straining merchant coffers.',
+            worldImpactOverride: {
+              worldChanges: [
+                {
+                  kind: 'LOCATION_MUTATION',
+                  locationId: 'highhaven_city',
+                  stabilityDelta: 14,
+                  summary: 'Highhaven City: +14% Stability (Royal Levy Mobilized)',
+                },
+                {
+                  kind: 'LOCATION_MUTATION',
+                  locationId: 'crossroads',
+                  stabilityDelta: 10,
+                  summary: 'The Crossroads: +10% Stability (Crown Garrison)',
+                },
+              ],
+              factionDeltas: { CROWN: 22, MERCHANTS: -6, HORDE: -10 },
+              storyFlagsGranted: ['frontier_council_held', 'doctrine_crown_levy'],
+              chronicleTitle: 'The Crown Levy Marches North',
+              chronicleSummary:
+                'At the Crossroads War Council you rallied the realm under Highhaven’s royal banners, preparing a disciplined assault on the Obsidian Gate.',
+            },
+            resultLog: 'Royal trumpets sound along the northern road—Highhaven’s knights rally to your banner!',
+          },
+          {
+            id: 'council_opt_guild',
+            label: 'Sign the Oakhaven Guild Charter (+Merchants, +75 Gold)',
+            branchTag: 'Guild Charter',
+            nextStepIndex: 'COMPLETE',
+            pathId: 'guild_charter',
+            pathLabel: 'Guild Charter',
+            rewardBonusGold: 75,
+            endingTitle: 'Mercenary Caravans Mobilized',
+            endingSummary:
+              'Oakhaven’s trade houses bankroll steel and supply wagons across every road, enriching the frontier while sidelining Crown nobles.',
+            worldImpactOverride: {
+              worldChanges: [
+                {
+                  kind: 'LOCATION_MUTATION',
+                  locationId: 'oakhaven_town',
+                  stabilityDelta: 15,
+                  summary: 'Oakhaven Market Town: +15% Stability (War Charter Boom)',
+                },
+                {
+                  kind: 'LOCATION_MUTATION',
+                  locationId: 'crossroads',
+                  stabilityDelta: 8,
+                  summary: 'The Crossroads: +8% Stability (Guild Supply Line)',
+                },
+              ],
+              factionDeltas: { MERCHANTS: 24, CROWN: -8 },
+              storyFlagsGranted: ['frontier_council_held', 'doctrine_guild_charter'],
+              chronicleTitle: 'Oakhaven’s War Charter Sealed',
+              chronicleSummary:
+                'You entrusted frontier defense to Oakhaven’s Guilds, funding mercenary lances and armored caravans for the coming clash.',
+            },
+            resultLog: 'Guild chests snap open and armored wagons roll north—your war chest swells (+75 Bonus Gold)!',
+          },
+          {
+            id: 'council_opt_arcane',
+            label: 'Kindle the Spire Arcane Wards (INT DC 12 · +Arcane)',
+            isCheck: true,
+            checkAttribute: 'int',
+            difficultyClass: 12,
+            branchTag: 'Arcane Wards',
+            nextStepIndex: 'COMPLETE',
+            failureNextStepIndex: 'COMPLETE',
+            pathId: 'arcane_wards',
+            pathLabel: 'Arcane Wards',
+            rewardBonusXp: 40,
+            endingTitle: 'Ley-Beacons Ignited',
+            endingSummary:
+              'Azure ward-fire blazes along the northern ridge, weakening Iron Horde siege engines before the final battle.',
+            worldImpactOverride: {
+              worldChanges: [
+                {
+                  kind: 'LOCATION_MUTATION',
+                  locationId: 'whispering_woods',
+                  stabilityDelta: 12,
+                  summary: 'Whispering Woods: +12% Stability (Arcane Wards Lit)',
+                },
+                {
+                  kind: 'LOCATION_MUTATION',
+                  locationId: 'obsidian_gate',
+                  stabilityDelta: 8,
+                  summary: 'The Obsidian Gate: +8% Stability (Horde Siege Weakened)',
+                },
+              ],
+              factionDeltas: { ARCANE: 24, HORDE: -12 },
+              storyFlagsGranted: ['frontier_council_held', 'doctrine_arcane_wards'],
+              chronicleTitle: 'Arcane Beacons Seal the Frontier',
+              chronicleSummary:
+                'With Archmage Elara’s circle, you ignited ancient ward-stones across the borderlands to break the Horde’s momentum.',
+            },
+            resultLog: 'Sapphire ley-lines flare across the ridge, scorching the Iron Horde’s forward scouts!',
+            failureLog: 'The ritual flickers unevenly, yet enough wards ignite to steady the frontier for the coming march.',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'quest_obsidian_gate_reckoning',
+    title: 'Reckoning at the Obsidian Gate',
+    summary:
+      'Following the Crossroads War Council, Warlord Grok’s iron banners darken the volcanic pass. Break the vanguard, confront the Iron Horde warlord, and decide the fate of the northern border.',
+    conditions: [
+      { type: 'COMPLETED_QUEST_ID', value: 'quest_crossroads_war_council' },
+      { type: 'MIN_LEVEL', value: 2 },
+    ],
+    starterCard: {
+      title: 'March to the Obsidian Gate',
+      npcName: 'Blacksmith Gorim',
+      targetAgentId: 'npc_blacksmith_gorim',
+      locationId: 'crossroads',
+      icon: 'blacksmith.png',
+      description:
+        'Gorim straps a fresh whetstone to his belt as war horns echo from the north. "Your council’s forces are in position. Warlord Grok waits behind the Obsidian Gate—break him, and the siege ends tonight."',
+      acceptLabel: 'Lead the Northern Assault',
+      refuseLabel: 'Sharpen Steel First',
+    },
+    rewards: {
+      gold: 260,
+      xp: 260,
+      itemIds: ['amulet_health'],
+    },
+    worldImpact: {
+      worldChanges: [
+        {
+          kind: 'LOCATION_MUTATION',
+          locationId: 'obsidian_gate',
+          stabilityDelta: 40,
+          controllingFaction: 'CROWN',
+          isUnderSiege: false,
+          summary: 'The Obsidian Gate: Siege Broken (+40% Stability)',
+        },
+        {
+          kind: 'LOCATION_MUTATION',
+          locationId: 'crossroads',
+          stabilityDelta: 15,
+          summary: 'The Crossroads: +15% Stability (Border Secured)',
+        },
+      ],
+      factionDeltas: { CROWN: 25, MERCHANTS: 15, ARCANE: 15, HORDE: -35 },
+      storyFlagsGranted: ['obsidian_gate_liberated'],
+      chronicleTitle: 'Victory at the Obsidian Gate',
+      chronicleSummary:
+        'You shattered the Iron Horde’s siege at the Obsidian Gate, securing peace across the borderlands of Tymeria.',
+    },
+    steps: [
+      {
+        id: 'gate_step_1_vanguard',
+        stepNumber: 1,
+        title: 'Shatter the Iron Vanguard',
+        objective: 'Breach the Iron Horde’s forward barricade before the Obsidian Gate.',
+        interactionType: 'LOCATION',
+        targetName: 'Obsidian Barricade',
+        locationId: 'obsidian_gate',
+        icon: 'orc.png',
+        description:
+          'Cinders swirl over jagged basalt as Iron Horde raiders lock iron shields across the narrow causeway.',
+        options: [
+          {
+            id: 'gate_opt_charge',
+            label: 'Cut Through the Vanguard (Combat)',
+            combatEnemyId: 'mob_orc_raider',
+            nextStepId: 'gate_step_2_grok',
+            xpDelta: 55,
+            resultLog: 'You cleave through the iron shield-wall, opening a path to Warlord Grok’s command dais!',
+          },
+          {
+            id: 'gate_opt_flank',
+            label: 'Outflank Along the Ash Ridge (DEX DC 13)',
+            isCheck: true,
+            checkAttribute: 'dex',
+            difficultyClass: 13,
+            nextStepId: 'gate_step_2_grok',
+            failureNextStepId: 'gate_step_2_grok',
+            failureHpLoss: 10,
+            xpDelta: 45,
+            resultLog: 'You scale the basalt ridge unseen and drop straight behind the Horde siege line!',
+            failureLog: 'Loose volcanic shale sends you tumbling into arrow fire (-10 HP), but you force your way past the barricade.',
+          },
+        ],
+      },
+      {
+        id: 'gate_step_2_grok',
+        stepNumber: 2,
+        title: 'Warlord of the Basalt Gate',
+        objective: 'Defeat or outmaneuver Warlord Grok to end the siege of the Obsidian Gate.',
+        interactionType: 'LOCATION',
+        targetName: 'Warlord Grok',
+        locationId: 'obsidian_gate',
+        icon: 'orc.png',
+        description:
+          'Warlord Grok plants his jagged war-axe into the cracked stone of the gatehouse. "Only blood decides who holds the pass, traveler!"',
+        options: [
+          {
+            id: 'gate_opt_duel_grok',
+            label: 'Duel Warlord Grok (Combat Finale)',
+            branchTag: 'Trial of Steel',
+            combatEnemyId: 'mob_orc_warlord',
+            nextStepIndex: 'COMPLETE',
+            endingTitle: 'The Iron Siege Broken',
+            endingSummary:
+              'Warlord Grok’s war-axe shatters on the basalt floor; the Iron Horde retreats beyond the ridge and the Obsidian Gate stands free.',
+            resultLog: 'Warlord Grok falls! Your banner rises above the Obsidian Gate as dawn breaks over Tymeria.',
+          },
+          {
+            id: 'gate_opt_parley_grok',
+            label: 'Demand Honorable Truce & Tribute (CHA DC 14)',
+            isCheck: true,
+            checkAttribute: 'cha',
+            difficultyClass: 14,
+            branchTag: 'Blood Oath Truce',
+            nextStepIndex: 'COMPLETE',
+            failureNextStepIndex: 'COMPLETE',
+            failureHpLoss: 14,
+            rewardBonusGold: 120,
+            endingTitle: 'The Basalt Truce',
+            endingSummary:
+              'Impressed by your resolve, Warlord Grok withdraws his raiders behind the ash ridge in exchange for frontier trading rights.',
+            worldImpactOverride: {
+              worldChanges: [
+                {
+                  kind: 'LOCATION_MUTATION',
+                  locationId: 'obsidian_gate',
+                  stabilityDelta: 32,
+                  isUnderSiege: false,
+                  summary: 'The Obsidian Gate: +32% Stability (Basalt Truce Signed)',
+                },
+                {
+                  kind: 'LOCATION_MUTATION',
+                  locationId: 'oakhaven_town',
+                  stabilityDelta: 12,
+                  summary: 'Oakhaven Market Town: +12% Stability (Northern Trade Open)',
+                },
+              ],
+              factionDeltas: { HORDE: 18, MERCHANTS: 18, CROWN: -8 },
+              storyFlagsGranted: ['obsidian_gate_truce'],
+              chronicleTitle: 'The Basalt Truce of the Obsidian Gate',
+              chronicleSummary:
+                'Rather than drown the pass in blood, you forced Warlord Grok into a guarded frontier truce that reopened northern trade.',
+            },
+            resultLog: 'Grok slams his fist to his chest in reluctant respect—the siege horns fall silent across the pass!',
+            failureLog: 'Grok mocks your terms and grazes your shoulder (-14 HP) before retreating as your allied vanguard floods the gate.',
+          },
+        ],
+      },
+    ],
+  },
 ];

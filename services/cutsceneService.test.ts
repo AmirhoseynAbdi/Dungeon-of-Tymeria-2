@@ -190,10 +190,14 @@ describe('In-game cutscenes & 3-way story pack isolation', () => {
 
     assert.equal(tymPrelude.title, 'Lanterns at the Crossroads');
     assert.equal(gotPrelude.title, 'Signal Over Midtown Plaza');
-    assert.equal(marPrelude.title, 'Trouble at Peach’s Castle');
+    assert.equal(marPrelude.title, 'Airships Over Toad Town');
 
     assert.ok(resolveBeatActors(gotPrelude.beats[0]).some((a) => a.imageUrl === 'batman.png'));
-    assert.ok(resolveBeatActors(marPrelude.beats[0]).some((a) => a.imageUrl === 'mario.png'));
+    assert.ok(
+      marPrelude.beats.some((beat) =>
+        resolveBeatActors(beat).some((a) => a.imageUrl === 'mario.png')
+      )
+    );
 
     // Non-destructive preservation: user-renamed cutscene is never overwritten by pack overlay
     const customEdited = INITIAL_NARRATIVES.map((s) =>

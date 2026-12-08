@@ -244,41 +244,46 @@ test('CHA grants debuff resistance and merchant trade favor', () => {
   assert.ok(totalsHighCha.merchantValue < totalsLowCha.merchantValue, 'High CHA buys items for less gold');
 
   const summary = calculateDerivedSummary(INITIAL_AGENTS.player.stats);
-  assert.equal(summary.critChancePct, 10);
-  assert.equal(summary.fortitude, 1);
-  assert.equal(summary.healingBonus, 4);
-  assert.equal(summary.debuffResistPct, 5);
-  assert.equal(summary.tradeFavorPct, 2);
+  assert.equal(summary.critChancePct, 5);
+  assert.equal(summary.fortitude, 0);
+  assert.equal(summary.healingBonus, 0);
+  assert.equal(summary.debuffResistPct, 0);
+  assert.equal(summary.tradeFavorPct, -2);
 });
 
 test('processXpAndLevelUps and statService.grantXp resolve single/multi-level overflow and refill vitals', () => {
+  assert.equal(getNextLevelXpThreshold(1), 250);
+  assert.equal(getNextLevelXpThreshold(2), 525);
+  assert.equal(getNextLevelXpThreshold(3), 950);
+  assert.equal(getNextLevelXpThreshold(4), 1525);
+
   const hero = cloneAgent(INITIAL_AGENTS.player);
   hero.level = 1;
   hero.stats.level = 1;
-  hero.stats.xp = 120;
-  hero.stats.maxXp = getNextLevelXpThreshold(1); // 150
+  hero.stats.xp = 200;
+  hero.stats.maxXp = getNextLevelXpThreshold(1); // 250
   hero.stats.hp = 5;
   hero.stats.mana = 3;
   hero.stats.stamina = 1;
   hero.stats.unspentStatPoints = 0;
 
-  // Single level-up (120 + 50 = 170 >= 150 -> Lv.2 with 20 XP overflow)
-  const single = processXpAndLevelUps(hero, 50);
+  // Single level-up (200 + 70 = 270 >= 250 -> Lv.2 with 20 XP overflow)
+  const single = processXpAndLevelUps(hero, 70);
   assert.equal(single.levelsGained, 1);
   assert.equal(single.pointsGained, STAT_POINTS_PER_LEVEL);
   assert.equal(single.updatedAgent.level, 2);
   assert.equal(single.updatedAgent.stats.level, 2);
   assert.equal(single.updatedAgent.stats.xp, 20);
-  assert.equal(single.updatedAgent.stats.maxXp, getNextLevelXpThreshold(2)); // 250
+  assert.equal(single.updatedAgent.stats.maxXp, getNextLevelXpThreshold(2)); // 525
   assert.equal(single.updatedAgent.stats.unspentStatPoints, STAT_POINTS_PER_LEVEL);
 
-  // Multi-level overflow via statService.grantXp (+450 XP from 120 -> 570 -> Lv.1->2 (150), Lv.2->3 (250), remaining 170 XP)
-  const multi = statService.grantXp(hero, 450);
+  // Multi-level overflow via statService.grantXp (+700 XP from 200 -> 900 -> Lv.1->2 (250), Lv.2->3 (525), remaining 125 XP)
+  const multi = statService.grantXp(hero, 700);
   assert.equal(multi.levelsGained, 2);
   assert.equal(multi.pointsGained, STAT_POINTS_PER_LEVEL * 2);
   assert.equal(multi.updatedAgent.level, 3);
-  assert.equal(multi.updatedAgent.stats.xp, 170);
-  assert.equal(multi.updatedAgent.stats.maxXp, getNextLevelXpThreshold(3)); // 350
+  assert.equal(multi.updatedAgent.stats.xp, 125);
+  assert.equal(multi.updatedAgent.stats.maxXp, getNextLevelXpThreshold(3)); // 950
   assert.equal(multi.updatedAgent.stats.unspentStatPoints, STAT_POINTS_PER_LEVEL * 2);
   assert.equal(multi.updatedAgent.stats.hp, multi.updatedAgent.stats.maxHp, 'HP refills on level-up');
   assert.equal(multi.updatedAgent.stats.mana, multi.updatedAgent.stats.maxMana, 'Mana refills on level-up');
@@ -322,8 +327,8 @@ test('statService.upgradeAttribute upgrades all 6 attributes cleanly, grants max
       assert.equal(upgraded.updatedAgent.stats.hp, beforeHp + 2);
     }
     if (attr === 'int') {
-      assert.equal(upgraded.updatedAgent.stats.maxMana, beforeMaxMana + 3);
-      assert.equal(upgraded.updatedAgent.stats.mana, beforeMana + 3);
+      assert.equal(upgraded.updatedAgent.stats.maxMana, beforeMaxMana + 2);
+      assert.equal(upgraded.updatedAgent.stats.mana, beforeMana + 2);
     }
   }
 });

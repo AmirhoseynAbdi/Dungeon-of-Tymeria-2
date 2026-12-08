@@ -1,5 +1,8 @@
 {
   "name": "Side Story: Your RPG Making Framework",
   "description": "Side Story: Your RPG Making Framework — build, play, and share dynamic card-driven RPG story worlds.",
-  "requestFramePermissions": []
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
