@@ -56,6 +56,7 @@ const QuestEditor = lazy(() => import('./components/editor/QuestEditor').then((m
 const BestiaryEditor = lazy(() => import('./components/editor/BestiaryEditor').then((m) => ({ default: m.BestiaryEditor })));
 const NarrativeEditor = lazy(() => import('./components/editor/NarrativeEditor').then((m) => ({ default: m.NarrativeEditor })));
 const HeroCreatorEditor = lazy(() => import('./components/editor/HeroCreatorEditor').then((m) => ({ default: m.HeroCreatorEditor })));
+const IntroSequenceEditor = lazy(() => import('./components/editor/IntroSequenceEditor').then((m) => ({ default: m.IntroSequenceEditor })));
 
 type ViewState = 'LIBRARY' | 'MENU' | 'CHARACTER_CREATOR' | 'GAME' | 'EDITOR';
 type EditorState =
@@ -74,7 +75,8 @@ type EditorState =
   | 'EVENT_EDITOR'
   | 'QUEST_EDITOR'
   | 'NARRATIVE_EDITOR'
-  | 'CLASS_EDITOR';
+  | 'CLASS_EDITOR'
+  | 'INTRO_EDITOR';
 
 const App: React.FC = () => {
   const { state, actions } = useGame();
@@ -151,19 +153,19 @@ const App: React.FC = () => {
     if (typeof document === 'undefined') return;
     if (view === 'LIBRARY') {
       document.body.dataset.state = 'library';
-      document.title = 'Story Packs Library — Dungeon Agent';
+      document.title = 'Side Story — Your RPG Making Framework';
     } else if (view === 'MENU') {
       document.body.dataset.state = 'title';
-      document.title = `${activeStoryPack?.name || 'Chronicles of Tymeria'} — Dungeon Agent`;
+      document.title = `${activeStoryPack?.name || 'Chronicles of Tymeria'} — Side Story`;
     } else if (view === 'EDITOR') {
       document.body.dataset.state = 'editor';
-      document.title = `Dungeon Agent Studio — ${activeStoryPack?.name || 'Chronicles of Tymeria'}`;
+      document.title = `Side Story Studio — ${activeStoryPack?.name || 'Chronicles of Tymeria'}`;
     } else if (playerAgent && playerAgent.stats.hp <= 0) {
       document.body.dataset.state = 'gameover';
-      document.title = `${activeStoryPack?.name || 'Chronicles of Tymeria'} — Dungeon Agent`;
+      document.title = `${activeStoryPack?.name || 'Chronicles of Tymeria'} — Side Story`;
     } else if (view === 'GAME') {
       document.body.dataset.state = 'playing';
-      document.title = `${activeStoryPack?.name || 'Chronicles of Tymeria'} — Dungeon Agent`;
+      document.title = `${activeStoryPack?.name || 'Chronicles of Tymeria'} — Side Story`;
     } else {
       document.body.dataset.state = view.toLowerCase();
     }
@@ -266,6 +268,7 @@ const App: React.FC = () => {
     else if (cat === 'events') setEditorState('EVENT_EDITOR');
     else if (cat === 'narratives') setEditorState('NARRATIVE_EDITOR');
     else if (cat === 'classes') setEditorState('CLASS_EDITOR');
+    else if (cat === 'intro') setEditorState('INTRO_EDITOR');
   };
 
   const renderContent = () => {
@@ -484,6 +487,18 @@ const App: React.FC = () => {
         );
       }
 
+      if (editorState === 'INTRO_EDITOR') {
+        return (
+          <IntroSequenceEditor
+            onBack={() => setEditorState('DASHBOARD')}
+            onSaved={() => {
+              actions.reloadMods();
+              setStoryPackVersionTick((t) => t + 1);
+            }}
+          />
+        );
+      }
+
       return (
         <EditorDashboard
           packRefreshKey={storyPackVersionTick + state.packVersion}
@@ -666,6 +681,7 @@ const App: React.FC = () => {
               onOpenTutorials={() =>
                 actions.setUiState((prev) => ({ ...prev, isTutorialsOpen: true }))
               }
+              onReplayIntro={actions.openIntroReplay}
               onOpenSettings={() =>
                 actions.setUiState((prev) => ({ ...prev, isSettingsOpen: true }))
               }
@@ -922,6 +938,10 @@ const App: React.FC = () => {
         {isIntroOpen && (
           <IntroSequenceModal
             isOpen={isIntroOpen}
+            config={state.introConfig}
+            mode={state.introMode}
+            playerAgent={playerAgent}
+            onClaimGear={actions.claimIntroGear}
             onComplete={actions.completeIntro}
             onSkip={actions.completeIntro}
           />
@@ -936,7 +956,7 @@ const App: React.FC = () => {
       actions.selectProfileAndLoad(state.activeProfileId);
       setView('GAME');
     }
-    actions.setUiState((prev) => ({ ...prev, isTutorialsOpen: false, isIntroOpen: true }));
+    actions.openIntroReplay();
   };
 
   const lazyFallback = (

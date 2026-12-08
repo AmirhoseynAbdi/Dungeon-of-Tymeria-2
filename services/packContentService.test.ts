@@ -229,7 +229,7 @@ test('Smart themed spawn pool selects authentic mobs for custom Gotham & Mario l
 test('Runtime sync switches Hero Creator random names, quick presets, and SpawnService pool cleanly', () => {
   modService.syncRuntimeRegistries(GOTHAM_MODS);
   assert.equal(assetService.getPackAssetTheme(), 'gotham');
-  assert.ok(getPackQuickNamePresets('gotham').includes('Bruce'));
+  assert.ok(getPackQuickNamePresets('gotham').includes('Kieran'));
   const gothamName = generateRandomHeroName('spellblade');
   assert.ok(gothamName.length >= 2);
 

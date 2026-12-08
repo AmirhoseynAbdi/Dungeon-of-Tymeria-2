@@ -157,6 +157,18 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
       ],
     },
     {
+      id: 'intro',
+      label: 'Intro Sequence',
+      count: 6,
+      icon: <Clapperboard size={22} />,
+      summary: 'Design the 6-stage interactive prologue: card swipe, D20 check, step-by-step gear, combat drill & signal chaos',
+      cues: [
+        { icon: <Layers size={12} />, label: '6 Stages', hint: 'Rigid playable onboarding arc' },
+        { icon: <Package size={12} />, label: 'Relics', hint: 'Step-by-step gear claims' },
+        { icon: <Flame size={12} />, label: 'Signal', hint: 'Citywide chaos climax' },
+      ],
+    },
+    {
       id: 'narratives',
       label: 'Cutscene Studio',
       count: counts.narratives,
@@ -336,7 +348,7 @@ export const EditorDashboard: React.FC<EditorDashboardProps> = ({
               data-testid="editor-studio-heading"
               className="text-lg md:text-xl font-serif font-semibold text-[#f4ead5] tracking-tight"
             >
-              Dungeon Agent Studio
+              Side Story Studio
             </h1>
             <span className="text-[#70624f]" aria-hidden="true">·</span>
             <span

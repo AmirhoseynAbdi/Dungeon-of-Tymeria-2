@@ -130,17 +130,24 @@ test('Gotham noir assets activate ONLY when Gotham: Nocturne of Shadows is selec
   assert.equal(assetService.getPackAssetTheme(), 'gotham');
   assert.equal(assetService.getWorldMapUrl(), GOTHAM_GENERATED_ASSETS.skylineBackdrop);
   assert.equal(assetService.getAvatarUrl('valerius.png'), GOTHAM_GENERATED_ASSETS.vigilante);
-  assert.equal(assetService.getAvatarUrl('npc_eldric.png'), GOTHAM_GENERATED_ASSETS.detective);
+  assert.equal(assetService.getAvatarUrl('npc_eldric.png'), GOTHAM_GENERATED_ASSETS.lucius);
   assert.equal(assetService.getAvatarUrl('npc_elara.png'), GOTHAM_GENERATED_ASSETS.oracle);
-  assert.equal(assetService.getAvatarUrl('bandit.png'), GOTHAM_GENERATED_ASSETS.villain);
-  assert.equal(assetService.getAvatarUrl('goblin.png'), GOTHAM_GENERATED_ASSETS.villain);
+  assert.equal(assetService.getAvatarUrl('bandit.png'), GOTHAM_GENERATED_ASSETS.twoface);
+  assert.equal(assetService.getAvatarUrl('goblin.png'), GOTHAM_GENERATED_ASSETS.joker);
+  assert.equal(assetService.getAvatarUrl('alfred.png'), GOTHAM_GENERATED_ASSETS.alfred);
+  assert.equal(assetService.getAvatarUrl('catwoman.png'), GOTHAM_GENERATED_ASSETS.catwoman);
+  assert.equal(assetService.getAvatarUrl('penguin.png'), GOTHAM_GENERATED_ASSETS.penguin);
+  assert.equal(assetService.getAvatarUrl('scarecrow.png'), GOTHAM_GENERATED_ASSETS.scarecrow);
+  assert.equal(assetService.getAvatarUrl('bane.png'), GOTHAM_GENERATED_ASSETS.bane);
+  assert.equal(assetService.getAvatarUrl('gcpd.png'), GOTHAM_GENERATED_ASSETS.montoya);
   assert.equal(assetService.getAvatarUrl('temple_sun.png'), GOTHAM_GENERATED_ASSETS.asylumAlleyBg);
 
   // Context-aware Batman name matching works even on generic filenames
   assert.equal(assetService.getAvatarUrl('default.png', 'Batman'), GOTHAM_GENERATED_ASSETS.vigilante);
   assert.equal(assetService.getAvatarUrl('default.png', 'Commissioner Gordon'), GOTHAM_GENERATED_ASSETS.detective);
-  assert.equal(assetService.getAvatarUrl('default.png', 'Selina Kyle Catwoman'), GOTHAM_GENERATED_ASSETS.oracle);
-  assert.equal(assetService.getAvatarUrl('default.png', 'The Joker'), GOTHAM_GENERATED_ASSETS.villain);
+  assert.equal(assetService.getAvatarUrl('default.png', 'Alfred Pennyworth'), GOTHAM_GENERATED_ASSETS.alfred);
+  assert.equal(assetService.getAvatarUrl('default.png', 'Selina Kyle Catwoman'), GOTHAM_GENERATED_ASSETS.catwoman);
+  assert.equal(assetService.getAvatarUrl('default.png', 'The Joker'), GOTHAM_GENERATED_ASSETS.joker);
 
   // Legacy Tymeria /assets/images/lowres_* paths remap cleanly inside Gotham
   assert.equal(

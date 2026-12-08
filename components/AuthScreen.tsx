@@ -135,8 +135,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onComplete, onCancel }) 
             className="text-3xl sm:text-4xl font-serif font-bold tracking-tight text-[#f4ead5] leading-none pixel-title-shadow"
             style={{ textWrap: 'balance' }}
           >
-            Dungeon Agent
+            Side Story
           </h1>
+          <p className="mt-1.5 text-[11px] font-mono uppercase tracking-[0.16em] text-[#dfb563] drop-shadow-[2px_2px_0_#080605]">
+            Your RPG Making Framework
+          </p>
           <p className="mt-2 text-xs text-[#ddd0b8] drop-shadow-[2px_2px_0_#080605]">
             Sign in to sync your save profiles across sessions
           </p>

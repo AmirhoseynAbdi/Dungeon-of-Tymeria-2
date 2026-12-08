@@ -47,6 +47,16 @@ import { modService } from '../services/modService';
 import { assetService } from '../services/assetService';
 import { applyPackWorldNodeOverlay } from '../services/packContentService';
 import { storyPackLibraryService } from '../services/storyPackLibraryService';
+import { ITEM_DEFINITIONS } from '../static/itemData';
+import {
+  IntroConsumableGrant,
+  IntroGearGrant,
+  IntroMode,
+  IntroSequenceConfig,
+  applyIntroGearGrantsToAgent,
+  collectAllIntroGearGrants,
+} from '../services/introSequenceService';
+import type { IntroCompletionPayload } from '../components/IntroSequenceModal';
 import { populateAgentInventoryWithChance } from '../services/spawnService';
 import {
   resolveCurrentQuestStep,
@@ -141,6 +151,8 @@ interface GameState {
   activeProfileId: SaveProfileId;
   activeStoryPack: StoryPackManifest;
   packVersion: number;
+  introConfig: IntroSequenceConfig;
+  introMode: IntroMode;
 }
 
 interface GameContextType {
@@ -187,7 +199,9 @@ interface GameContextType {
     openMapAtLocation: (locationId: string) => void;
     clearFocusedMapLocation: () => void;
     handleUpgradeStat: (attribute: Attribute) => void;
-    completeIntro: () => void;
+    claimIntroGear: (gear: IntroGearGrant, bonusConsumables?: IntroConsumableGrant[]) => void;
+    openIntroReplay: () => void;
+    completeIntro: (payload?: IntroCompletionPayload) => void;
     openNarrative: (sceneOrId: NarrativeScene | string) => void;
     closeNarrative: () => void;
   };
@@ -250,7 +264,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [activeNarrative, setActiveNarrative] = useState<NarrativeScene | null>(null);
   const [focusedMapLocationId, setFocusedMapLocationId] = useState<string | null>(null);
   const [logs, setLogs] = useState<GameLogEntry[]>(() => [
-    { id: 'init_welcome', timestamp: Date.now(), message: 'Welcome to Dungeon Agent. Swipe or click cards to explore.', type: 'system' }
+    { id: 'init_welcome', timestamp: Date.now(), message: 'Welcome to Side Story. Swipe or click cards to explore.', type: 'system' }
   ]);
   const [isLoading, setIsLoading] = useState(false);
   const [playerAgentId, setPlayerAgentId] = useState<string>(INITIAL_PLAYER.id);
@@ -315,6 +329,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     storyPackLibraryService.bootstrapSync().manifest
   );
   const [packVersion, setPackVersion] = useState(0);
+  const [introConfig, setIntroConfig] = useState<IntroSequenceConfig>(() =>
+    modService.getIntroSequenceConfig()
+  );
+  const [introMode, setIntroMode] = useState<IntroMode>('NEW_GAME');
 
   // Derived
   const playerAgent = agents[playerAgentId];
@@ -1321,11 +1339,90 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     addLog(`Upgraded ${attribute.toUpperCase()} to ${updatedAgent.stats[attribute]}.`, 'loot');
   }, [playerAgentId, worldNodes, autoSave, addLog]);
 
-  const completeIntro = useCallback(() => {
-    hasSeenIntroRef.current = true;
-    setUiState((prev) => ({ ...prev, isIntroOpen: false }));
-    autoSave(agentsRef.current, worldNodesRef.current);
-  }, [autoSave]);
+  const claimIntroGear = useCallback(
+    (gear: IntroGearGrant, bonusConsumables?: IntroConsumableGrant[]) => {
+      const currentPlayer = agentsRef.current[playerAgentId];
+      if (!currentPlayer) return;
+
+      const updatedHero = applyIntroGearGrantsToAgent(
+        currentPlayer,
+        { gear: [gear], consumables: bonusConsumables },
+        ITEM_DEFINITIONS
+      );
+
+      const nextAgents = {
+        ...agentsRef.current,
+        [playerAgentId]: updatedHero,
+      };
+      agentsRef.current = nextAgents;
+      setAgents(nextAgents);
+      autoSave(nextAgents, worldNodesRef.current);
+      addLog(`Claimed & equipped ${gear.displayName}.`, 'loot');
+    },
+    [playerAgentId, autoSave, addLog]
+  );
+
+  const openIntroReplay = useCallback(() => {
+    setIntroConfig(modService.getIntroSequenceConfig());
+    setIntroMode('REPLAY_SANDBOX');
+    setUiState((prev) => ({
+      ...prev,
+      isTutorialsOpen: false,
+      isSettingsOpen: false,
+      isIntroOpen: true,
+    }));
+  }, []);
+
+  const completeIntro = useCallback(
+    (payload?: IntroCompletionPayload) => {
+      const resolvedMode = payload?.mode || introMode;
+      hasSeenIntroRef.current = true;
+
+      if (resolvedMode === 'NEW_GAME') {
+        const currentCfg = modService.getIntroSequenceConfig();
+        const currentPlayer = agentsRef.current[playerAgentId];
+        let nextAgents = agentsRef.current;
+
+        if (currentPlayer) {
+          const allGrants = collectAllIntroGearGrants(currentCfg);
+          const reconciledHero = applyIntroGearGrantsToAgent(
+            currentPlayer,
+            allGrants,
+            ITEM_DEFINITIONS,
+            payload?.claimedGearIds || [],
+            Boolean(payload?.consumablesClaimed)
+          );
+          nextAgents = {
+            ...agentsRef.current,
+            [playerAgentId]: reconciledHero,
+          };
+          agentsRef.current = nextAgents;
+          setAgents(nextAgents);
+        }
+
+        const entryText = (payload?.chronicleEntry || currentCfg.stages.signalClimax.chronicleEntry || '').trim();
+        if (entryText) {
+          const updatedChronicle = appendChronicleEntry(realmChronicleRef.current, {
+            id: `intro_prologue_${Date.now()}`,
+            turn: turnCountRef.current,
+            title: currentCfg.stages.signalClimax.signalIgnitedTitle || 'Prologue Completed',
+            summary: entryText,
+            category: 'WORLD',
+          });
+          realmChronicleRef.current = updatedChronicle;
+          setRealmChronicle(updatedChronicle);
+          addLog(entryText, 'system');
+        }
+
+        setUiState((prev) => ({ ...prev, isIntroOpen: false }));
+        autoSave(nextAgents, worldNodesRef.current);
+        triggerNarrativeIfMatching('ON_NEW_GAME');
+      } else {
+        setUiState((prev) => ({ ...prev, isIntroOpen: false }));
+      }
+    },
+    [introMode, playerAgentId, autoSave, addLog, triggerNarrativeIfMatching]
+  );
 
   // --- INIT & CORE ---
 
@@ -1352,8 +1449,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const initialChronicle = createInitialRealmChronicle();
       const activeHero = hydratedAgents[INITIAL_PLAYER.id];
       const welcomeMessage = characterDraft
-        ? `Welcome to Dungeon Agent, ${activeHero.name} the ${getClassPreset(characterDraft.classId).name} (${getOriginPreset(characterDraft.originId).name}). The Crossroads await.`
-        : "Welcome to Dungeon Agent. The world awaits.";
+        ? `Welcome to Side Story, ${activeHero.name} the ${getClassPreset(characterDraft.classId).name} (${getOriginPreset(characterDraft.originId).name}). The story begins.`
+        : "Welcome to Side Story. The world awaits.";
       const welcomeLogs: GameLogEntry[] = [
         { id: 'init_welcome', timestamp: Date.now(), message: welcomeMessage, type: 'system' },
       ];
@@ -1416,6 +1513,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setFactions(mergedFactions);
       setFactionStandings(syncedStandings);
       setNarratives(mergedNarratives);
+      setIntroConfig(modService.getIntroSequenceConfig());
   }, []);
 
   const applyLoadedSave = useCallback((saved: SaveData, targetProfileId: SaveProfileId) => {
@@ -1700,7 +1798,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setActiveEvent(null);
     setActiveEncounterOutcome(null);
     setActiveTradePartnerId(null);
-    hasSeenIntroRef.current = true;
+    const freshIntroConfig = modService.getIntroSequenceConfig();
+    const shouldAutoLaunchIntro = Boolean(freshIntroConfig.enabled);
+    setIntroConfig(freshIntroConfig);
+    setIntroMode('NEW_GAME');
+    hasSeenIntroRef.current = !shouldAutoLaunchIntro;
     setQuestState({ ...DEFAULT_QUEST_STATE });
     setUiState({
       isMapOpen: false,
@@ -1715,7 +1817,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isChronicleOpen: false,
       isLevelUpOpen: false,
       isTutorialsOpen: false,
-      isIntroOpen: false,
+      isIntroOpen: shouldAutoLaunchIntro,
     });
     storageService.saveGame({
       version: SAVE_SCHEMA_VERSION,
@@ -1734,9 +1836,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       realmChronicle: initialChronicle,
       seenNarrativeIds: [],
       resourceNpcLastGatheredTurn: {},
-      hasSeenIntro: true,
+      hasSeenIntro: !shouldAutoLaunchIntro,
     }, profileId);
-    triggerNarrativeIfMatching('ON_NEW_GAME');
+    if (!shouldAutoLaunchIntro) {
+      triggerNarrativeIfMatching('ON_NEW_GAME');
+    }
   }, [initGame, triggerNarrativeIfMatching]);
 
   const handleLoadGame = useCallback((profileId?: SaveProfileId) => {
@@ -1825,6 +1929,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       activeProfileId,
       activeStoryPack,
       packVersion,
+      introConfig,
+      introMode,
     },
     actions: {
       handleReset,
@@ -1869,6 +1975,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       openMapAtLocation,
       clearFocusedMapLocation,
       handleUpgradeStat,
+      claimIntroGear,
+      openIntroReplay,
       completeIntro,
       openNarrative,
       closeNarrative,

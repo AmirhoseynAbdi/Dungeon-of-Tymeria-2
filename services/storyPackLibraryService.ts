@@ -71,7 +71,7 @@ export function buildDefaultStoryPackManifest(): StoryPackManifest {
   return {
     id: DEFAULT_STORY_PACK_ID,
     name: 'Chronicles of Tymeria',
-    author: 'Dungeon Agent',
+    author: 'Side Story',
     version: '1.0.0',
     description:
       'Chart your fate across the borderlands of Tymeria — rival factions, branching quests, and hidden realms.',
@@ -92,7 +92,7 @@ export function buildBlankStoryPackData(manifest: StoryPackManifest): ModStorage
     type: 'LANDMARK',
     description:
       manifest.description ||
-      'A quiet starting square waiting for its streets, characters, and quests to be shaped in Dungeon Agent.',
+      'A quiet starting square waiting for its streets, characters, and quests to be shaped in Side Story.',
     x: 50,
     y: 50,
     neighbors: [],
@@ -130,7 +130,7 @@ export function buildBlankStoryPackData(manifest: StoryPackManifest): ModStorage
     relationships: [],
     questIds: [],
     dialogues: [
-      `Welcome to ${manifest.name}. Open Dungeon Agent Studio to craft locations, characters, quests, and branching story cards for this world.`,
+      `Welcome to ${manifest.name}. Open Side Story Studio to craft locations, characters, quests, and branching story cards for this world.`,
     ],
   };
 
@@ -639,7 +639,7 @@ class StoryPackLibraryService {
       version: options.version?.trim() || '1.0.0',
       description:
         options.description?.trim() ||
-        'A custom story world crafted with Dungeon Agent.',
+        'A custom story world crafted with Side Story.',
       exportedAt: new Date(now).toISOString(),
       mode: 'COMPLETE_STORY',
       tags: ['Custom Story'],

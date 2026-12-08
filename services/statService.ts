@@ -15,7 +15,10 @@ export const statService = {
    * Calculates Derived Stats (MaxHP, MaxMana, MaxStamina, AC) based on Attributes and Gear.
    * Call this whenever equipment changes, level changes, or attributes change.
    */
-  recalculateDerivedStats: (agent: Agent): Agent => {
+  recalculateDerivedStats: (
+    agent: Agent,
+    itemRegistry: Record<string, { bonuses?: Partial<CharacterStats> }> = ITEM_DEFINITIONS
+  ): Agent => {
     const updatedAgent = JSON.parse(JSON.stringify(agent)) as Agent;
     const { stats, equipment } = updatedAgent;
 
@@ -25,7 +28,7 @@ export const statService = {
     if (equipment) {
         Object.values(equipment).forEach(id => {
              if (id) {
-                 const item = ITEM_DEFINITIONS[id];
+                 const item = itemRegistry[id];
                  if (item && item.bonuses && item.bonuses.ac) armorAc += item.bonuses.ac;
              }
         });
@@ -40,7 +43,7 @@ export const statService = {
     if (equipment) {
         Object.values(equipment).forEach(id => {
             if (id) {
-                const item = ITEM_DEFINITIONS[id];
+                const item = itemRegistry[id];
                 if (item?.bonuses?.maxHp) calculatedMaxHp += item.bonuses.maxHp;
             }
         });
@@ -62,7 +65,7 @@ export const statService = {
     if (equipment) {
         Object.values(equipment).forEach(id => {
             if (id) {
-                const item = ITEM_DEFINITIONS[id];
+                const item = itemRegistry[id];
                 if (item?.bonuses?.maxMana) calculatedMaxMana += item.bonuses.maxMana;
             }
         });
@@ -82,8 +85,7 @@ export const statService = {
     if (equipment) {
         Object.values(equipment).forEach(id => {
             if (id) {
-                const item = ITEM_DEFINITIONS[id];
-                // @ts-ignore
+                const item = itemRegistry[id];
                 if (item?.bonuses?.maxStamina) calculatedMaxStamina += item.bonuses.maxStamina;
             }
         });

@@ -809,7 +809,7 @@ export async function buildStoryBundleZip(
     `Extracted Assets: ${assetSummary.totalAssets} (${assetSummary.photos} photos & art, ${assetSummary.sounds} sounds & audio)`,
     '',
     'How to Import:',
-    'Open Story Packs -> Import Story inside Dungeon Agent and select this .zip file directly.',
+    'Open Story Packs -> Import Story inside Side Story and select this .zip file directly.',
     '',
     'Bundled Asset Files:',
     ...bundledEntries.map((a) => `  - ${a.path} (${a.label})`),

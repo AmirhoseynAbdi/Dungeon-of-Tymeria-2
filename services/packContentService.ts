@@ -107,16 +107,16 @@ const STOCK_TYMERIA_EVENT_TITLES: Record<string, string> = {
 // 1. HERO NAME PRESETS & CREATOR CONFIG
 // ============================================================================
 
-export const GOTHAM_QUICK_NAME_PRESETS = ['Bruce', 'Nightwing', 'Selina', 'Barbara', 'Gordon', 'Damian'];
+export const GOTHAM_QUICK_NAME_PRESETS = ['Kieran', 'Elena', 'Marcus', 'Sloane', 'Dante', 'Cole'];
 export const MARIO_QUICK_NAME_PRESETS = ['Mario', 'Luigi', 'Peach', 'Yoshi', 'Toad', 'Rosalina'];
 export const DEFAULT_QUICK_NAME_PRESETS = ['Valerius', 'Seraphina', 'Garrick', 'Vesper', 'Aurelius', 'Rowan'];
 
 export const GOTHAM_RANDOM_NAMES: Record<string, string[]> = {
-  spellblade: ['Bruce', 'Batman', 'Wayne', 'Matches', 'Terry'],
-  vanguard: ['Azrael', 'Batwing', 'Luke', 'Bane-Buster', 'Armored Knight'],
-  stalker: ['Nightwing', 'Selina', 'Huntress', 'Tim', 'Damian'],
-  scholar: ['Barbara', 'Oracle', 'Lucius', 'Fox', 'Stephanie'],
-  warden: ['Gordon', 'Montoya', 'Bullock', 'Alfred', 'Crispus'],
+  spellblade: ['Kieran', 'Cole', 'Vance', 'Rowan', 'Terry'],
+  vanguard: ['Marcus', 'Reyes', 'Dante', 'Gideon', 'Knox'],
+  stalker: ['Elena', 'Sloane', 'Nadia', 'Kira', 'Zane'],
+  scholar: ['Devon', 'Maya', 'Toby', 'Lin', 'Harper'],
+  warden: ['Caleb', 'Mina', 'Sutton', 'Grant', 'Tess'],
 };
 
 export const MARIO_RANDOM_NAMES: Record<string, string[]> = {
@@ -140,7 +140,7 @@ export function getPackRandomNames(theme: PackAssetThemeId): Record<string, stri
 }
 
 export function getPackDefaultHeroName(theme: PackAssetThemeId): string {
-  if (theme === 'gotham') return 'Bruce';
+  if (theme === 'gotham') return 'Kieran';
   if (theme === 'mario') return 'Mario';
   return 'Valerius';
 }
@@ -152,21 +152,18 @@ export function getPackDefaultHeroName(theme: PackAssetThemeId): string {
 export const GOTHAM_HERO_CLASSES: HeroClassPreset[] = [
   {
     id: 'spellblade',
-    name: 'Dark Knight Detective',
-    tagline: 'Caped Vigilante & Tactical Brawler',
-    summary: 'Balances martial-arts strikes, precision batarangs, forensic intuition, and WayneTech gadgets.',
+    name: 'Successor Vigilante',
+    tagline: 'Balanced Detective & Tactical Brawler',
+    summary: 'An ordinary Gothamite who stumbles into the Batcave and adapts swiftly to forensic optics, batarangs, and martial arts.',
     defaultPortrait: 'batman.png',
     baseAttributes: { str: 14, dex: 13, con: 13, int: 14, wis: 12, cha: 10 },
     startingGold: 130,
     equipment: {
       mainHand: 'rusty_sword',
-      body: 'leather_armor',
       offHand: 'wooden_shield',
     },
     bonusInventory: [
-      { itemId: 'potion_heal_minor', quantity: 3 },
-      { itemId: 'gotham_smoke_pellet', quantity: 2 },
-      { itemId: 'gotham_cryo_batarang', quantity: 2 },
+      { itemId: 'potion_heal_minor', quantity: 2 },
     ],
     knownSpells: [SPELLS.FIRE_BOLT, SPELLS.RAY_OF_FROST, SPELLS.MINOR_HEAL, SPELLS.MAGIC_MISSILE],
     knownAbilities: ['quick_slash', 'shield_bash', 'second_wind'],
@@ -174,20 +171,19 @@ export const GOTHAM_HERO_CLASSES: HeroClassPreset[] = [
   },
   {
     id: 'vanguard',
-    name: 'Armored Bat-Enforcer',
-    tagline: 'Heavy Riot-Suit Brawler',
-    summary: 'Wades through armed syndicate squads in reinforced titanium plating with shock tonfas and gauntlet rams.',
+    name: 'Underground Bruiser',
+    tagline: 'Heavy Street Brawler Turning Dark Knight',
+    summary: 'Hardened in Narrows fight clubs; once clad in the Kevlar Batsuit, you wade straight through armed syndicate squads.',
     defaultPortrait: 'batman.png',
     baseAttributes: { str: 16, dex: 10, con: 15, int: 10, wis: 11, cha: 11 },
     startingGold: 115,
     equipment: {
       mainHand: 'warhammer',
-      body: 'leather_armor',
       offHand: 'wooden_shield',
     },
     bonusInventory: [
-      { itemId: 'potion_heal_minor', quantity: 4 },
-      { itemId: 'gotham_fear_antidote', quantity: 2 },
+      { itemId: 'potion_heal_minor', quantity: 3 },
+      { itemId: 'gotham_fear_antidote', quantity: 1 },
     ],
     knownSpells: [SPELLS.MINOR_HEAL],
     knownAbilities: ['quick_slash', 'power_strike', 'shield_bash', 'second_wind'],
@@ -195,19 +191,17 @@ export const GOTHAM_HERO_CLASSES: HeroClassPreset[] = [
   },
   {
     id: 'stalker',
-    name: 'Gotham Shadow Acrobat',
-    tagline: 'Rooftop Infiltrator & Duelist',
-    summary: 'Strikes silently from cathedral gargoyles with twin escrima batons, grapnel lines, and streetwise stealth.',
+    name: 'Rooftop Courier',
+    tagline: 'Agile Parkour Runner & Infiltrator',
+    summary: 'You survived Gotham’s blackouts by running rooftops; with the Cowl and Grapnel, you strike from above without a sound.',
     defaultPortrait: 'oracle.png',
     baseAttributes: { str: 10, dex: 16, con: 12, int: 11, wis: 11, cha: 14 },
     startingGold: 145,
     equipment: {
       mainHand: 'dagger',
-      body: 'leather_armor',
     },
     bonusInventory: [
       { itemId: 'shortbow', quantity: 1 },
-      { itemId: 'gotham_smoke_pellet', quantity: 3 },
       { itemId: 'potion_heal_minor', quantity: 2 },
     ],
     knownSpells: [SPELLS.RAY_OF_FROST],
@@ -216,20 +210,18 @@ export const GOTHAM_HERO_CLASSES: HeroClassPreset[] = [
   },
   {
     id: 'scholar',
-    name: 'Clocktower Cyber-Tactician',
-    tagline: 'High-Tech Hacker & Gadget Master',
-    summary: 'Overrides Gotham security grids, deploys EMP disruptors, and commands devastating cryo & pulse tech.',
+    name: 'WayneTech Night-Shift Tech',
+    tagline: 'Systems Engineer & Gadget Specialist',
+    summary: 'You built components for WayneTech without knowing their true buyer—until the Batcomputer opened its arsenal to you.',
     defaultPortrait: 'oracle.png',
     baseAttributes: { str: 9, dex: 12, con: 11, int: 16, wis: 14, cha: 12 },
     startingGold: 125,
     equipment: {
       mainHand: 'dagger',
-      body: 'leather_armor',
     },
     bonusInventory: [
-      { itemId: 'potion_mana_minor', quantity: 4 },
-      { itemId: 'gotham_bat_emp', quantity: 2 },
-      { itemId: 'gotham_cryo_batarang', quantity: 2 },
+      { itemId: 'potion_mana_minor', quantity: 3 },
+      { itemId: 'gotham_bat_emp', quantity: 1 },
     ],
     knownSpells: [
       SPELLS.FIRE_BOLT,
@@ -244,20 +236,18 @@ export const GOTHAM_HERO_CLASSES: HeroClassPreset[] = [
   },
   {
     id: 'warden',
-    name: 'GCPD Field Marshal',
-    tagline: 'Hardened Precinct Commander & Medic',
-    summary: 'Holds the line during citywide blackouts with riot shields, field trauma kits, and relentless grit.',
+    name: 'Disgraced Beat Cop',
+    tagline: 'Former GCPD Investigator & Field Medic',
+    summary: 'Kicked off the force for refusing Syndicate bribes; now you take up the fallen Batman’s gear to finish what the badge couldn’t.',
     defaultPortrait: 'gordon.png',
     baseAttributes: { str: 13, dex: 11, con: 14, int: 11, wis: 15, cha: 12 },
     startingGold: 120,
     equipment: {
       mainHand: 'warhammer',
-      body: 'leather_armor',
       offHand: 'wooden_shield',
     },
     bonusInventory: [
-      { itemId: 'gotham_trauma_kit', quantity: 2 },
-      { itemId: 'potion_heal_minor', quantity: 3 },
+      { itemId: 'potion_heal_minor', quantity: 2 },
       { itemId: 'potion_mana_minor', quantity: 2 },
     ],
     knownSpells: [SPELLS.MINOR_HEAL, SPELLS.SHIELD_OF_FAITH, SPELLS.FIRE_BOLT],
@@ -269,21 +259,21 @@ export const GOTHAM_HERO_CLASSES: HeroClassPreset[] = [
 export const GOTHAM_HERO_ORIGINS: HeroOriginPreset[] = [
   {
     id: 'wayfarer',
-    name: 'Wayne Enterprises Heir',
-    tagline: '+35 Credits · +1 CHA · Civic Favor',
-    summary: 'Deep ties to Gotham philanthropy and boardrooms open doors and earn favorable black-market rates.',
+    name: 'Crime Alley Survivor',
+    tagline: '+35 Credits · +1 CHA · Street Contacts',
+    summary: 'You grew up dodging syndicate shakedowns in Park Row. When Batman died, you swore someone had to fight back.',
     attributeBonuses: { cha: 1 },
     bonusGold: 35,
     bonusInventory: [{ itemId: 'gotham_smoke_pellet', quantity: 1 }],
     factionStandingDeltas: { MERCHANTS: 8 },
     npcRelationDeltas: { npc_merchant_eldric: 8 },
-    originTag: 'wayne_heir',
+    originTag: 'crime_alley_survivor',
   },
   {
     id: 'citadel',
-    name: 'GCPD Precinct Veteran',
-    tagline: '+1 STR · +1 CON · Precinct Respect',
-    summary: 'Years patrolling the Narrows forged your iron nerve and earned respect from honest beat cops.',
+    name: 'Precinct Whistleblower',
+    tagline: '+1 STR · +1 CON · GCPD Respect',
+    summary: 'Years patrolling the Narrows forged your nerve and earned quiet loyalty from honest cops who miss the Bat.',
     attributeBonuses: { str: 1, con: 1 },
     bonusGold: 15,
     bonusInventory: [],
@@ -293,27 +283,27 @@ export const GOTHAM_HERO_ORIGINS: HeroOriginPreset[] = [
   },
   {
     id: 'arcane',
-    name: 'Clocktower Tech Analyst',
+    name: 'WayneTech Systems Analyst',
     tagline: '+1 INT · +1 WIS · +2 Battery Cells',
-    summary: 'Trained in forensic labs and encrypted networks; WayneTech engineers gladly share prototypes.',
+    summary: 'You repaired encrypted Wayne relays after hours—making the Batcomputer’s failsafe protocol feel eerily familiar.',
     attributeBonuses: { int: 1, wis: 1 },
     bonusGold: 0,
     bonusInventory: [{ itemId: 'potion_mana_minor', quantity: 2 }],
     factionStandingDeltas: { MAGES: 10 },
     npcRelationDeltas: { npc_alchemist_elara: 10 },
-    originTag: 'clocktower_analyst',
+    originTag: 'waynetech_analyst',
   },
   {
     id: 'outlaw',
-    name: 'Crime Alley Survivor',
-    tagline: '+2 DEX · +40 Credits · Streetwise',
-    summary: 'Raised in Gotham shadows where reflexes keep you breathing; underworld fixers know your name.',
+    name: 'Narrows Cage Fighter',
+    tagline: '+2 DEX · +40 Credits · Alley Instincts',
+    summary: 'Fleeing a fixed bout led you straight into the collapsed sinkhole beneath Wayne Manor—and into legend.',
     attributeBonuses: { dex: 2 },
     bonusGold: 40,
     bonusInventory: [{ itemId: 'gotham_cryo_batarang', quantity: 1 }],
     factionStandingDeltas: { MERCHANTS: 4, KINGDOM: -4 },
     npcRelationDeltas: { npc_merchant_silas: 12 },
-    originTag: 'crime_alley',
+    originTag: 'narrows_fighter',
   },
 ];
 
@@ -651,6 +641,45 @@ Fear is a weapon that cuts both ways. Gather intelligence, upgrade your gear, an
 };
 
 export const GOTHAM_SIGNATURE_ITEMS: ItemDefinition[] = [
+  {
+    id: 'gotham_bat_cowl',
+    name: 'Tactical Bat-Cowl',
+    description: '+2 AC, +1 INT, +1 WIS. Armored cowl recovered from the Batcave with forensic optics, voice scrambler, and Clocktower uplink.',
+    icon: 'armor_leather',
+    type: 'ARMOR',
+    rarity: 'rare',
+    value: 220,
+    stackable: false,
+    equipSlot: 'head',
+    bonuses: { ac: 2, int: 1, wis: 1 },
+    spawnable: false,
+  },
+  {
+    id: 'gotham_utility_belt',
+    name: 'WayneTech Utility Belt',
+    description: '+1 DEX, +10 Max MP, +10 Max STA. Quick-draw brass rig housing batarang clips, grapple winch, and backup power cells.',
+    icon: 'potion_blue',
+    type: 'ACCESSORY',
+    rarity: 'rare',
+    value: 240,
+    stackable: false,
+    equipSlot: 'amulet',
+    bonuses: { dex: 1, maxMana: 10, maxStamina: 10 },
+    spawnable: false,
+  },
+  {
+    id: 'gotham_kevlar_batsuit',
+    name: 'Kevlar Nomex Batsuit',
+    description: '+4 AC, +12 Max HP, +1 CON. Tri-weave ballistic armor claimed from the Batcave central vault by Batman’s successor.',
+    icon: 'armor_leather',
+    type: 'ARMOR',
+    rarity: 'epic',
+    value: 320,
+    stackable: false,
+    equipSlot: 'body',
+    bonuses: { ac: 4, maxHp: 12, con: 1 },
+    spawnable: false,
+  },
   {
     id: 'gotham_batarang_swarm',
     name: 'Triple Batarang Fan',

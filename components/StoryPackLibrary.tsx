@@ -450,11 +450,11 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                 data-testid="library-engine-wordmark"
                 className="font-serif font-bold text-base sm:text-lg text-[#f4ead5] tracking-tight whitespace-nowrap"
               >
-                Dungeon Agent
+                Side Story
               </span>
               <span className="text-[#70624f]" aria-hidden="true">·</span>
-              <span className="text-xs text-[#9d8e77] whitespace-nowrap">
-                Story Engine
+              <span className="text-xs text-[#dfb563]/90 whitespace-nowrap">
+                Your RPG Making Framework
               </span>
             </div>
           </div>
@@ -556,7 +556,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
               Story Packs Library
             </h1>
             <p className="text-xs sm:text-sm text-[#b6a68d] leading-relaxed">
-              Select a story world to launch its main screen, saves, and editor materials — or build, import, and export new packs with Dungeon Agent.
+              Select a story world to launch its main screen, saves, and editor materials — or build, import, and export new packs with Side Story.
             </p>
           </div>
 
@@ -639,7 +639,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                   Create New Story Pack
                 </h2>
                 <p className="text-xs text-[#9d8e77] mt-0.5">
-                  Starts with its own 3 save slots and isolated Dungeon Agent Studio materials.
+                  Starts with its own 3 save slots and isolated Side Story Studio materials.
                 </p>
               </div>
               <button
@@ -1075,7 +1075,7 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
                       {/* Synopsis */}
                       <p className="text-xs text-[#b6a68d] leading-relaxed line-clamp-2 min-h-[2.4rem]">
                         {pack.manifest.description ||
-                          'A custom Dungeon Agent story world with its own saves and editable materials.'}
+                          'A custom Side Story world with its own saves and editable materials.'}
                       </p>
 
                       {/* Quiet Unboxed Stats + Saves */}
@@ -1259,9 +1259,9 @@ export const StoryPackLibrary: React.FC<StoryPackLibraryProps> = ({
         <footer className="pt-4 pb-2 border-t border-[#e8ce9e]/10 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8d7e69]">
           <span className="inline-flex items-center gap-1.5">
             <Download size={12} className="text-[#dfb563]/70" />
-            <span>Each story pack stores isolated saves and full Dungeon Agent Studio materials.</span>
+            <span>Each story pack stores isolated saves and full Side Story Studio materials.</span>
           </span>
-          <span className="font-mono">Dungeon Agent Engine</span>
+          <span className="font-mono">Side Story · Your RPG Making Framework</span>
         </footer>
       </div>
     </div>

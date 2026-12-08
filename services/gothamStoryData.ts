@@ -715,8 +715,8 @@ export const GOTHAM_AGENTS: Record<string, Agent> = {
     relationships: [],
     questIds: ['quest_gotham_twoface_coin'],
     dialogues: [
-      'The signal went up the second Arkham’s perimeter failed. Gotham is holding its breath, Batman.',
-      'Every decision tonight leaves a scar on this city—choose carefully who you save and who you trust.',
+      'You’re not him. I stood over Bruce’s grave three weeks ago—so tell me right now who the hell just lit the signal.',
+      'Gotham is burning because they thought the Bat was gone. If you’re wearing that cowl, prove you can carry it.',
     ],
     variables: {
       relation: 20,
@@ -795,8 +795,8 @@ export const GOTHAM_AGENTS: Record<string, Agent> = {
       sells: ['WEAPON', 'ARMOR', 'CONSUMABLE', 'ACCESSORY'],
     },
     dialogues: [
-      'Careful where you land, handsome—half of Midtown belongs to Cobblepot tonight.',
-      'I deal in secrets and survival. Pay fairly and I might just keep you out of Joker’s acid vats.',
+      'Well, well... different chin, different stride, same dramatic entrance. Where did a stranger like you find his suit?',
+      'Half of Midtown belongs to Cobblepot since the Bat died. Pay fairly and I might help the new model survive til dawn.',
     ],
     variables: {
       relation: 10,
@@ -858,8 +858,8 @@ export const GOTHAM_AGENTS: Record<string, Agent> = {
       sells: ['CONSUMABLE', 'ACCESSORY'],
     },
     dialogues: [
-      'Clocktower uplink is live. I’m tracking six hotspots—Ace Chemicals is spiking off the charts.',
-      'We win by being smarter than the rogues, Bruce. Don’t trade Gotham’s soul for quick shortcuts.',
+      'Hold everything—your cowl transponder is live, but the biometrics aren’t Bruce’s! Alfred’s Contingency Protocol actually chose a successor...',
+      'Fine—Gotham doesn’t have time for a reunion. Ace Chemicals is spiking off the charts, and I need to know if you’re worthy of that mantle.',
     ],
     variables: {
       relation: 35,
@@ -923,8 +923,8 @@ export const GOTHAM_AGENTS: Record<string, Agent> = {
       sells: ['WEAPON', 'ARMOR', 'CONSUMABLE', 'ACCESSORY'],
     },
     dialogues: [
-      'Applied Sciences prototype bay is open. If you break it in Crime Alley, try to bring back the serial plates.',
-      'Someone on Gotham’s civic board funneled Wayne power relays straight into Arkham’s blackout.',
+      'Alfred’s hologram pinged my terminal five minutes ago. So you’re the one who stepped into the Cave after Bruce fell.',
+      'Applied Sciences prototype bay is open to whoever carries the Bat—just don’t make me regret trusting a stranger with WayneTech.',
     ],
     variables: {
       relation: 30,
@@ -1094,8 +1094,8 @@ export const GOTHAM_AGENTS: Record<string, Agent> = {
       sells: ['WEAPON', 'ARMOR', 'CONSUMABLE', 'LUXURY'],
     },
     dialogues: [
-      'Welcome to the Iceberg Lounge, Bat. Order is simply crime with better tailoring.',
-      'Everyone in Gotham makes a deal before sunrise—the only question is what your conscience costs.',
+      'A ghost in Kevlar? Hah! Everyone in Gotham knows the original Bat died at Blackgate Pier—you’re just some gutter rat in a stolen cape!',
+      'Still, your signal spooked half my dock crews. Name your price, impostor, before my boys peel that cowl off.',
     ],
     variables: {
       relation: -15,
@@ -1152,7 +1152,7 @@ export const GOTHAM_AGENTS: Record<string, Agent> = {
     relationships: [],
     questIds: [],
     dialogues: [
-      'Hahahaha! Pick a valve, Batsy—save your precious Midtown or watch the whole skyline giggle!',
+      'Wait a minute—you’re not MY Batsy! He went splat three weeks ago! Oh, this is even BETTER—a shiny new replacement to break!',
     ],
     variables: {
       relation: -90,
@@ -1206,7 +1206,7 @@ export const GOTHAM_AGENTS: Record<string, Agent> = {
     relationships: [],
     questIds: [],
     dialogues: [
-      'Breathe deep, Dark Knight. Tonight all of Gotham meets the monster beneath the mask.',
+      'How delicious... an amateur wearing a dead man’s mask. Breathe deep and let’s see what terrifies the stranger beneath the cowl.',
     ],
     variables: {
       relation: -80,
@@ -1253,7 +1253,7 @@ export const GOTHAM_AGENTS: Record<string, Agent> = {
     relationships: [],
     questIds: [],
     dialogues: [
-      'You built your legend on fear, Bat. Tonight I break your spine and hand Gotham to the inmates!',
+      'The first Bat fell beneath Blackgate—and now a pretender dares light his signal? Tonight I snap your spine and bury the myth forever!',
     ],
     variables: {
       relation: -85,
@@ -1518,7 +1518,7 @@ export const GOTHAM_QUESTS: QuestDefinition[] = [
       locationId: 'highhaven_city',
       icon: 'oracle.png',
       description:
-        'Red bio-hazard waveforms flood your cowl HUD. "Bruce—Ace Chemicals pressure just spiked 400%! Joker and Scarecrow connected their Fear-Toxin vats directly to Midtown’s water main. If that blows, half of Gotham goes mad before sunrise!"',
+        'Red bio-hazard waveforms flood your newly synced cowl HUD. "New Bat—Ace Chemicals pressure just spiked 400%! Joker and Scarecrow saw your signal and rigged their Fear-Toxin vats into Midtown’s water main to test you!"',
       acceptLabel: 'Intercept Ace Chemicals',
       refuseLabel: 'Delay Response',
     },
@@ -1975,7 +1975,7 @@ export const GOTHAM_STORY_NODES: StoryTreeNode[] = [
     eventDescription:
       'Oracle projects emergency shelter zones across Midtown while Lucius readies medical drops. Choosing Hope binds you to civic justice—forfeiting ruthless surveillance and underworld payoffs.',
     eventDialogue: [
-      'Gotham doesn’t need another tyrant in a mask, Bruce. Let’s show them the skyline still belongs to the people.',
+      'Gotham doesn’t need another tyrant in a stolen mask. If you’re taking up Bruce’s legacy, show them the skyline still belongs to the people.',
     ],
     eventOptions: [
       {
@@ -2306,8 +2306,8 @@ export const GOTHAM_NARRATIVES_EXTENDED: Record<string, NarrativeScene> = {
             idleMotion: 'BREATHE',
           },
         ],
-        body: 'Thunder rolls across six rain-slicked districts as the Bat-Signal burns into the black clouds above Midtown Plaza. Tonight, every choice leaves a permanent scar on Gotham.',
-        caption: 'Gotham Midtown Plaza · 01:14 AM',
+        body: 'Three weeks after Batman’s death, a blazing Bat-Signal tears through Gotham’s storm clouds once more. From Crime Alley to Arkham Island, the entire city erupts in shock and chaos—asking who dared step into the Cave.',
+        caption: 'Gotham Midtown Plaza · The Night the Bat Rose Again',
       },
       {
         id: 'gotham_intro_2',
@@ -2351,8 +2351,8 @@ export const GOTHAM_NARRATIVES_EXTENDED: Record<string, NarrativeScene> = {
             idleMotion: 'NONE',
           },
         ],
-        body: '"Harvey Dent vanished into Crime Alley after an acid ambush, Joker seized Ace Chemicals above our water main, and Bane just cut Arkham Island’s power. Who do you save first—and what line will you refuse to cross?"',
-        caption: 'GCPD Rooftop Briefing',
+        body: '"Whoever you are under that cowl, your signal just kicked a hornet’s nest! Harvey Dent vanished into Crime Alley, Joker seized Ace Chemicals to test the \'new Bat,\' and Bane cut Arkham’s power. Prove you’re the hero Gotham needs!"',
+        caption: 'GCPD Rooftop Confrontation',
       },
       {
         id: 'gotham_intro_3',

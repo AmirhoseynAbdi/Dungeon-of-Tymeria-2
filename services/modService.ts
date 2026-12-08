@@ -59,6 +59,10 @@ import {
   normalizeCreatorConfig,
   syncHeroCreatorRegistry,
 } from './characterCreatorService';
+import {
+  IntroSequenceConfig,
+  normalizeIntroConfig,
+} from './introSequenceService';
 
 export const MOD_STORAGE_KEY = 'dungeon_mods';
 
@@ -96,6 +100,7 @@ export interface ModStorageData {
   heroClasses?: HeroClassPreset[];
   heroOrigins?: HeroOriginPreset[];
   characterCreatorConfig?: CharacterCreatorConfig;
+  introConfig?: IntroSequenceConfig;
   customBackgrounds?: CustomBackgroundAsset[];
   customAudioAssets?: CustomAudioAsset[];
   customMapImage?: string;
@@ -442,11 +447,34 @@ class ModService {
       heroClasses: this.getMergedHeroClasses(mods),
       heroOrigins: this.getMergedHeroOrigins(mods),
       characterCreatorConfig: this.getCharacterCreatorConfig(mods),
+      introConfig: this.getIntroSequenceConfig(mods),
       customBackgrounds: this.getCustomBackgrounds(mods),
       customAudioAssets: this.getCustomAudioAssets(mods),
       ...(mods.customMapImage ? { customMapImage: mods.customMapImage } : {}),
       ...(mods.deletedIds ? { deletedIds: clone(mods.deletedIds) } : {}),
     };
+  }
+
+  public getIntroSequenceConfig(mods: ModStorageData = this.loadMods()): IntroSequenceConfig {
+    const packTheme = resolvePackAssetTheme(mods.activeStoryPack);
+    return normalizeIntroConfig(mods.introConfig, packTheme);
+  }
+
+  public saveIntroSequenceConfig(config: IntroSequenceConfig): IntroSequenceConfig {
+    const mods = this.loadMods();
+    const packTheme = resolvePackAssetTheme(mods.activeStoryPack);
+    const normalized = normalizeIntroConfig(config, packTheme);
+    mods.introConfig = normalized;
+    this.saveMods(mods);
+    return normalized;
+  }
+
+  public resetIntroSequenceConfig(): IntroSequenceConfig {
+    const mods = this.loadMods();
+    delete mods.introConfig;
+    this.saveMods(mods);
+    const packTheme = resolvePackAssetTheme(mods.activeStoryPack);
+    return normalizeIntroConfig(undefined, packTheme);
   }
 
   public getMergedMobs(mods: ModStorageData = this.loadMods()): Record<string, Agent> {
@@ -1084,7 +1112,7 @@ class ModService {
 
   // --- PORTABLE JSON MOD PACK EXPORT / IMPORT ---
 
-  public exportModPack(packName = 'Dungeon Agent Realm Pack'): ModPackEnvelope {
+  public exportModPack(packName = 'Side Story Realm Pack'): ModPackEnvelope {
     return {
       format: 'dungeon-agent-mod-pack',
       schemaVersion: 2,
@@ -1114,7 +1142,8 @@ class ModService {
         'events' in parsed ||
         'heroClasses' in parsed ||
         'heroOrigins' in parsed ||
-        'characterCreatorConfig' in parsed
+        'characterCreatorConfig' in parsed ||
+        'introConfig' in parsed
       ) {
         incomingMods = parsed as ModStorageData;
       }
@@ -1122,7 +1151,7 @@ class ModService {
       if (!incomingMods) {
         return {
           ok: false,
-          error: 'Unrecognized realm pack format. Expected a Dungeon Agent Mod Pack JSON.',
+          error: 'Unrecognized realm pack format. Expected a Side Story Mod Pack JSON.',
         };
       }
 
@@ -1131,6 +1160,7 @@ class ModService {
       const counts: string[] = [];
       if (incomingMods.heroClasses?.length) counts.push(`${incomingMods.heroClasses.length} Classes`);
       if (incomingMods.heroOrigins?.length) counts.push(`${incomingMods.heroOrigins.length} Origins`);
+      if (incomingMods.introConfig) counts.push('Custom Intro');
       if (incomingMods.storyNodes?.length) counts.push(`${incomingMods.storyNodes.length} Story Nodes`);
       if (incomingMods.factions?.length) counts.push(`${incomingMods.factions.length} Factions`);
       if (incomingMods.quests?.length) counts.push(`${incomingMods.quests.length} Quests`);

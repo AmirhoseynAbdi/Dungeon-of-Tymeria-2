@@ -11,6 +11,7 @@ import {
   LogOut,
   Map as MapIcon,
   MoreHorizontal,
+  RotateCcw,
   ScrollText,
   Settings,
   Shuffle,
@@ -31,6 +32,7 @@ interface CharacterHeaderProps {
   onOpenChronicle?: () => void;
   onOpenSpells?: () => void;
   onOpenTutorials?: () => void;
+  onReplayIntro?: () => void;
   onOpenSettings?: () => void;
   onToggleLog?: () => void;
   onShuffleTurn?: () => void;
@@ -48,6 +50,7 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
   onOpenMap,
   onOpenQuests,
   onOpenTutorials,
+  onReplayIntro,
   onOpenSettings,
   onToggleLog,
   onShuffleTurn,
@@ -322,6 +325,17 @@ export const CharacterHeader: React.FC<CharacterHeaderProps> = ({
                 >
                   <HelpCircle size={14} className="text-[#dfb563]" />
                   <span>Tutorials</span>
+                </button>
+              )}
+              {onReplayIntro && (
+                <button
+                  type="button"
+                  data-testid="menu-replay-intro-btn"
+                  onClick={() => runAction(onReplayIntro)}
+                  className="w-full px-3 py-2 rounded-lg hover:bg-[#241d17] text-left flex items-center gap-2.5 transition-colors cursor-pointer"
+                >
+                  <RotateCcw size={14} className="text-[#dfb563]" />
+                  <span>Replay Intro</span>
                 </button>
               )}
               {onOpenSettings && (

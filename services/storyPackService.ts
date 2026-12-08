@@ -252,7 +252,7 @@ export function buildStoryPackFile(options: BuildStoryPackOptions): StoryPackFil
   const version = options.version?.trim() || '1.0.0';
   const description =
     options.description?.trim() ||
-    'A custom Dungeon Agent story pack containing designed world data.';
+    'A custom Side Story pack containing designed world data.';
   const tags =
     Array.isArray(options.tags) && options.tags.length > 0
       ? options.tags.filter((t) => typeof t === 'string' && t.trim()).map((t) => t.trim())
@@ -531,7 +531,7 @@ export function inspectStoryPackJson(rawJson: string): StoryPackInspectionResult
   return {
     ok: false,
     error:
-      'Unrecognized file format. Expected a Dungeon Agent Story Bundle (.zip), Story Pack (.dungeonstory.json), or Mod Pack JSON.',
+      'Unrecognized file format. Expected a Side Story Bundle (.zip), Story Pack (.dungeonstory.json), or Mod Pack JSON.',
   };
 }
 

@@ -48,33 +48,52 @@ export function resolvePackAssetTheme(
   return 'default';
 }
 
-// Bespoke 16-bit dark-noir Batman / Gotham pixel-art assets stored under /public/assets/gotham/
+// Bespoke 16-bit dark-noir Batman / Gotham transparent character cutouts + district backdrops under /public/assets/gotham/
 export const GOTHAM_GENERATED_ASSETS = {
-  vigilante: '/assets/gotham/hero_vigilante.jpg',
-  detective: '/assets/gotham/ally_detective.jpg',
-  oracle: '/assets/gotham/ally_oracle.jpg',
-  villain: '/assets/gotham/villain_rogue.jpg',
+  // Transparent no-background character portraits (layer cleanly over district & Batcave stages)
+  vigilante: '/assets/gotham/npc_batman.png',
+  detective: '/assets/gotham/npc_gordon.png',
+  alfred: '/assets/gotham/npc_alfred.png',
+  lucius: '/assets/gotham/npc_lucius.png',
+  oracle: '/assets/gotham/npc_oracle.png',
+  catwoman: '/assets/gotham/npc_catwoman.png',
+  montoya: '/assets/gotham/npc_montoya.png',
+  twoface: '/assets/gotham/npc_twoface.png',
+  penguin: '/assets/gotham/npc_penguin.png',
+  joker: '/assets/gotham/npc_joker.png',
+  scarecrow: '/assets/gotham/npc_scarecrow.png',
+  bane: '/assets/gotham/npc_bane.png',
+  villain: '/assets/gotham/npc_joker.png',
+  // Full-bleed Gotham environment backdrops & cartographic overworld map
   skylineBackdrop: '/assets/gotham/skyline_backdrop.jpg',
   asylumAlleyBg: '/assets/gotham/asylum_alley_bg.jpg',
   worldMap: '/assets/gotham/world_map.jpg',
 } as const;
 
 export const GOTHAM_PRESET_PORTRAITS: Array<{ label: string; value: string }> = [
-  { label: 'Dark Knight / Vigilante', value: 'batman.png' },
-  { label: 'GCPD Detective / Commissioner', value: 'gordon.png' },
-  { label: 'Oracle / Stealth Informant', value: 'oracle.png' },
-  { label: 'Syndicate Rogue / Crime Boss', value: 'rogue.png' },
+  { label: 'Dark Knight / Batman', value: 'batman.png' },
+  { label: 'Commissioner Jim Gordon', value: 'gordon.png' },
+  { label: 'Alfred Pennyworth (Butler / Hologram)', value: 'alfred.png' },
+  { label: 'Lucius Fox (WayneTech)', value: 'lucius.png' },
+  { label: 'Oracle (Barbara Gordon)', value: 'oracle.png' },
+  { label: 'Catwoman (Selina Kyle)', value: 'catwoman.png' },
+  { label: 'Captain Renee Montoya (GCPD)', value: 'gcpd.png' },
+  { label: 'Two-Face (Harvey Dent)', value: 'twoface.png' },
+  { label: 'The Penguin (Oswald Cobblepot)', value: 'penguin.png' },
+  { label: 'The Joker', value: 'joker.png' },
+  { label: 'Scarecrow (Dr. Jonathan Crane)', value: 'scarecrow.png' },
+  { label: 'Bane (Arkham Warlord)', value: 'bane.png' },
   { label: 'Arkham Gates / Crime Alley', value: 'arkham.png' },
   { label: 'Gotham Skyline / Signal', value: 'gotham_skyline.png' },
 ];
 
-// Maps standard engine avatar tokens + Gotham-specific filenames to the noir Batman portraits
+// Maps standard engine avatar tokens + Gotham-specific filenames to individual no-background Gotham portraits
 export const GOTHAM_AVATAR_MAP: Record<string, string> = {
   // Heroes & Vigilantes
   'valerius.png': GOTHAM_GENERATED_ASSETS.vigilante,
   'hero_vanguard.png': GOTHAM_GENERATED_ASSETS.vigilante,
-  'hero_rogue.png': GOTHAM_GENERATED_ASSETS.vigilante,
-  'hero_warden.png': GOTHAM_GENERATED_ASSETS.vigilante,
+  'hero_rogue.png': GOTHAM_GENERATED_ASSETS.catwoman,
+  'hero_warden.png': GOTHAM_GENERATED_ASSETS.montoya,
   'batman.png': GOTHAM_GENERATED_ASSETS.vigilante,
   'bruce.png': GOTHAM_GENERATED_ASSETS.vigilante,
   'vigilante.png': GOTHAM_GENERATED_ASSETS.vigilante,
@@ -82,19 +101,22 @@ export const GOTHAM_AVATAR_MAP: Record<string, string> = {
   'robin.png': GOTHAM_GENERATED_ASSETS.vigilante,
   'dark_knight.png': GOTHAM_GENERATED_ASSETS.vigilante,
 
-  // GCPD, Detectives, Mentors & Civic Authorities
-  'npc_eldric.png': GOTHAM_GENERATED_ASSETS.detective,
+  // GCPD, Detectives, Mentors & WayneTech Allies
+  'npc_eldric.png': GOTHAM_GENERATED_ASSETS.lucius,
   'npc_silas.png': GOTHAM_GENERATED_ASSETS.detective,
-  'npc_gorim.png': GOTHAM_GENERATED_ASSETS.detective,
+  'npc_gorim.png': GOTHAM_GENERATED_ASSETS.montoya,
   'king_alaric.png': GOTHAM_GENERATED_ASSETS.detective,
-  'elder.png': GOTHAM_GENERATED_ASSETS.detective,
-  'merchant.png': GOTHAM_GENERATED_ASSETS.detective,
-  'guard.png': GOTHAM_GENERATED_ASSETS.detective,
+  'elder.png': GOTHAM_GENERATED_ASSETS.alfred,
+  'merchant.png': GOTHAM_GENERATED_ASSETS.lucius,
+  'guard.png': GOTHAM_GENERATED_ASSETS.montoya,
   'gordon.png': GOTHAM_GENERATED_ASSETS.detective,
-  'alfred.png': GOTHAM_GENERATED_ASSETS.detective,
-  'lucius.png': GOTHAM_GENERATED_ASSETS.detective,
+  'alfred.png': GOTHAM_GENERATED_ASSETS.alfred,
+  'pennyworth.png': GOTHAM_GENERATED_ASSETS.alfred,
+  'lucius.png': GOTHAM_GENERATED_ASSETS.lucius,
+  'fox.png': GOTHAM_GENERATED_ASSETS.lucius,
   'detective.png': GOTHAM_GENERATED_ASSETS.detective,
-  'gcpd.png': GOTHAM_GENERATED_ASSETS.detective,
+  'gcpd.png': GOTHAM_GENERATED_ASSETS.montoya,
+  'montoya.png': GOTHAM_GENERATED_ASSETS.montoya,
 
   // Tech Specialists, Informants & Cat-Burglar Allies
   'npc_elara.png': GOTHAM_GENERATED_ASSETS.oracle,
@@ -103,37 +125,41 @@ export const GOTHAM_AVATAR_MAP: Record<string, string> = {
   'ghost.png': GOTHAM_GENERATED_ASSETS.oracle,
   'oracle.png': GOTHAM_GENERATED_ASSETS.oracle,
   'barbara.png': GOTHAM_GENERATED_ASSETS.oracle,
-  'catwoman.png': GOTHAM_GENERATED_ASSETS.oracle,
-  'selina.png': GOTHAM_GENERATED_ASSETS.oracle,
+  'catwoman.png': GOTHAM_GENERATED_ASSETS.catwoman,
+  'selina.png': GOTHAM_GENERATED_ASSETS.catwoman,
   'batgirl.png': GOTHAM_GENERATED_ASSETS.oracle,
-  'huntress.png': GOTHAM_GENERATED_ASSETS.oracle,
+  'huntress.png': GOTHAM_GENERATED_ASSETS.catwoman,
 
-  // Gotham Rogues, Crime Lords, Street Enforcers & Bosses
-  'bandit.png': GOTHAM_GENERATED_ASSETS.villain,
-  'goblin.png': GOTHAM_GENERATED_ASSETS.villain,
-  'orc.png': GOTHAM_GENERATED_ASSETS.villain,
-  'orc_chief.png': GOTHAM_GENERATED_ASSETS.villain,
-  'orc_warlord.png': GOTHAM_GENERATED_ASSETS.villain,
-  'wolf.png': GOTHAM_GENERATED_ASSETS.villain,
-  'skeleton.png': GOTHAM_GENERATED_ASSETS.villain,
-  'necromancer.png': GOTHAM_GENERATED_ASSETS.villain,
-  'crawler.png': GOTHAM_GENERATED_ASSETS.villain,
-  'horror.png': GOTHAM_GENERATED_ASSETS.villain,
-  'dragon.png': GOTHAM_GENERATED_ASSETS.villain,
-  'rogue.png': GOTHAM_GENERATED_ASSETS.villain,
-  'joker.png': GOTHAM_GENERATED_ASSETS.villain,
-  'riddler.png': GOTHAM_GENERATED_ASSETS.villain,
-  'penguin.png': GOTHAM_GENERATED_ASSETS.villain,
-  'scarecrow.png': GOTHAM_GENERATED_ASSETS.villain,
-  'bane.png': GOTHAM_GENERATED_ASSETS.villain,
-  'twoface.png': GOTHAM_GENERATED_ASSETS.villain,
-  'two_face.png': GOTHAM_GENERATED_ASSETS.villain,
-  'freeze.png': GOTHAM_GENERATED_ASSETS.villain,
-  'ivy.png': GOTHAM_GENERATED_ASSETS.villain,
-  'harley.png': GOTHAM_GENERATED_ASSETS.villain,
-  'falcone.png': GOTHAM_GENERATED_ASSETS.villain,
-  'talon.png': GOTHAM_GENERATED_ASSETS.villain,
-  'thug.png': GOTHAM_GENERATED_ASSETS.villain,
+  // Gotham Rogues, Crime Lords, Street Enforcers & Arkham Bosses
+  'bandit.png': GOTHAM_GENERATED_ASSETS.twoface,
+  'goblin.png': GOTHAM_GENERATED_ASSETS.joker,
+  'orc.png': GOTHAM_GENERATED_ASSETS.bane,
+  'orc_chief.png': GOTHAM_GENERATED_ASSETS.bane,
+  'orc_warlord.png': GOTHAM_GENERATED_ASSETS.bane,
+  'wolf.png': GOTHAM_GENERATED_ASSETS.scarecrow,
+  'skeleton.png': GOTHAM_GENERATED_ASSETS.scarecrow,
+  'necromancer.png': GOTHAM_GENERATED_ASSETS.scarecrow,
+  'crawler.png': GOTHAM_GENERATED_ASSETS.scarecrow,
+  'horror.png': GOTHAM_GENERATED_ASSETS.scarecrow,
+  'dragon.png': GOTHAM_GENERATED_ASSETS.bane,
+  'rogue.png': GOTHAM_GENERATED_ASSETS.joker,
+  'joker.png': GOTHAM_GENERATED_ASSETS.joker,
+  'riddler.png': GOTHAM_GENERATED_ASSETS.joker,
+  'penguin.png': GOTHAM_GENERATED_ASSETS.penguin,
+  'cobblepot.png': GOTHAM_GENERATED_ASSETS.penguin,
+  'scarecrow.png': GOTHAM_GENERATED_ASSETS.scarecrow,
+  'crane.png': GOTHAM_GENERATED_ASSETS.scarecrow,
+  'bane.png': GOTHAM_GENERATED_ASSETS.bane,
+  'twoface.png': GOTHAM_GENERATED_ASSETS.twoface,
+  'two_face.png': GOTHAM_GENERATED_ASSETS.twoface,
+  'harvey.png': GOTHAM_GENERATED_ASSETS.twoface,
+  'dent.png': GOTHAM_GENERATED_ASSETS.twoface,
+  'freeze.png': GOTHAM_GENERATED_ASSETS.scarecrow,
+  'ivy.png': GOTHAM_GENERATED_ASSETS.catwoman,
+  'harley.png': GOTHAM_GENERATED_ASSETS.joker,
+  'falcone.png': GOTHAM_GENERATED_ASSETS.penguin,
+  'talon.png': GOTHAM_GENERATED_ASSETS.bane,
+  'thug.png': GOTHAM_GENERATED_ASSETS.bane,
 
   // Landmarks, Stations & Gotham Facilities
   'temple_sun.png': GOTHAM_GENERATED_ASSETS.asylumAlleyBg,
@@ -156,14 +182,14 @@ export const GOTHAM_AVATAR_MAP: Record<string, string> = {
 const LEGACY_TYMERIA_PORTRAIT_TO_GOTHAM: Record<string, string> = {
   lowres_hero_spellblade: GOTHAM_GENERATED_ASSETS.vigilante,
   lowres_hero_knight: GOTHAM_GENERATED_ASSETS.vigilante,
-  lowres_hero_rogue: GOTHAM_GENERATED_ASSETS.vigilante,
-  lowres_hero_warden: GOTHAM_GENERATED_ASSETS.vigilante,
+  lowres_hero_rogue: GOTHAM_GENERATED_ASSETS.catwoman,
+  lowres_hero_warden: GOTHAM_GENERATED_ASSETS.montoya,
   lowres_hero_mage: GOTHAM_GENERATED_ASSETS.oracle,
-  lowres_npc_eldric: GOTHAM_GENERATED_ASSETS.detective,
+  lowres_npc_eldric: GOTHAM_GENERATED_ASSETS.lucius,
   lowres_npc_elara: GOTHAM_GENERATED_ASSETS.oracle,
-  lowres_mob_goblin: GOTHAM_GENERATED_ASSETS.villain,
-  lowres_mob_bandit: GOTHAM_GENERATED_ASSETS.villain,
-  lowres_mob_wolf: GOTHAM_GENERATED_ASSETS.villain,
+  lowres_mob_goblin: GOTHAM_GENERATED_ASSETS.joker,
+  lowres_mob_bandit: GOTHAM_GENERATED_ASSETS.twoface,
+  lowres_mob_wolf: GOTHAM_GENERATED_ASSETS.scarecrow,
   lowres_landmark_shrine: GOTHAM_GENERATED_ASSETS.asylumAlleyBg,
   lowres_bg_realm: GOTHAM_GENERATED_ASSETS.skylineBackdrop,
 };
@@ -195,13 +221,19 @@ export function resolveLegacyTymeriaBgTheme(ref: string = ''): EnvironmentThemeI
 }
 
 /**
- * Resolves a portrait reference (and optional character name/role hint) to a Gotham noir asset.
+ * Resolves a portrait reference (and optional character name/role hint) to a no-background Gotham noir sprite.
  * Returns null if the ref is an explicit custom upload (data: URI, remote URL, or custom /assets/gotham path)
  * so custom author uploads are never overwritten.
  */
 export function resolveGothamAvatarUrl(filename: string = '', contextHint: string = ''): string | null {
   const trimmed = (filename || '').trim();
   const lower = trimmed.toLowerCase();
+
+  // Auto-upgrade legacy boxed Gotham character JPGs to the new transparent PNG cutouts
+  if (lower === '/assets/gotham/hero_vigilante.jpg') return GOTHAM_GENERATED_ASSETS.vigilante;
+  if (lower === '/assets/gotham/ally_detective.jpg') return GOTHAM_GENERATED_ASSETS.detective;
+  if (lower === '/assets/gotham/ally_oracle.jpg') return GOTHAM_GENERATED_ASSETS.oracle;
+  if (lower === '/assets/gotham/villain_rogue.jpg') return GOTHAM_GENERATED_ASSETS.villain;
 
   // Preserve custom user uploads and already-resolved Gotham URLs
   if (
@@ -214,7 +246,16 @@ export function resolveGothamAvatarUrl(filename: string = '', contextHint: strin
     return null;
   }
 
-  // 1. Check built-in Tymeria /assets/images/lowres_*.png portrait paths
+  // 1. Direct filename table lookup FIRST so explicit icon tokens (e.g. alfred.png, penguin.png, lucius.png) always hit their exact portrait
+  if (trimmed && !isLegacyTymeriaAssetPath(trimmed)) {
+    const clean = trimmed.split('/').pop() || trimmed;
+    const key = clean.includes('.') ? clean.toLowerCase() : `${clean.toLowerCase()}.png`;
+    if (GOTHAM_AVATAR_MAP[key]) {
+      return GOTHAM_AVATAR_MAP[key];
+    }
+  }
+
+  // 2. Check built-in Tymeria /assets/images/lowres_*.png portrait paths
   if (isLegacyTymeriaAssetPath(trimmed)) {
     for (const [token, gothamUrl] of Object.entries(LEGACY_TYMERIA_PORTRAIT_TO_GOTHAM)) {
       if (lower.includes(token)) {
@@ -223,35 +264,47 @@ export function resolveGothamAvatarUrl(filename: string = '', contextHint: strin
     }
   }
 
-  // 2. Context-aware Batman/Gotham keyword matching (when agent name/role or custom filename specifies who it is)
+  // 3. Specific character keyword matching (individual Gotham cast before generic fallbacks)
   const hintText = `${trimmed} ${contextHint}`.toLowerCase();
+  if (/\b(alfred|pennyworth|butler|hologram|batcomputer)\b/.test(hintText)) {
+    return GOTHAM_GENERATED_ASSETS.alfred;
+  }
+  if (/\b(lucius|fox|waynetech|engineer|quartermaster)\b/.test(hintText)) {
+    return GOTHAM_GENERATED_ASSETS.lucius;
+  }
+  if (/\b(catwoman|selina|kyle|burglar|thief|fence)\b/.test(hintText)) {
+    return GOTHAM_GENERATED_ASSETS.catwoman;
+  }
+  if (/\b(oracle|barbara|batgirl|clocktower|hacker|informant|broker|medic)\b/.test(hintText)) {
+    return GOTHAM_GENERATED_ASSETS.oracle;
+  }
+  if (/\b(montoya|renee|captain|officer|gcpd|precinct|patrol)\b/.test(hintText)) {
+    return GOTHAM_GENERATED_ASSETS.montoya;
+  }
+  if (/\b(two-?face|harvey|dent|prosecutor|coin)\b/.test(hintText)) {
+    return GOTHAM_GENERATED_ASSETS.twoface;
+  }
+  if (/\b(penguin|cobblepot|oswald|iceberg|falcone|maroni|mobster|syndicate|boss)\b/.test(hintText)) {
+    return GOTHAM_GENERATED_ASSETS.penguin;
+  }
+  if (/\b(joker|clown|harley|quinn|riddler|nigma|nygma|maniac)\b/.test(hintText)) {
+    return GOTHAM_GENERATED_ASSETS.joker;
+  }
+  if (/\b(scarecrow|crane|fear toxin|toxin|poison|fear|alchemist)\b/.test(hintText)) {
+    return GOTHAM_GENERATED_ASSETS.scarecrow;
+  }
+  if (/\b(bane|venom|warlord|juggernaut|enforcer|mercenary|thug|goon|talon|assassin|inmate|bruiser)\b/.test(hintText)) {
+    return GOTHAM_GENERATED_ASSETS.bane;
+  }
+  if (/\b(gordon|commissioner|detective|inspector|warden)\b/.test(hintText)) {
+    return GOTHAM_GENERATED_ASSETS.detective;
+  }
   if (
-    /\b(batman|bruce|wayne|dark knight|vigilante|nightwing|dick grayson|robin|tim drake|damian|red hood|bat-?man)\b/.test(
+    /\b(batman|bruce|wayne|dark knight|vigilante|nightwing|robin|bat-?man|successor)\b/.test(
       hintText
     )
   ) {
     return GOTHAM_GENERATED_ASSETS.vigilante;
-  }
-  if (
-    /\b(oracle|barbara|catwoman|selina|kyle|batgirl|huntress|talia|vicki|vale|leslie|thompkins|hacker|informant|broker|medic|nurse|journalist|reporter)\b/.test(
-      hintText
-    )
-  ) {
-    return GOTHAM_GENERATED_ASSETS.oracle;
-  }
-  if (
-    /\b(joker|riddler|nigma|nygma|penguin|cobblepot|scarecrow|crane|bane|two-?face|harvey dent|mr\.?\s*freeze|fries|poison ivy|isley|harley|quinn|ra'?s|falcone|maroni|black mask|sionis|zsasz|mad hatter|croc|clayface|firefly|talon|owl|court of owls|thug|goon|enforcer|mobster|syndicate|inmate|maniac|assassin|mercenary|killer|gang|monster|boss)\b/.test(
-      hintText
-    )
-  ) {
-    return GOTHAM_GENERATED_ASSETS.villain;
-  }
-  if (
-    /\b(gordon|commissioner|alfred|pennyworth|lucius|fox|bullock|montoya|gcpd|detective|officer|lieutenant|inspector|captain|mayor|judge|butler|police|warden)\b/.test(
-      hintText
-    )
-  ) {
-    return GOTHAM_GENERATED_ASSETS.detective;
   }
   if (
     /\b(arkham|asylum|crime alley|alley|sewer|docks|narrows|batcave|cave|station|terminal|shrine|monument|facility)\b/.test(
@@ -260,17 +313,8 @@ export function resolveGothamAvatarUrl(filename: string = '', contextHint: strin
   ) {
     return GOTHAM_GENERATED_ASSETS.asylumAlleyBg;
   }
-  if (/\b(skyline|wayne tower|clocktower|rooftop|signal|spire|bridge)\b/.test(hintText)) {
+  if (/\b(skyline|wayne tower|rooftop|signal|spire|bridge)\b/.test(hintText)) {
     return GOTHAM_GENERATED_ASSETS.skylineBackdrop;
-  }
-
-  // 3. Direct standard filename table lookup
-  if (trimmed) {
-    const clean = trimmed.split('/').pop() || trimmed;
-    const key = clean.includes('.') ? clean.toLowerCase() : `${clean.toLowerCase()}.png`;
-    if (GOTHAM_AVATAR_MAP[key]) {
-      return GOTHAM_AVATAR_MAP[key];
-    }
   }
 
   // 4. Noir fallback (never falls back to medieval fantasy)

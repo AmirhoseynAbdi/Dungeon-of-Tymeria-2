@@ -60,6 +60,7 @@ interface LocationExplorerProps {
   onOpenChronicle?: () => void;
   onOpenSpells?: () => void;
   onOpenTutorials?: () => void;
+  onReplayIntro?: () => void;
   onOpenSettings?: () => void;
   onToggleLog?: () => void;
   onReset?: () => void;
@@ -107,6 +108,7 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
   onOpenChronicle,
   onOpenSpells,
   onOpenTutorials,
+  onReplayIntro,
   onOpenSettings,
   onToggleLog,
   onReset,
@@ -430,6 +432,7 @@ export const LocationExplorer: React.FC<LocationExplorerProps> = ({
           onOpenChronicle={onOpenChronicle}
           onOpenSpells={onOpenSpells}
           onOpenTutorials={onOpenTutorials}
+          onReplayIntro={onReplayIntro}
           onOpenSettings={onOpenSettings}
           onToggleLog={onToggleLog}
           onShuffleTurn={handleShuffleNextTurn}

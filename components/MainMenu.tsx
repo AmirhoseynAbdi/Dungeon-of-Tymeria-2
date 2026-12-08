@@ -369,7 +369,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             {activeStoryPack?.author ? `by ${activeStoryPack.author}` : 'Built-in Story Pack'}
             {activeStoryPack?.version ? ` · v${activeStoryPack.version}` : ''}
             {' · '}
-            <span className="text-[#dfb563]">Powered by Dungeon Agent</span>
+            <span className="text-[#dfb563]">Powered by Side Story</span>
           </p>
         </div>
 
